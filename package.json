@@ -1,0 +1,8 @@
+{
+  "name": "mytown",
+  "version": "1.0.0",
+  "description": "Game kota 3D MyTown (multiplayer WebSocket)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test --test-reporter=tap" },
+  "dependencies": { "ws": "^8.18.0" }
+}
