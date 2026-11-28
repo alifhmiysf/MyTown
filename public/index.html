@@ -132,7 +132,8 @@ body.playing #chatBox{display:flex}
  #ms small,#missionMeta{display:none}
  #pls{display:none!important}
 }
-.t{position:fixed;right:calc(8px + var(--sar));bottom:calc(8px + var(--sab));width:214px;height:196px;z-index:5;touch-action:none}
+.t{position:fixed;right:calc(10px + var(--sar));bottom:calc(12px + var(--sab));width:250px;height:236px;z-index:5;pointer-events:none}
+.t .tb,#moreMenu{pointer-events:auto}
 
 /* adaptif orientasi HP */
 html,body{height:100%;overscroll-behavior:none}
@@ -141,27 +142,31 @@ html,body{height:100%;overscroll-behavior:none}
 @media (pointer:coarse) and (max-width:360px){.t{transform:scale(.8)}.icoBtn{width:38px;height:38px;font-size:19px}}
 .t .tb{position:absolute;border:2px solid #ffffffa0;border-radius:50%;background:rgba(10,16,24,.55);color:#fff;font:700 20px/1 sans-serif;display:flex;align-items:center;justify-content:center;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none}
 .t .tb:active,.t .tb.on{background:#4da3ffcc}
-#bAct{right:0;bottom:0;width:70px;height:70px;font-size:24px;background:rgba(40,110,190,.65)}
-#bJump{right:80px;bottom:6px;width:60px;height:60px;font-size:24px}
-#bRun{right:4px;bottom:80px;width:54px;height:54px;font-size:22px}
-#bKick{right:66px;bottom:76px;width:54px;height:54px}
-#bMore{right:132px;bottom:76px;width:42px;height:42px;font-size:18px}
-#moreMenu{position:absolute;right:0;bottom:142px;display:none;grid-template-columns:repeat(3,44px);gap:6px;padding:6px;border-radius:14px;background:rgba(10,16,24,.7)}
+#bAct{right:6px;bottom:10px;width:74px;height:74px;font-size:30px;background:rgba(200,70,50,.62)}
+#bJump{right:98px;bottom:6px;width:62px;height:62px;font-size:30px;background:rgba(40,110,190,.6)}
+#bKick{right:4px;bottom:98px;width:58px;height:58px;font-size:26px;background:rgba(220,140,40,.6)}
+#bTornado{right:72px;bottom:90px;width:54px;height:54px;font-size:25px;background:rgba(130,70,200,.62)}
+#bRun{right:140px;bottom:76px;width:46px;height:46px;font-size:21px}
+#bMore{right:84px;bottom:152px;width:40px;height:40px;font-size:18px}
+#moreMenu{position:absolute;right:0;bottom:198px;display:none;grid-template-columns:repeat(3,44px);gap:6px;padding:6px;border-radius:14px;background:rgba(10,16,24,.7)}
 #moreMenu.open{display:grid}
 #moreMenu .tb{position:static;width:44px;height:44px;font-size:20px}
+.t .tb{opacity:.82}.t .tb:active,.t .tb.on{opacity:1}
 #bShoot,#bAim,#bReload,#bWeap,#bExit,#bLight,#bFpp{display:none}
 body.fpsOn #bShoot{display:flex;right:66px;bottom:76px;width:62px;height:62px;font-size:24px;background:rgba(190,50,50,.65)}
 body.fpsOn #bAim{display:flex;right:132px;bottom:76px;width:44px;height:44px;font-size:18px}
 body.fpsOn #bReload{display:flex;right:134px;bottom:126px;width:44px;height:44px;font-size:18px}
 body.fpsOn #bWeap{display:flex;right:78px;bottom:146px;width:44px;height:44px;font-size:18px}
 body.fpsOn #bExit{display:flex;right:20px;bottom:146px;width:44px;height:44px;font-size:18px}
-body.fpsOn #bKick,body.fpsOn #bMore,body.fpsOn #moreMenu{display:none!important}
+body.fpsOn #bKick,body.fpsOn #bTornado,body.fpsOn #bMore,body.fpsOn #moreMenu{display:none!important}
 body.inCar #bLight{display:flex;right:132px;bottom:126px;width:44px;height:44px;font-size:18px}
  body.inCar #bFpp{display:flex;right:82px;bottom:126px;width:44px;height:44px;font-size:18px}
-body.inCar #bKick,body.inCar #bRun{opacity:.35}
-#joyIdle{position:fixed;left:calc(26px + var(--sal));bottom:calc(30px + var(--sab));width:112px;height:112px;border-radius:50%;border:2px dashed #ffffff55;background:#ffffff10;pointer-events:none;z-index:4}
-#joyBase{position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid #ffffff90;background:#ffffff18;pointer-events:none;z-index:5}
-#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#ffffffb0;box-shadow:0 2px 8px #0008}
+body.inCar #bKick,body.inCar #bRun,body.inCar #bTornado{opacity:.3}
+#joyIdle{position:fixed;left:calc(20px + var(--sal));bottom:calc(26px + var(--sab));width:var(--joy,120px);height:var(--joy,120px);border-radius:50%;border:2px solid #ffffff66;background:radial-gradient(circle,#ffffff1c 0,#ffffff0c 70%);box-shadow:inset 0 0 18px #0006;pointer-events:none;z-index:4;transition:opacity .12s}
+#joyIdle::after{content:"";position:absolute;left:50%;top:50%;width:44%;height:44%;transform:translate(-50%,-50%);border-radius:50%;background:#ffffff55;border:2px solid #ffffff88}
+#joyBase{position:fixed;width:var(--joy,120px);height:var(--joy,120px);transform:translate(-50%,-50%);border-radius:50%;border:2px solid #ffffffa0;background:#ffffff20;box-shadow:inset 0 0 18px #0006;pointer-events:none;z-index:5}
+#joyKnob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;background:#ffffffc0;box-shadow:0 2px 10px #0009}
+@media (pointer:coarse) and (orientation:portrait){#joyIdle{left:calc(14px + var(--sal));bottom:calc(34px + var(--sab))}.t{bottom:calc(18px + var(--sab))}#speedo{bottom:calc(262px + var(--sab))!important}#stam{bottom:calc(214px + var(--sab))!important}#hint{bottom:calc(236px + var(--sab))!important}}
 #speedo{min-width:170px}
 #speedoMeta{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-top:4px;font:700 12px sans-serif;color:#d9e8f3}
 #speedoMeta b{color:#ffd23f;font-size:16px}
@@ -392,7 +397,7 @@ body.playing #eggProgress{display:block}
 <div id="joyIdle"></div><div id="joyBase"><div id="joyKnob"></div></div>
 <div class="t" id="touchUI">
  <div id="moreMenu"><button class="tb" id="bEm">✨</button><button class="tb" id="bWave">👋</button><button class="tb" id="bBilli">🎱</button><button class="tb" id="bLie">🛌</button><button class="tb" id="bHold">🤝</button></div>
- <button class="tb" id="bAct">E</button><button class="tb" id="bJump">⤒</button><button class="tb" id="bRun">🏃</button><button class="tb" id="bKick">F</button><button class="tb" id="bMore">⋯</button>
+ <button class="tb" id="bAct" title="Pukul / Interaksi">👊</button><button class="tb" id="bJump" title="Lompat">⇧</button><button class="tb" id="bRun" title="Lari">🏃</button><button class="tb" id="bKick" title="Tendang">🦵</button><button class="tb" id="bTornado" title="Tornado Kick">🌪️</button><button class="tb" id="bMore" title="Aksi lain">⋯</button>
  <button class="tb" id="bLight">💡</button><button class="tb" id="bFpp" title="Kamera FPP">👁</button><button class="tb" id="bShoot">🔫</button><button class="tb" id="bAim">🎯</button><button class="tb" id="bReload">↻</button><button class="tb" id="bWeap">🔁</button><button class="tb" id="bExit">✕</button>
 </div>
 
@@ -2859,14 +2864,14 @@ let kickVariant=-1,punchVariant=-1;
 const KICKS=[{name:'Low Kick',dur:.58,hit:.45},{name:'Tornado Kick',dur:.9,hit:.7},{name:'Axe Kick',dur:.78,hit:.56}],PUNCH_DUR=.46,PUNCH_HIT=.45;
 function emitBlood(x,y,z,count=4){for(let i=0;i<count;i++){const f=bloodFx.find(q=>q.life<=0);if(!f)break;f.life=.38+Math.random()*.3;f.o.position.set(x,y,z);f.o.scale.setScalar(.7+Math.random()*1.5);f.o.material.opacity=.8;f.o.visible=true;f.vx=(Math.random()-.5)*3;f.vy=1+Math.random()*3;f.vz=(Math.random()-.5)*3}}
 function updateBlood(dt){for(const f of bloodFx){if(f.life<=0)continue;f.life=Math.max(0,f.life-dt);f.vy-=8*dt;f.o.position.x+=f.vx*dt;f.o.position.y=Math.max(.08,f.o.position.y+f.vy*dt);f.o.position.z+=f.vz*dt;f.o.material.opacity=.8*Math.min(1,f.life/.2);if(!f.life)f.o.visible=false}}
-function attackNpc(kind){
+function attackNpc(kind,forceVar){
  if(BF.lock>0)return false;
  if(st!=='play'||fps.active||pl.car||pl.boat||pl.ride||pl.funRide||pl.movieSeat>=0||pl.chairSeat||pl.fishing||pl.lying||shopOpen||inventoryOpen)return false;
  let target=null,dist=2.35;
  for(const p of peds){if(p.dead||!p.g.visible)continue;const d=Math.hypot(p.x-pl.x,p.z-pl.z);if(d<dist){const facing=((pl.x-p.x)*Math.sin(pl.ang)+(pl.z-p.z)*Math.cos(pl.ang))/Math.max(d,.001);if(facing<-.15){target=p;dist=d}}}
  if(!target)return false;
  if(pl.meleeCooldown>0)return true;
- if(kind==='kick')kickVariant=(kickVariant+1)%3;else punchVariant=(punchVariant+1)%4;
+ if(kind==='kick')kickVariant=forceVar!=null?forceVar:(kickVariant+1)%3;else punchVariant=(punchVariant+1)%4;
  const mdur=kind==='kick'?KICKS[kickVariant].dur:PUNCH_DUR;pl.meleeCooldown=mdur+.12;pl.meleeKind=kind;pl.meleeTime=mdur;
  pl.meleeTarget=target;pl.meleeHitDone=false;
  return true
@@ -3875,23 +3880,28 @@ addEventListener('mousemove',e=>{if(billiardOpen)return;if(document.pointerLockE
 R.domElement.addEventListener('pointerdown',e=>{if(!fps.active)return;if(e.button===0){fps.trigger=true;fireFPS()}else if(e.button===2)fps.aiming=true});
 addEventListener('pointerup',e=>{if(e.button===0)fps.trigger=false;if(e.button===2)fps.aiming=false});
 R.domElement.addEventListener('contextmenu',e=>{if(fps.active)e.preventDefault()});
-const tch={m:null,l:null},JR=54,joyBase=$('joyBase'),joyKnob=$('joyKnob');
-const UI_SEL='.t,#title,#chatBox,#topTools,#inventoryTools,#mini,#shopModal,#inventoryModal,#mapModal,#billiardModal';
+let JR=50;const tch={m:null,l:null},joyBase=$('joyBase'),joyKnob=$('joyKnob'),joyIdle=$('joyIdle');
+function syncJoy(){const sz=Math.round(Math.max(100,Math.min(142,Math.min(innerWidth,innerHeight)*.3)));document.documentElement.style.setProperty('--joy',sz+'px');JR=Math.round(sz*.4)}
+function resetTouch(){tch.m=tch.l=null;tv.x=tv.y=0;joyBase.style.display='none';joyIdle.style.opacity=''}
+syncJoy();addEventListener('resize',syncJoy);addEventListener('orientationchange',()=>{resetTouch();setTimeout(syncJoy,200)});addEventListener('blur',resetTouch);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch()});
+function joyMove(t){let dx=t.clientX-tch.x,dy=t.clientY-tch.y;const l=Math.hypot(dx,dy);
+  if(l>JR){const k=JR/l;if(!tch.fixed){tch.x+=dx*(1-k);tch.y+=dy*(1-k);joyBase.style.left=tch.x+'px';joyBase.style.top=tch.y+'px'}dx*=k;dy*=k}
+  let nx=dx/JR,ny=dy/JR;if(Math.hypot(nx,ny)<.12)nx=ny=0;tv.x=nx;tv.y=ny;joyKnob.style.transform='translate('+dx+'px,'+dy+'px)'}
+const UI_SEL='.tb,#moreMenu,#title,#chatBox,#topTools,#inventoryTools,#mini,#shopModal,#inventoryModal,#mapModal,#billiardModal';
 const isUi=el=>!!(el&&el.closest&&el.closest(UI_SEL));
 addEventListener('touchstart',e=>{if(st==='title')return;for(const t of e.changedTouches){if(isUi(t.target))continue;
- if(t.clientX<innerWidth*.45&&tch.m==null){tch.m=t.identifier;tch.x=t.clientX;tch.y=t.clientY;joyBase.style.left=t.clientX+'px';joyBase.style.top=t.clientY+'px';joyKnob.style.transform='translate(0,0)';joyBase.style.display='block'}
+ if(t.clientX<innerWidth*.45&&tch.m==null){const r=joyIdle.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,inRing=r.width>0&&Math.hypot(t.clientX-cx,t.clientY-cy)<r.width*.8;
+  tch.m=t.identifier;tch.fixed=inRing;tch.x=inRing?cx:t.clientX;tch.y=inRing?cy:t.clientY;joyBase.style.left=tch.x+'px';joyBase.style.top=tch.y+'px';joyKnob.style.transform='translate(0,0)';joyBase.style.display='block';joyIdle.style.opacity='0';if(inRing)joyMove(t)}
  else if(tch.l==null&&t.identifier!==tch.m){tch.l=t.identifier;tch.lx=t.clientX;tch.ly=t.clientY}}},{passive:false});
 addEventListener('touchmove',e=>{if(st!=='title'&&!billiardOpen&&!isUi(e.target))e.preventDefault();for(const t of e.changedTouches){
- if(t.identifier===tch.m){let dx=t.clientX-tch.x,dy=t.clientY-tch.y;const l=Math.hypot(dx,dy);
-  if(l>JR){const k=JR/l;tch.x+=dx*(1-k);tch.y+=dy*(1-k);dx*=k;dy*=k;joyBase.style.left=tch.x+'px';joyBase.style.top=tch.y+'px'}
-  let nx=dx/JR,ny=dy/JR;if(Math.hypot(nx,ny)<.12)nx=ny=0;tv.x=nx;tv.y=ny;joyKnob.style.transform='translate('+dx+'px,'+dy+'px)'}
+ if(t.identifier===tch.m)joyMove(t)
  else if(t.identifier===tch.l){look((t.clientX-tch.lx)*.006,(t.clientY-tch.ly)*.005);tch.lx=t.clientX;tch.ly=t.clientY}}},{passive:false});
-const tend=e=>{for(const t of e.changedTouches){if(t.identifier===tch.m){tch.m=null;tv.x=tv.y=0;joyBase.style.display='none'}if(t.identifier===tch.l)tch.l=null}};
+const tend=e=>{for(const t of e.changedTouches){if(t.identifier===tch.m){tch.m=null;tv.x=tv.y=0;joyBase.style.display='none';joyIdle.style.opacity=''}if(t.identifier===tch.l)tch.l=null}};
 addEventListener('touchend',tend);addEventListener('touchcancel',tend);
 const press=(id,fn)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn(e)});
 const closeMore=()=>$('moreMenu').classList.remove('open');
 press('bRun',()=>{K.run=!K.run;$('bRun').classList.toggle('on',K.run)});
-press('bJump',()=>{if(st==='play')jump()});press('bAct',()=>{K.KeyE=true;if(st==='play')act()});for(const ev of['pointerup','pointercancel','pointerleave'])$('bAct').addEventListener(ev,()=>{K.KeyE=false});press('bKick',()=>{if(st==='play')attackNpc('kick')});
+press('bJump',()=>{if(st==='play')jump()});press('bAct',()=>{K.KeyE=true;if(st==='play')act()});for(const ev of['pointerup','pointercancel','pointerleave'])$('bAct').addEventListener(ev,()=>{K.KeyE=false});press('bKick',()=>{if(st==='play')attackNpc('kick',kickVariant===0?2:0)});press('bTornado',()=>{if(st==='play')attackNpc('kick',1)});
 press('bMore',()=>$('moreMenu').classList.toggle('open'));
 press('bEm',()=>{if(st!=='title')emote('✨');closeMore()});press('bWave',()=>{if(st!=='title')emote('👋👍');closeMore()});
 press('bBilli',()=>{if(st!=='title')openBilliard();closeMore()});press('bLie',()=>{toggleLie();closeMore()});
@@ -3904,7 +3914,7 @@ press('bReload',()=>{if(fps.active)reloadFPS()});
 press('bWeap',()=>{if(!fps.active)return;const i=(fps.weaponIndex+1)%FPS_WEAPONS.length;fps.weaponIndex=i;fpsWeaponModels.forEach((g,k)=>g.visible=k===i);fpsHud()});
 press('bExit',()=>{if(fps.active){leaveFPSArena();toast('🔫 Kamu meninggalkan arena')}});
 let _uiF=false,_uiC=false;
-function syncUiFlags(){const f=!!fps.active,c=!!pl.car;if(f!==_uiF){_uiF=f;document.body.classList.toggle('fpsOn',f);if(!f)fps.aiming=false,$('bAim').classList.remove('on')}if(c!==_uiC){_uiC=c;document.body.classList.toggle('inCar',c);$('bAct').textContent=c?'🚪':'E'}}
+function syncUiFlags(){const f=!!fps.active,c=!!pl.car;if(f!==_uiF){_uiF=f;document.body.classList.toggle('fpsOn',f);if(!f)fps.aiming=false,$('bAim').classList.remove('on')}if(c!==_uiC){_uiC=c;document.body.classList.toggle('inCar',c);$('bAct').textContent=c?'🚪':'👊'}}
 function openChat(){if(st!=='play'||fps.active)return;clearKeys();document.exitPointerLock?.();$('chatCompose').classList.add('open');document.body.classList.add('chatOpen');setTimeout(()=>$('chatIn').focus(),30)}
 function closeChat(){$('chatCompose').classList.remove('open');document.body.classList.remove('chatOpen');$('chatIn').blur();document.documentElement.style.setProperty('--kb','0px')}
 function focusChat(){openChat()}
