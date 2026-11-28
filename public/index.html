@@ -1230,7 +1230,7 @@ function buildMountainDistrict(x0,z0){
  // One closed radial surface: inner summit ring to outer foothill ring.
  // The angle-dependent edge is shared with floorY/mountainHeightAt to prevent terrain seams.
  const rings=30,slices=96,verts=[],colors=[],indices=[];
- const grassC=new THREE.Color('#426b3d'),earthC=new THREE.Color('#766b55'),rockC=new THREE.Color('#777b78');
+ const summitC=new THREE.Color('#6f9a52'),grassC=new THREE.Color('#426b3d'),earthC=new THREE.Color('#766b55'),rockC=new THREE.Color('#777b78');
  for(let ri=0;ri<=rings;ri++){
   const t=ri/rings;
   for(let j=0;j<slices;j++){
@@ -1242,6 +1242,7 @@ function buildMountainDistrict(x0,z0){
    const color=new THREE.Color();
    if(t>.58)color.copy(grassC).lerp(earthC,clamp((t-.58)*1.35,0,.42));
    else color.copy(earthC).lerp(rockC,clamp((.58-t)*1.45,0,.88));
+   if(t<.24)color.lerp(summitC,1-clamp((t-.09)/.15,0,1));
    const variation=.96+.035*Math.sin(a*5+ri*.7)+.018*Math.cos(a*11-ri*.31);color.multiplyScalar(variation);
    colors.push(color.r,color.g,color.b);
   }
@@ -1251,14 +1252,12 @@ function buildMountainDistrict(x0,z0){
   indices.push(a,b,c,b,d,c);
  }
  // Tutup lubang di dataran puncak: vertex pusat + kipas segitiga (sisi atas menghadap ke atas).
- {const ci=verts.length/3;verts.push(mx,base+height,mz);colors.push(rockC.r,rockC.g,rockC.b);
+ {const ci=verts.length/3;verts.push(mx,base+height,mz);colors.push(summitC.r,summitC.g,summitC.b);
   for(let j=0;j<slices;j++)indices.push(ci,(j+1)%slices,j)}
  const mountainGeo=new THREE.BufferGeometry();mountainGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));mountainGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));mountainGeo.setIndex(indices);mountainGeo.computeVertexNormals();
  const mountainMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:false,side:THREE.DoubleSide});
  const mountainMesh=new THREE.Mesh(mountainGeo,mountainMat);mountainMesh.castShadow=mountainMesh.receiveShadow=true;S.add(mountainMesh);
- // Small summit rock and conditional snow cap; snow only appears in snow weather.
- const summitRock=mesh(new THREE.DodecahedronGeometry(4.2,1),mat('#858b87'),mx,base+height+.1,mz);summitRock.scale.set(1.35,.48,1.2);summitRock.castShadow=true;
- const snowTop=snowCap(new THREE.SphereGeometry(1,18,12),mx,base+height+.15,mz);snowTop.scale.set(5.5,1.1,5.5);
+ // (Batu/tutup salju di tengah puncak dihapus agar api unggun terlihat.)
 
  // (Jalur hiking buatan dihapus: gunung hanya berisi rumput, tanah, dan batu.)
 
@@ -1271,7 +1270,12 @@ function buildMountainDistrict(x0,z0){
  const mountainFireGlow=new THREE.PointLight(0xff8a35,2.0,24,2);mountainFireGlow.position.set(campX,campGround+1.4,campZ);S.add(mountainFireGlow);
  mountainFire.userData.glow=mountainFireGlow;mountainFire.userData.camp=true;
  if(!window.__myTownCampfires)window.__myTownCampfires=[];window.__myTownCampfires.push(mountainFire);
- for(let i=0;i<6;i++){const a=i*Math.PI/3,dist=7.2,bx=campX+Math.cos(a)*dist,bz=campZ+Math.sin(a)*dist;bench(bx,bz,a+Math.PI)}
+ const cityAng=Math.atan2(C0-mz,C0-mx),angDiff=(p,q)=>Math.abs(Math.atan2(Math.sin(p-q),Math.cos(p-q)));
+ for(let i=0;i<6;i++){const a=i*Math.PI/3,dist=7.2,bx=campX+Math.cos(a)*dist,bz=campZ+Math.sin(a)*dist;if(angDiff(a,cityAng)<.9)continue;bench(bx,bz,a+Math.PI)}
+ // Dua bangku di tepi atas gunung menghadap ke kota (arah pandang = arah ke pusat kota).
+ for(const da of[-.25,.25]){const a=cityAng+da,bx=campX+Math.cos(a)*9.6,bz=campZ+Math.sin(a)*9.6;bench(bx,bz,Math.atan2(Math.cos(cityAng),Math.sin(cityAng)))}
+ // Pohon di dataran puncak, menyisakan area api unggun dan sisi pandang ke kota/cafe.
+ for(let k=0;k<14;k++){const a=k/14*Math.PI*2+.2;if(angDiff(a,cityAng)<.62)continue;const rr=k%2?9.3:8.4,tx=campX+Math.cos(a)*rr,tz=campZ+Math.sin(a)*rr;addTree(tx,tz,k%3===0?'r':'p',.8+(k%4)*.1)}
  // Varied, deterministic tree distribution over foothills and lower/middle slopes.
  // Keep the summit camp clear and preserve a broad unobstructed sight corridor from Mountain Cafe.
  const treeSpots=[],viewStart={x:cafeX,z:cafeZ},viewEnd={x:mx,z:mz};
