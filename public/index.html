@@ -495,7 +495,7 @@ function updateDoors(dt){
   const t=near?1:0;
   if(d.open!==t){d.open+=Math.sign(t-d.open)*Math.min(Math.abs(t-d.open),dt*1.6);const o=d.open*d.w*.46;
    d.L.position.x=d.x-d.w/4-o;d.R.position.x=d.x+d.w/4+o;d.b.h=d.open>.12?-1:d.h}}
- if(cinemaLamp){const ins=Math.abs(pl.x-cinemaLamp.position.x)<10&&pl.z>cinemaLamp.position.z-8&&pl.z<cinemaLamp.position.z+8,tg=ins?1.15:.5;cinemaLamp.intensity+=(tg-cinemaLamp.intensity)*Math.min(1,dt*2.5)}
+ if(cinemaLamp){const ins=Math.abs(pl.x-cinemaLamp.position.x)<10&&pl.z>cinemaLamp.position.z-8&&pl.z<cinemaLamp.position.z+8,tg=ins?2.2:1.0;cinemaLamp.intensity+=(tg-cinemaLamp.intensity)*Math.min(1,dt*2.5)}
 }
 function addWallCollider(cx,cz,w,d,h,y0=0){
  const _k=[cx,cz,w,d,h,y0].map(v=>Math.round(v*100)).join('|');if(_colKeys.has(_k))return;_colKeys.add(_k);
@@ -794,7 +794,7 @@ const FPS_ARENA={x:2*P+38,z:3*P+38,entryX:2*P+38,entryZ:3*P+60,halfW:18,halfD:12
 let giantBall=null,fpsGateNPC=null;
 const fpsBlockers=[];
 const roundT=[],pineT=[],bushes=[],flowers=[],vendorSlots=[];
-let MCAFE=null,cinemaLamp=null;const DOORS=[];const sakuraT=[],wildlife=[],rotatingRides=[],forestMists=[],forestRays=[],forestWaterfalls=[],forestStreams=[],cinemaSeats=[],freeSeats=[],eiffelGlow=[];
+let MCAFE=null,cinemaLamp=null,SECRET=null;const DOORS=[];const sakuraT=[],wildlife=[],rotatingRides=[],forestMists=[],forestRays=[],forestWaterfalls=[],forestStreams=[],cinemaSeats=[],freeSeats=[],eiffelGlow=[];
 let campfireFlame=null,eiffelLights=[];
 const carnival={roller:null,carousel:null,flyStart:null,flyEnd:null,visitors:[],stalls:[]};
 let mallInfo=null;
@@ -1358,13 +1358,28 @@ function buildEntertainmentDistrict(x0,z0){
  mesh(new THREE.BoxGeometry(21,.3,16),mat('#bbb9b2'),cx,.15,cz);
  cinemaWall(20,8.5,.35,cx,4.55,cz-7.25,mat('#34343c'));
  cinemaWall(.35,8.5,15,cx-9.82,4.55,cz,mat('#34343c'));
- cinemaWall(.35,8.5,15,cx+9.82,4.55,cz,mat('#34343c'));
+ cinemaWall(.35,8.5,2.3,cx+9.82,4.55,cz-6.35,mat('#34343c'));
+ cinemaWall(.35,8.5,10.3,cx+9.82,4.55,cz+2.35,mat('#34343c'));
+ mesh(new THREE.BoxGeometry(.35,4.4,2.4),mat('#34343c'),cx+9.82,6.35,cz-4);addWallCollider(cx+9.82,cz-4,.35,2.4,8.55,4.1);
+ { // Ruang rahasia di balik poster film (pintu poster dibuka dengan E)
+  const dc=document.createElement('canvas');dc.width=128;dc.height=216;const dg=dc.getContext('2d');dg.fillStyle='#5b1f2b';dg.fillRect(0,0,128,216);dg.strokeStyle='#e8c872';dg.lineWidth=4;dg.strokeRect(6,6,116,204);dg.fillStyle='#e8c872';dg.font='bold 17px Arial';dg.textAlign='center';dg.fillText('LAYAR',64,70);dg.fillText('TERAKHIR',64,96);dg.font='34px Arial';dg.fillText('🎞️',64,150);
+  const doorM=new THREE.Mesh(new THREE.BoxGeometry(.3,4.1,2.4),[mat('#34343c'),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(dc)}),mat('#34343c'),mat('#34343c'),mat('#34343c'),mat('#34343c')]);
+  doorM.position.set(cx+9.82,2.25,cz-4);S.add(doorM);addWallCollider(cx+9.82,cz-4,.4,2.4,4.1);const doorB=B[B.length-1];
+  const dark=mat('#4a3b57');
+  cinemaWall(5.8,6,.35,cx+12.9,3.1,cz-6.8,dark);cinemaWall(5.8,6,.35,cx+12.9,3.1,cz-1.2,dark);cinemaWall(.35,6,5.6,cx+15.6,3.1,cz-4,dark);
+  mesh(new THREE.BoxGeometry(6,.3,6),dark,cx+12.9,6.25,cz-4);mesh(new THREE.BoxGeometry(5.6,.04,5.6),mat('#7a5a3a'),cx+12.8,.13,cz-4);
+  mesh(new THREE.BoxGeometry(1.8,.1,.7),mat('#fff1c8',0xffe1a0),cx+12.9,6.05,cz-4);
+  mesh(new THREE.BoxGeometry(1.6,.9,.9),mat('#6a4a33'),cx+13.4,.57,cz-4);addWallCollider(cx+13.4,cz-4,1.6,.9,1);
+  const reel=new THREE.Mesh(new THREE.TorusGeometry(.32,.07,8,16),mat('#f0c45b',0x553300));reel.position.set(cx+13.4,1.3,cz-4);reel.rotation.x=Math.PI/2;S.add(reel);
+  mesh(new THREE.CylinderGeometry(.1,.1,.12,8),mat('#f0c45b',0x553300),cx+13.4,1.3,cz-4);
+  mesh(new THREE.BoxGeometry(.9,.9,.9),mat('#6b5a45'),cx+14.9,.57,cz-2.2);addWallCollider(cx+14.9,cz-2.2,.9,.9,1);
+  SECRET={cx,px:cx+8.6,pz:cz-4,b:doorB,h:4.1,m:doorM,y0:2.25,open:false,rx:cx+13.4,rz:cz-4}}
  cinemaWall(5.7,8.5,.35,cx-7.15,4.55,cz+7.25,mat('#34343c'));
  cinemaWall(5.7,8.5,.35,cx+7.15,4.55,cz+7.25,mat('#34343c'));
  mesh(new THREE.BoxGeometry(8.6,4.3,.35),mat('#34343c'),cx,6.35,cz+7.25);addWallCollider(cx,cz+7.25,8.6,.35,4.3,4.2);
  addSlidingDoor(cx,cz+7.25,8.6,4.1,0x9fd2e6);
  for(const [lx,lz] of[[-6,-3],[0,-3],[6,-3],[-6,3],[0,3],[6,3],[-3,6],[3,6]])mesh(new THREE.BoxGeometry(1.3,.06,1.3),mat('#fff1c8',0xffe1a0),cx+lx,8.74,cz+lz);
- cinemaLamp=new THREE.PointLight(0xffd9a3,.5,26,1.5);cinemaLamp.position.set(cx,7.4,cz+1);S.add(cinemaLamp);
+ cinemaLamp=new THREE.PointLight(0xffd9a3,1.0,30,1.5);cinemaLamp.position.set(cx,7.4,cz+1);S.add(cinemaLamp);
  mesh(new THREE.BoxGeometry(21,.5,16),red,cx,9.05,cz);
  snowCap(new THREE.PlaneGeometry(21,16),cx,9.31,cz).rotation.x=-Math.PI/2;
  pathSegment(cx,cz+24,cx,cz+8,5,'#c7c3bb');
@@ -3022,6 +3037,7 @@ function act(){if(st==='title'||billiardOpen||inventoryOpen)return;
  if(pl.chairSeat){leaveActivity();return}
  if(handleMallInteraction())return;
  if(pl.funRide){if(pl.funRide.kind==='carousel')finishFunRide('carousel');else toast('🎢 Tunggu wahana selesai sebelum turun');return}
+ if(eggInteract())return;
  if(attackNpc('punch'))return;
  if(pl.boat){
   const islandDockDist=Math.hypot(ship.position.x-TREASURE_DOCK.shipX,ship.position.z-TREASURE_DOCK.shipZ),dockDist=Math.hypot(ship.position.x-SHIP_DOCK.x,ship.position.z-637);
@@ -3346,6 +3362,7 @@ function update(dt,now){
   for(const cabin of ride.userData.cabins)cabin.rotation.z=-ride.rotation.z;
   ride.updateMatrixWorld(true)}
  updateEntertainmentWorld(dt,now,pl.x,pl.z);
+ updateEggs(dt,now);
  if(campfireFlame){const flick=.86+Math.sin(now*.017)*.12+Math.sin(now*.031)*.06;campfireFlame.scale.set(flick,1+Math.sin(now*.02)*.12,flick);campfireFlame.material.opacity=.72+Math.sin(now*.023)*.12}
  if(window.__myTownCampfires)for(const fire of window.__myTownCampfires){const flick=.88+Math.sin(now*.019)*.13+Math.sin(now*.033)*.05;fire.scale.set(flick,1+Math.sin(now*.024)*.14,flick);fire.material.opacity=.72+Math.sin(now*.027)*.18;if(fire.userData.glow)fire.userData.glow.intensity=1.25+Math.sin(now*.021)*.35}
  for(const stream of forestStreams)stream.texture.offset.x=(stream.texture.offset.x+dt*stream.speed)%1;
@@ -3491,6 +3508,7 @@ function update(dt,now){
   g.rotation.y+=ang((t.ax?(t.dir>0?Math.PI/2:-Math.PI/2):(t.dir>0?0:Math.PI))-g.rotation.y)*f}
  for(const p of peds){
   if(p.dead){if(p.deathTime>0){p.deathTime=Math.max(0,p.deathTime-dt);p.g.position.set(p.x,floorY(p.x,p.z),p.z);p.g.rotation.x=-1.35*(1-p.deathTime/.75)}else p.g.visible=false;continue}
+  if(p.abd){ufoAbduct(p,dt);continue}
   if(p===handNpc){
    if(pl.car||pl.boat||pl.ride||pl.movieSeat>=0||pl.fishing||pl.lying||fps.active){handNpc=null}
    else{p.x=pl.x+Math.cos(pl.ang)*1.25;p.z=pl.z-Math.sin(pl.ang)*1.25;p.a=pl.ang;p.sp=pl.running?4.3:0;p.an+=dt*(pl.running?7:0);p.g.visible=true;p.g.position.set(p.x,pl.y,p.z);p.g.rotation.y=p.a;walk(p.g,p.an,pl.running?.8:0,pl.running);handPose(p.g,-1);continue}
@@ -3509,13 +3527,14 @@ function update(dt,now){
   else if(p.followTime>3.5){reactNpc(p,'following',pl.x,pl.z);p.followTime=0}
   p.t-=dt;if(p.t<=0){p.a=rnd(0,6.28);p.t=rnd(2,5);p.sp=Math.random()<(activeSnow ? .52 : .3)?0:rnd(1.1,1.8)}
   let sp=p.sp*(activeSnow ? .78 : 1);if(p.reactTime>0){sp=Math.max(sp,3.8);p.t=Math.max(p.t,p.reactTime)}
+  {const _uf=ufoNpc(p);if(_uf){p.a=_uf.a;sp=_uf.sp}}
   if(car&&Math.abs(cv)>3){const d=Math.hypot(p.x-car.position.x,p.z-car.position.z);if(d<12&&car.position.y<3){p.a=Math.atan2(p.x-car.position.x,p.z-car.position.z);sp=6;p.t=.5}
    if(d<2.2&&car.position.y<3&&Math.abs(cv)>9){p.stun=2.5;p.vx=Math.sin(car.rotation.y)*cv*.8;p.vz=Math.cos(car.rotation.y)*cv*.8;beep(170,.15,'square')}}
   const px=p.x,pz=p.z;p.x+=Math.sin(p.a)*sp*dt;p.z+=Math.cos(p.a)*sp*dt;
   for(const other of peds){if(other===p||other.dead||!other.g.visible)continue;const ox=p.x-other.x,oz=p.z-other.z,d=Math.hypot(ox,oz);if(d>0&&d<.72){p.x+=ox/d*(.72-d);p.z+=oz/d*(.72-d)}}
   if(onFoot&&playerDist<.84){const d=playerDist||1;p.x=pl.x-dx/d*.84;p.z=pl.z-dz/d*.84}
   if(push(p,.4)||outD(p.x,p.z)>0){p.x=px;p.z=pz;p.t=0}
-  p.an+=dt*sp*1.9;p.g.position.set(p.x,floorY(p.x,p.z),p.z);p.g.rotation.y=p.a;walk(p.g,p.an,sp>0?Math.min(1,sp/2.5):0,sp>4)}
+  p.an+=dt*sp*1.9;p.g.position.set(p.x,floorY(p.x,p.z)+(p.hop>0?Math.abs(Math.sin(p.hop*7))*.55:0),p.z);if(p.hop>0)p.hop-=dt;p.g.rotation.y=p.a;walk(p.g,p.an,sp>0?Math.min(1,sp/2.5):0,sp>4);ufoPose(p)}
 
  if(st==='play'&&maxLv>lvl){lvl=maxLv;newMission()}
  const un=new Set(myCol);for(const k in remotes){const r=remotes[k];if(r.lv===lvl)for(const i of r.col)un.add(i)}
@@ -3647,6 +3666,144 @@ function adaptRes(dt){fpsAcc+=dt;fpsN++;if(fpsAcc<2)return;const f=fpsN/fpsAcc;f
  if(t!==dprTier){dprTier=t;R.setPixelRatio(Math.max(.6,DPR0*[1,.8,.65,.5][t]));rs()}}
 // cache DOM text writes
 for(const id of['tm','hc','missionMeta','money','hint']){const el=$(id),d=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');Object.defineProperty(el,'textContent',{set(v){if(this._v!==v){this._v=v;d.set.call(this,v)}},get(){return d.get.call(this)}})}
+// ===================== EASTER EGG SYSTEM (11 rahasia) =====================
+const EGG_KEY='myTownEggs',eggSet=new Set();
+try{for(const i of JSON.parse(localStorage.getItem(EGG_KEY)||'[]'))if(i>=1&&i<=11)eggSet.add(i)}catch(e){}
+const EGGS=[
+ {id:1,name:'Ruang Rahasia Bioskop'},{id:2,name:'Pesan Botol di Pantai'},{id:3,name:'Monolit Hutan'},{id:4,name:'Teleskop Puncak Gunung'},
+ {id:5,name:'Popcorn Bioskop'},{id:6,name:'Kucing Keberuntungan Jepang'},{id:7,name:'Bendera Bajak Laut'},{id:8,name:'NPC Berbintang'},
+ {id:9,name:'Cangkir Emas Mountain Cafe'},{id:10,name:'Bigfoot'},{id:11,name:'UFO'}];
+function eggFound(id,msg){const e=EGGS[id-1];
+ if(eggSet.has(id)){toast('🥚 '+e.name+' — sudah ditemukan');return}
+ eggSet.add(id);try{localStorage.setItem(EGG_KEY,JSON.stringify([...eggSet]))}catch(_){}
+ beep(784,.15);setTimeout(()=>beep(1046,.2),160);
+ banner('🥚 Easter Egg '+eggSet.size+'/11',e.name+' — '+msg,4200);
+ if(eggSet.size===11)setTimeout(()=>banner('🏆 KOLEKTOR RAHASIA','Kamu menemukan semua 11 Easter Egg MyTown!',5200),4800)}
+function eggList(){let t='';for(const e of EGGS)t+=(eggSet.has(e.id)?'✅ '+e.name:'❔ ???')+'<br>';banner('🥚 Koleksi Rahasia '+eggSet.size+'/11',t,5200)}
+{const b=document.createElement('button');b.id='eggBtn';b.textContent='🥚';b.title='Koleksi Easter Egg (J)';
+ b.style.cssText='position:fixed;left:10px;top:70px;width:40px;height:40px;border-radius:50%;border:1px solid #fff5;background:#0008;color:#fff;font-size:20px;z-index:20;display:none;cursor:pointer;touch-action:manipulation';
+ b.onclick=eggList;document.body.appendChild(b)}
+function findClear(x,z,r){for(let k=0;k<48;k++){const a=k*2.4,d=k*.8,p={x:x+Math.cos(a)*d,z:z+Math.sin(a)*d};const q={x:p.x,z:p.z,y:floorY(p.x,p.z)};if(!push(q,r)&&q.x===p.x&&q.z===p.z)return p}return{x,z}}
+function eggPlane(text,w,h,x,y,z,rx,ry,bg,fg){const cv=document.createElement('canvas');cv.width=512;cv.height=Math.max(64,Math.round(512*h/w));const c=cv.getContext('2d');
+ if(bg){c.fillStyle=bg;c.fillRect(0,0,cv.width,cv.height)}c.font='bold 44px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle=fg||'#fff';c.fillText(text,256,cv.height/2,490);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(cv),transparent:!bg}));m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,0,'YXZ');S.add(m);return m}
+const eggAt=(id,x,z,r,msg,ok)=>Object.assign(EGGS[id-1],{x,z,r,msg,ok});
+// 2. Pesan botol di pantai barat
+{const x=-16,z=300,y=floorY(x,z),g=new THREE.Group(),gl=new THREE.MeshLambertMaterial({color:0x7fd0c0,transparent:true,opacity:.6});
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.46,10),gl);const neck=new THREE.Mesh(new THREE.CylinderGeometry(.04,.07,.2,8),gl);neck.position.y=.33;
+ const cork=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.06,6),mat('#a9763f'));cork.position.y=.45;const note=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.3,6),mat('#f1e4be'));
+ g.add(body,neck,cork,note);g.rotation.z=Math.PI/2;g.position.set(x,y+.14,z);S.add(g);
+ eggPlane('HARTA ➜ PULAU SELATAN',5.2,1.1,x+3.2,y+.04,z,-Math.PI/2,Math.PI/2,null,'#6b4f2a');
+ eggAt(2,x,z,2.8,'Gulungan dalam botol: "Cari bendera hitam di sisi barat pulau harta karun."')}
+// 3. Monolit hutan
+{const p=findClear(30,78,2),y=floorY(p.x,p.z),g=new THREE.Group();
+ g.add(new THREE.Mesh(new THREE.BoxGeometry(1.1,3.2,.35),mat('#14161c')));
+ const rune=new THREE.Mesh(new THREE.PlaneGeometry(.55,.55),new THREE.MeshBasicMaterial({color:0x62f0ff}));rune.position.set(0,.4,.19);g.add(rune);
+ g.position.set(p.x,y+1.6,p.z);g.rotation.y=.6;S.add(g);addWallCollider(p.x,p.z,1.2,.6,3);EGGS[2].rune=rune;
+ eggAt(3,p.x,p.z,2.6,'Monolit hitam bergetar: "Kami mengamati dari langit... saat malam tiba."')}
+// 5. Popcorn bioskop (kursi belakang)
+{const free=cinemaSeats.filter(s=>!s.npc);if(free.length){const s=free.reduce((a,b)=>b.z>a.z?b:a),g=new THREE.Group();
+ const bucket=new THREE.Mesh(new THREE.CylinderGeometry(.2,.14,.3,10),mat('#d62f36'));const corn=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),mat('#f7e29a'));corn.position.y=.2;corn.scale.y=.6;
+ g.add(bucket,corn);g.position.set(s.x,s.seatY+.2,s.z);S.add(g);
+ eggAt(5,s.x,s.z,1.9,'Di dasar kotak: "Kita butuh kapal yang lebih besar." — referensi film klasik.')}}
+// 6. Kucing keberuntungan, tepi kolam distrik Jepang
+{const p=findClear(582,501,1.1),y=floorY(p.x,p.z),g=new THREE.Group(),w=mat('#f4f1ea'),gd=mat('#f0c45b',0x553300);
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),w);body.scale.y=1.1;body.position.y=.5;const head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),w);head.position.y=1.1;
+ for(const s of[-1,1]){const ear=new THREE.Mesh(new THREE.ConeGeometry(.1,.2,4),w);ear.position.set(s*.2,1.4,0);g.add(ear)}
+ const paw=new THREE.Mesh(new THREE.BoxGeometry(.12,.4,.12),w);paw.position.set(.4,.95,.2);const coin=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.03,10),gd);coin.rotation.x=Math.PI/2;coin.position.set(0,.55,.4);
+ g.add(body,head,paw,coin);g.position.set(p.x,y,p.z);g.rotation.y=Math.PI*1.3;S.add(g);addWallCollider(p.x,p.z,.9,.9,1.5,y);EGGS[5].paw=paw;
+ eggAt(6,p.x,p.z,2.4,'Kucing emas melambai: "Rumah yang tenang membawa keberuntungan." Koin di dadanya hangat.')}
+// 7. Bendera bajak laut di pulau harta karun
+{const p=findClear(TREASURE_ISLAND.x-16,TREASURE_ISLAND.z+10,1.2),y=floorY(p.x,p.z);
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,3.4,6),mat('#5a3a24'));pole.position.set(p.x,y+1.7,p.z);S.add(pole);
+ eggPlane('☠',1.8,1.2,p.x+.95,y+2.7,p.z,0,0,'#111','#fff').material.side=THREE.DoubleSide;
+ eggAt(7,p.x,p.z,2.6,'Bendera tua berbisik: "Yang mencari di timur akan menemukan di barat."')}
+// 9. Cangkir kopi emas di belakang Mountain Cafe
+if(MCAFE){const p=findClear(MCAFE.cx+13,MCAFE.cz-12,1.1),y=floorY(p.x,p.z);
+ const stump=new THREE.Mesh(new THREE.CylinderGeometry(.5,.6,.5,9),mat('#6b4a2c'));stump.position.set(p.x,y+.25,p.z);S.add(stump);
+ const cup=new THREE.Mesh(new THREE.CylinderGeometry(.16,.11,.2,10),mat('#f0c45b',0x664400));cup.position.set(p.x,y+.6,p.z);S.add(cup);
+ const handle=new THREE.Mesh(new THREE.TorusGeometry(.07,.02,6,10),mat('#f0c45b'));handle.position.set(p.x+.17,y+.6,p.z);S.add(handle);addWallCollider(p.x,p.z,1,1,.6,y);EGGS[8].cup=cup;
+ eggAt(9,p.x,p.z,2.4,'Cangkir emas pemilik pertama Mountain Cafe: "Kopi terbaik dinikmati dengan pemandangan."')}
+// 4. Teleskop di puncak gunung (menghadap kota)
+{const hl=mountainSlopes[0];if(hl){const ang=Math.atan2(C0-hl.z,C0-hl.x),p=findClear(hl.x+Math.cos(ang)*5.4,hl.z+Math.sin(ang)*5.4,1.1),y=floorY(p.x,p.z),g=new THREE.Group();
+ for(const a of[0,2.1,4.2]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1.3,5),mat('#2b2f36'));leg.position.set(Math.cos(a)*.35,.62,Math.sin(a)*.35);leg.rotation.set(Math.sin(a)*.25,0,-Math.cos(a)*.25);g.add(leg)}
+ const tube=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,1.3,10),mat('#b8bec6'));tube.position.y=1.35;tube.rotation.set(0,0,0);
+ const pivot=new THREE.Group();pivot.add(tube);pivot.position.y=1.3;pivot.rotation.order='YXZ';pivot.rotation.y=Math.atan2(Math.cos(ang),Math.sin(ang));pivot.rotation.x=-1.0;tube.position.set(0,.45,0);g.add(pivot);
+ g.position.set(p.x,y,p.z);S.add(g);addWallCollider(p.x,p.z,.8,.8,1.6,y);
+ eggAt(4,p.x,p.z,2.6,'Lewat teleskop kota tampak kecil, dan di cakrawala ada kerlip aneh di langit malam.')}}
+// ---- NPC rahasia (bintang emas) ----
+const EGG_NPC=11;
+{const p=peds[EGG_NPC];if(p){const star=new THREE.Mesh(new THREE.OctahedronGeometry(.16,0),mat('#ffd34d',0x886600));star.position.y=2.35;p.g.add(star);p.star=star}}
+function eggInteract(){
+ if(pl.car||pl.boat||pl.ride||pl.funRide||pl.movieSeat>=0||pl.chairSeat||pl.fishing||fps.active)return false;
+ if(SECRET&&Math.hypot(pl.x-SECRET.px,pl.z-SECRET.pz)<2.8&&pl.y<2){SECRET.open=!SECRET.open;SECRET.b.h=SECRET.open?-1:SECRET.h;beep(220,.25,'triangle');toast(SECRET.open?'🎞️ Poster film bergeser... ada ruangan di baliknya!':'🎞️ Poster kembali menutup');return true}
+ for(const e of EGGS)if(e.x!==undefined&&Math.hypot(pl.x-e.x,pl.z-e.z)<e.r&&(!e.ok||e.ok())){eggFound(e.id,e.msg);return true}
+ const n=peds[EGG_NPC];if(n&&!n.dead&&n.g.visible&&!n.abd&&Math.hypot(pl.x-n.x,pl.z-n.z)<2.5){n.hop=1.6;n.a=Math.atan2(pl.x-n.x,pl.z-n.z);eggFound(8,'Dia melompat girang dan berbisik: "Langit malam sedang menyimpan rahasia."');return true}
+ return false}
+// ---- Bigfoot ----
+const BF={g:null,on:false,cd:30,t:0,seen:0,dx:0,dz:0};
+// ---- UFO ----
+const UFO={g:null,beam:null,ring:null,state:0,cd:45,t:0,x:0,y:60,z:0,tx:0,tz:0,target:null,seen:0,dx:1,dz:0};
+{const g=new THREE.Group(),metal=new THREE.MeshLambertMaterial({color:0xaab4c0}),sc=new THREE.Mesh(new THREE.SphereGeometry(1,20,10),metal);sc.scale.set(5,.8,5);g.add(sc);
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(1.7,14,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0x7fe8ff,transparent:true,opacity:.55,emissive:0x114455}));dome.position.y=.5;g.add(dome);
+ const ring=new THREE.Group();const cols=[0xff4d6d,0x5dff9a,0x62d0ff];for(let i=0;i<12;i++){const a=i/12*Math.PI*2,b=new THREE.Mesh(new THREE.SphereGeometry(.22,6,5),new THREE.MeshBasicMaterial({color:cols[i%3]}));b.position.set(Math.cos(a)*4.4,-.05,Math.sin(a)*4.4);ring.add(b)}
+ g.add(ring);UFO.ring=ring;
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.6,6.5,40,18,1,true),new THREE.MeshBasicMaterial({color:0x9dffb0,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide}));beam.visible=false;S.add(beam);UFO.beam=beam;
+ g.visible=false;S.add(g);UFO.g=g}
+function ufoNpc(p){if(UFO.state===0||p.abd){if(p.ufoLook)p.ufoLook=false;return null}
+ const d=Math.hypot(p.x-UFO.x,p.z-UFO.z);if(d>70){p.ufoLook=false;return null}
+ p.ufoLook=true;if(p.ufoMode===undefined)p.ufoMode=(Math.random()*3)|0;const to=Math.atan2(UFO.x-p.x,UFO.z-p.z);
+ if(p.ufoMode===0)return{a:to+Math.PI,sp:5};
+ if(p.ufoMode===1)return d>13?{a:to,sp:2.2}:{a:to,sp:0};
+ return{a:to,sp:0}}
+function ufoPose(p){const u=p.g.userData;if(p.ufoLook){u.head.rotation.x=-.65;p._hx=true;if(p.ufoMode===2&&u.sR)u.sR.rotation.x=-2.6}else if(p._hx){u.head.rotation.x=0;p._hx=false}}
+function ufoAbduct(p,dt){p.abdT=(p.abdT||0)+dt;
+ if(p.abdT<8){const base=floorY(p.abdX,p.abdZ);p.g.visible=true;p.g.position.set(p.abdX+Math.sin(p.abdT*3)*.15,base+Math.max(0,(p.abdT-1.2)*3.4),p.abdZ);p.g.rotation.y+=dt*3;return}
+ if(p.abdT<8.2){p.g.visible=false;return}
+ if(p.abdT>30){p.abd=false;p.abdT=0;let q;for(let k=0;k<20;k++){q={x:pl.x+(Math.random()-.5)*160,z:pl.z+(Math.random()-.5)*160};if(!push(q,1.5)&&mountainHeightAt(q.x,q.z)===null)break}
+  p.x=q.x;p.z=q.z;p.g.rotation.set(0,p.a,0);p.g.visible=true;p.g.position.set(p.x,floorY(p.x,p.z),p.z)}}
+function updateUfo(dt,now,h){const U=UFO;
+ if(U.state===0){if((h>=21||h<4.5)&&!pl.inMall&&!fps.active){U.cd-=dt;if(U.cd<=0){
+   let best=null,bd=1e9;for(const p of peds){if(p.dead||!p.g.visible||p.abd||p===handNpc)continue;const d=Math.hypot(p.x-pl.x,p.z-pl.z);if(d>20&&d<75&&d<bd){bd=d;best=p}}
+   if(!best){U.cd=20;return}
+   U.target=best;U.tx=best.x;U.tz=best.z;const a=Math.random()*6.28;U.x=pl.x+Math.cos(a)*170;U.z=pl.z+Math.sin(a)*170;U.y=70;U.state=1;U.t=0;U.seen=0;U.g.visible=true;toast('👽 Cahaya aneh muncul di langit...')}}return}
+ U.t+=dt;U.ring.rotation.y+=dt*2.2;
+ if(U.state===1){const dx=U.tx-U.x,dz=U.tz-U.z,d=Math.hypot(dx,dz)||1,s=Math.min(d,26*dt);U.x+=dx/d*s;U.z+=dz/d*s;U.y+=(30-U.y)*Math.min(1,dt*.6);
+  if(d<3&&Math.abs(U.y-30)<2){U.state=2;U.t=0;U.beam.visible=true;const p=U.target;if(p){p.abd=true;p.abdT=0;p.abdX=p.x;p.abdZ=p.z;if(handNpc===p)handNpc=null}}}
+ else if(U.state===2){U.beam.material.opacity=.24+Math.sin(now*.02)*.08;U.beam.position.set(U.x,U.y-20,U.z);if(U.t>8.5){U.state=3;U.t=0;U.beam.visible=false;const a=Math.random()*6.28;U.dx=Math.cos(a);U.dz=Math.sin(a)}}
+ else{U.x+=U.dx*46*dt;U.z+=U.dz*46*dt;U.y+=14*dt;if(U.t>7||Math.hypot(U.x-pl.x,U.z-pl.z)>300){U.state=0;U.g.visible=false;U.cd=150+Math.random()*150}}
+ U.g.position.set(U.x,U.y+Math.sin(now*.003)*.6,U.z);U.g.rotation.z=Math.sin(now*.002)*.06;
+ if(U.state>0&&Math.hypot(U.x-pl.x,U.z-pl.z)<150){U.seen+=dt;if(U.seen>2.5)eggFound(11,'UFO menculik seorang warga di bawah sinar hijau — dan seluruh kota melihatnya!')}}
+const _bfV=new THREE.Vector3();
+function updateBigfoot(dt){
+ if(!BF.g){const g=human({shirt:'#33231a',pants:'#33231a',hair:'#22160f',skin:'#46301f',longHair:true});g.scale.setScalar(1.6);g.visible=false;S.add(g);BF.g=g}
+ const mt=mountainSlopes[0],inF=Math.hypot(pl.x-84,pl.z-84)<70,inM=mt&&Math.hypot(pl.x-mt.x,pl.z-mt.z)<mt.r+10;
+ if(!(inF||inM)||pl.car||pl.boat||pl.inMall||fps.active){if(BF.on){BF.on=false;BF.g.visible=false;BF.cd=40}return}
+ if(!BF.on){BF.cd-=dt;if(BF.cd>0)return;
+  for(let k=0;k<14;k++){const a=Math.random()*6.28,r=26+Math.random()*8,x=pl.x+Math.cos(a)*r,z=pl.z+Math.sin(a)*r,q={x,z,y:floorY(x,z)};
+   if(!push(q,.9)&&q.x===x&&q.z===z){BF.g.position.set(x,floorY(x,z),z);const d=a+Math.PI/2*(Math.random()<.5?1:-1);BF.dx=Math.cos(d);BF.dz=Math.sin(d);BF.on=true;BF.t=0;BF.seen=0;BF.g.visible=true;beep(90,.6,'sawtooth',.03);return}}
+  BF.cd=10;return}
+ BF.t+=dt;const g=BF.g,ox=g.position.x,oz=g.position.z;let nx=ox+BF.dx*1.9*dt,nz=oz+BF.dz*1.9*dt;const q={x:nx,z:nz,y:g.position.y};
+ if(push(q,.9)){BF.dx=-BF.dx;BF.dz=-BF.dz}else{g.position.set(nx,floorY(nx,nz),nz)}
+ g.rotation.y=Math.atan2(BF.dx,BF.dz);walk(g,BF.t*3.2,.9,false);
+ const dx=g.position.x-pl.x,dz=g.position.z-pl.z,d=Math.hypot(dx,dz);
+ if(d<34){C.getWorldDirection(_bfV);if((dx*_bfV.x+dz*_bfV.z)/(d||1)>.75){BF.seen+=dt;if(BF.seen>1.2)eggFound(10,'Makhluk berbulu raksasa itu menoleh sebentar lalu menghilang ke dalam hutan.')}}
+ if(d<10||BF.t>26){BF.on=false;g.visible=false;BF.cd=70+Math.random()*80}}
+let _eggHintT=0;
+function updateEggs(dt,now){
+ const b=$('eggBtn');if(b)b.style.display=st==='title'?'none':'block';
+ if(st==='title')return;const h=worldMin/60;
+ if(SECRET){const ty=SECRET.open?SECRET.y0+3.5:SECRET.y0;SECRET.m.position.y+=(ty-SECRET.m.position.y)*Math.min(1,dt*4)}
+ _eggHintT-=dt;if(_eggHintT<=0){_eggHintT=.5;
+  for(const e of EGGS){if(e.x===undefined||e.id===1&&false)continue;const d=Math.hypot(pl.x-e.x,pl.z-e.z);
+   if(!eggSet.has(e.id)&&d<4.5&&!e.hinted&&(!e.ok||e.ok())){e.hinted=true;toast('✨ Ada sesuatu yang janggal di sini... tekan E')}else if(d>14)e.hinted=false}
+  if(SECRET&&!SECRET.open&&!SECRET.hinted&&Math.hypot(pl.x-SECRET.px,pl.z-SECRET.pz)<3){SECRET.hinted=true;toast('🎞️ Poster film ini terlihat berbeda... tekan E')}}
+ const mono=EGGS[2].rune;if(mono)mono.material.color.setHSL(.5,1,.45+Math.sin(now*.004)*.15);
+ if(EGGS[4].paw){}
+ updateBigfoot(dt);updateUfo(dt,now,h)}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;if(e.code==='KeyJ'&&st!=='title'&&!e.repeat)eggList()});
+
+if(SECRET)eggAt(1,SECRET.rx,SECRET.rz,2.6,'Rol film emas: "Layar terakhir tidak pernah ditayangkan." Kamu menemukan ruang rahasia bioskop!',()=>pl.x>SECRET.cx+10.2);
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;
  if(st==='title'){const a=t/6000;seaUniforms.uTime.value=t*.001;for(const cl of clouds){cl.g.position.x+=cl.sp*dt;if(cl.g.position.x>SZ+220)cl.g.position.x=-220}
   if(giantBall)giantBall.rotation.y+=dt*.8;C.position.set(C0+Math.sin(a)*170,75,C0+Math.cos(a)*170);C.lookAt(C0,10,C0)}
