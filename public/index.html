@@ -571,7 +571,26 @@ function addWallCollider(cx,cz,w,d,h,y0=0){
 function addEllipseCollider(cx,cz,rx,rz,h,y0=0,n=7){const sl=2*rz/n;for(let i=0;i<n;i++){const zc=cz-rz+(i+.5)*sl,zf=Math.abs(zc-cz)+sl/2,w=2*rx*Math.sqrt(Math.max(0,1-(zf/rz)**2));if(w>.6)addWallCollider(cx,zc,w,sl,h,y0)}}
 const near=(x,z)=>grid.get(gk(Math.floor(x/GC),Math.floor(z/GC)))||EMPTY;
 
-const outD=(x,z)=>Math.hypot(Math.max(0,Math.abs(x-C0)-HALF),Math.max(0,Math.abs(z-C0)-HALF));
+// ===== MyTown Tahap 2 — garis pantai organik =====
+// outDq = jarak ke persegi kota (rumus lama, dipakai untuk logika "di dalam kota").
+// outD  = jarak ke garis pantai ORGANIK = outDq - coastExt(x,z). Daratan tidak pernah lebih kecil dari versi lama:
+// tanjung tumbuh sampai ~120 unit, teluk kembali ke garis pantai lama. Koridor kapal (x≈190, selatan) dibiarkan seperti semula.
+// Koefisien yang sama dibangkitkan ke GLSL (COAST_GLSL) sehingga shader laut selalu konsisten dengan JavaScript.
+const outDq=(x,z)=>Math.hypot(Math.max(0,Math.abs(x-C0)-HALF),Math.max(0,Math.abs(z-C0)-HALF));
+const COAST_BASE=62,COAST_CH=190,COAST_H=[[2,22,.7],[3,17,2.1],[5,11,.3],[8,7,1.4],[13,3,.9]];
+function coastExt(x,z){
+ const a=Math.atan2(z-C0,x-C0);let e=COAST_BASE;
+ for(let i=0;i<COAST_H.length;i++){const h=COAST_H[i];e+=h[1]*Math.sin(h[0]*a+h[2])}
+ e=.5*(e+Math.sqrt(e*e+36));
+ let t=clamp((Math.abs(x-COAST_CH)-35)/65,0,1);const m1=t*t*(3-2*t);
+ t=clamp((z-C0)/200,0,1);const m2=t*t*(3-2*t);
+ return e*(1-(1-m1)*m2)}
+const COAST_GLSL='float coastExtG(vec2 p){vec2 q=p-vec2(uC0);float a=atan(q.y,q.x);float e='+COAST_BASE.toFixed(3)
+ +COAST_H.map(h=>'+'+h[1].toFixed(3)+'*sin('+h[0].toFixed(1)+'*a+'+h[2].toFixed(3)+')').join('')
+ +';e=.5*(e+sqrt(e*e+36.));float m1=smoothstep(35.,100.,abs(p.x-'+COAST_CH.toFixed(1)+'));float m2=smoothstep(0.,200.,p.y-uC0);return e*(1.-(1.-m1)*m2);}';
+const outD=(x,z)=>outDq(x,z)-coastExt(x,z);
+// Kerapatan hutan 0..1 di wilayah tambahan (dipakai warna tanah, vegetasi, dan minimap agar selalu sama).
+function biomeF(x,z){const a=Math.atan2(z-C0,x-C0);return clamp(.5+.38*Math.sin(2*a-1.1)+.22*Math.sin(5*a+.4)+.12*Math.sin(.013*x+.011*z),0,1)}
 function sandH(d){if(d<30)return -.04;if(d<75)return -.04-(d-30)/45*2.46;return Math.max(-5,-2.5-(d-75)*.03)}
 const TBH=22,BRS=[[638,640,.03,638,348,TBH],[644,342,TBH,-36,342,TBH],[-30,348,TBH,-30,640,.03]];
 function deckY(x,z){let r=-1;for(const[a,b,c,d,e,f]of BRS){const dx=d-a,dz=e-b,L=Math.hypot(dx,dz),u=((x-a)*dx+(z-b)*dz)/L;
@@ -580,7 +599,7 @@ const deckAt=(x,z,y)=>{if(y===undefined)return-1;const s=deckY(x,z);return s>.3&
 const DECKR=[[632,644,336,640],[-36,644,336,348],[-36,-24,336,640]];
 const deckIn=(x,z,m)=>DECKR.some(r=>x>r[0]+m&&x<r[1]-m&&z>r[2]+m&&z<r[3]-m);
 function deckClamp(o,m){let bx=o.x,bz=o.z,bd=1e9;for(const r of DECKR){const cx=Math.min(Math.max(o.x,r[0]+m),r[1]-m),cz=Math.min(Math.max(o.z,r[2]+m),r[3]-m),d=(cx-o.x)**2+(cz-o.z)**2;if(d<bd){bd=d;bx=cx;bz=cz}}o.x=bx;o.z=bz;return Math.sqrt(bd)}
-const floorY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const d=outD(x,z);let h=d<1.6?.12:sandH(d)+.03;
+const floorY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const dq=outDq(x,z),d=dq-coastExt(x,z);let h=dq<1.6?.12:sandH(d)+.03;
  for(const island of islandFloors){const r=Math.hypot(x-island.x,z-island.z);if(r<island.radius)h=Math.max(h,island.y)}
  for(const dock of dockFloors)if(Math.abs(x-dock.x)<dock.halfWidth&&Math.abs(z-dock.z)<dock.halfLength)h=Math.max(h,dock.y+(z-dock.z)*(dock.slope||0));
  for(const hill of mountainSlopes){const r=Math.hypot(x-hill.x,z-hill.z),a=Math.atan2(z-hill.z,x-hill.x),ridge=1+.075*Math.sin(3*a+.4)+.045*Math.sin(7*a+1.1)+.025*Math.cos(11*a),edge=hill.r*ridge,cap=hill.summitRadius*ridge;if(r<edge){const t=clamp((r-cap)/(edge-cap),0,1);h=Math.max(h,hill.base+hill.height*(1-t))}}
@@ -588,7 +607,7 @@ const floorY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const d=outD(x,z);
  return h};
 function mountainHeightAt(x,z){let h=-Infinity;for(const hill of mountainSlopes){const dx=x-hill.x,dz=z-hill.z,r=Math.hypot(dx,dz),a=Math.atan2(dz,dx),ridge=1+.075*Math.sin(3*a+.4)+.045*Math.sin(7*a+1.1)+.025*Math.cos(11*a),edge=hill.r*ridge,cap=hill.summitRadius*ridge;if(r>=edge)continue;const t=clamp((r-cap)/(edge-cap),0,1);h=Math.max(h,hill.base+hill.height*(1-t))}return Number.isFinite(h)?h:null}
 function mountainGradeAt(x,z){const e=1.25,h=mountainHeightAt(x,z);if(h===null)return 0;const sample=(a,b)=>mountainHeightAt(a,b)??.12,gx=(sample(x+e,z)-sample(x-e,z))/(2*e),gz=(sample(x,z+e)-sample(x,z-e))/(2*e);return Math.hypot(gx,gz)}
-const carY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const d=outD(x,z),ground=d<1.6?0:sandH(d),mount=mountainHeightAt(x,z);return Math.max(ground,Number.isFinite(mount)?mount:ground)};
+const carY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const dq=outDq(x,z),d=dq-coastExt(x,z),ground=dq<1.6?0:sandH(d),mount=mountainHeightAt(x,z);return Math.max(ground,Number.isFinite(mount)?mount:ground)};
 function clampWorld(o){
  if(woodBridge&&woodBridge.on&&Math.abs(o.x-woodBridge.x)<woodBridge.halfWidth-.35&&o.z>=woodBridge.z0-.8&&o.z<=woodBridge.z1+.8)return false;
  const radius=.45;
@@ -610,12 +629,23 @@ function clampWorld(o){
   if(d<island.radius+radius){o.x=island.x+dx/d*limit;o.z=island.z+dz/d*limit;return true}
  }
  const sx=o.x-C0,sz=o.z-C0,dx=Math.max(0,Math.abs(sx)-HALF),dz=Math.max(0,Math.abs(sz)-HALF),d=Math.hypot(dx,dz);
- if(d<=BEACH)return false;const k=BEACH/d;
- if(dx>0)o.x=C0+Math.sign(sx)*(HALF+dx*k);if(dz>0)o.z=C0+Math.sign(sz)*(HALF+dz*k);return true}
+ let lim=BEACH+coastExt(o.x,o.z);if(d<=lim)return false;
+ let k=lim/d,nx=dx>0?C0+Math.sign(sx)*(HALF+dx*k):o.x,nz=dz>0?C0+Math.sign(sz)*(HALF+dz*k):o.z;
+ lim=BEACH+coastExt(nx,nz);if(d>lim){k=lim/d;nx=dx>0?C0+Math.sign(sx)*(HALF+dx*k):o.x;nz=dz>0?C0+Math.sign(sz)*(HALF+dz*k):o.z}
+ o.x=nx;o.z=nz;return true}
 
-{const g=new THREE.PlaneGeometry(SZ+440,SZ+440,150,150);g.rotateX(-Math.PI/2);
- const p=g.attributes.position,cols=new Float32Array(p.count*3),dry=new THREE.Color(0xe8cf96).multiplyScalar(.58),wet=new THREE.Color(0xb0935c).multiplyScalar(.58),c=new THREE.Color();
- for(let i=0;i<p.count;i++){const h=sandH(outD(p.getX(i)+C0,p.getZ(i)+C0));p.setY(i,h);c.copy(dry).lerp(wet,clamp((-h-.2)/.7,0,1));cols[i*3]=c.r;cols[i*3+1]=c.g;cols[i*3+2]=c.b}
+{const g=new THREE.PlaneGeometry(SZ+620,SZ+620,250,250);g.rotateX(-Math.PI/2);
+ const p=g.attributes.position,cols=new Float32Array(p.count*3),dry=new THREE.Color(0xe8cf96).multiplyScalar(.58),wet=new THREE.Color(0xb0935c).multiplyScalar(.58),c=new THREE.Color(),
+  gF=new THREE.Color(0x2f7a47),gM=new THREE.Color(0x5aa05a),gS=new THREE.Color(0x9aa85c),gD=new THREE.Color(0x8a6d49),tc=new THREE.Color();
+ // Tinggi tanah mengikuti pantai organik (outD). Pasir dekat laut; rumput/hutan/semak/tanah di wilayah tambahan (hanya warna, tinggi tetap rata).
+ for(let i=0;i<p.count;i++){const wx=p.getX(i)+C0,wz=p.getZ(i)+C0,ex=coastExt(wx,wz),dd=outDq(wx,wz)-ex,h=sandH(dd);p.setY(i,h);
+  c.copy(dry).lerp(wet,clamp((-h-.2)/.7,0,1));
+  const gr=clamp((6-dd)/12,0,1)*clamp((ex-6)/10,0,1);
+  if(gr>0){const F=biomeF(wx,wz),n=Math.sin(wx*.045+Math.sin(wz*.031)*2.2)*Math.sin(wz*.038-Math.sin(wx*.027)*1.7);
+   if(F>.5)tc.copy(gM).lerp(gF,clamp((F-.5)/.2,0,1));else tc.copy(gM).lerp(gS,clamp((.5-F)/.25,0,1));
+   if(n>.55&&F<.55)tc.lerp(gD,clamp((n-.55)/.25,0,1)*.7);
+   tc.multiplyScalar(1+.07*n);c.lerp(tc,gr)}
+  cols[i*3]=c.r;cols[i*3+1]=c.g;cols[i*3+2]=c.b}
  g.setAttribute('color',new THREE.BufferAttribute(cols,3));g.computeVertexNormals();
  const m=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
  mesh(g,m,C0,0,C0).receiveShadow=true}
@@ -637,10 +667,11 @@ const seaUniforms={uTime:{value:0},uColorDeep:{value:new THREE.Color(0x0b4f78)},
 // wave height fades to 0 at the waterline, shallow water is translucent, foam follows the arriving wave crests.
 const SEA_GLSL=`uniform float uTime,uC0,uHalf;
 float sandHG(float d){float a=-.04-(clamp(d,30.,75.)-30.)/45.*2.46;float b=max(-5.,-2.5-(d-75.)*.03);return mix(a,b,step(75.,d));}
-float shoreDG(vec2 p){return length(max(abs(p-vec2(uC0))-vec2(uHalf),0.));}
+${COAST_GLSL}
+float shoreDG(vec2 p){return length(max(abs(p-vec2(uC0))-vec2(uHalf),0.))-coastExtG(p);}
 float seaDepth(vec2 p){return -.75-sandHG(shoreDG(p));}
 float waves(vec2 p,float t,float lod,out vec2 g){
- vec2 q=p-vec2(uC0),m=max(abs(q)-vec2(uHalf),0.);float d=length(m);vec2 od=d>.001?sign(q)*m/d:vec2(0.);
+ vec2 q=p-vec2(uC0),m=max(abs(q)-vec2(uHalf),0.);float dsq=length(m);float d=dsq-coastExtG(p);vec2 od=dsq>.001?sign(q)*m/dsq:vec2(0.);
  float u1=(p.x+p.y)*.031+t*.23,u2=(p.x-p.y)*.047-t*.17;
  float ph=d*.115+t*1.25+2.2*sin(u1)+1.6*sin(u2);
  vec2 dph=.115*od+2.2*cos(u1)*.031*vec2(1.,1.)+1.6*cos(u2)*.047*vec2(1.,-1.);
@@ -680,7 +711,7 @@ const seaMat=new THREE.ShaderMaterial({uniforms:seaUniforms,fog:false,transparen
    float f=clamp((dist-uFogNear)/(uFogFar-uFogNear),0.,1.);
    gl_FragColor=vec4(mix(col,uFogColor,f),mix(al,1.,f*f));}`});
 // Non-uniform grid: ~3 m cells around the coast (where waves/foam/shore blend matter), growing to the horizon; hidden town interior is skipped.
-const sea=(()=>{const ax=[0];for(let v=12;v<=288;v+=12)ax.push(v);for(let u=300;u<=440;u+=3)ax.push(u);let st=3.4,u=ax[ax.length-1];while(u<1700){u+=st;st*=1.13;ax.push(Math.min(u,1700))}
+const sea=(()=>{const ax=[0];for(let v=12;v<=288;v+=12)ax.push(v);for(let u=300;u<=520;u+=3)ax.push(u);let st=3.4,u=ax[ax.length-1];while(u<1700){u+=st;st*=1.13;ax.push(Math.min(u,1700))}
  const co=[];for(let i=ax.length-1;i>0;i--)co.push(-ax[i]);for(const v of ax)co.push(v);const n=co.length,pos=new Float32Array(n*n*3),idx=[];
  for(let i=0;i<n;i++)for(let j=0;j<n;j++){const k=(i*n+j)*3;pos[k]=co[i];pos[k+2]=co[j]}
  for(let i=0;i<n-1;i++)for(let j=0;j<n-1;j++){if(Math.max(Math.abs(co[i]),Math.abs(co[i+1]))<=300&&Math.max(Math.abs(co[j]),Math.abs(co[j+1]))<=300)continue;
@@ -2100,6 +2131,96 @@ for(let k=0;k<96;k++){const side=k%4,along=sr(-30,SZ+30),off=sr(4,26);let x,z;
 for(let k=0;k<18;k++){const side=k%4,along=sr(20,SZ-20),off=sr(9,22);let x,z;
  if(side===0){x=along;z=-8-off}else if(side===1){x=along;z=SZ+8+off}else if(side===2){x=-8-off;z=along}else{x=SZ+8+off;z=along}
  umbrellas.push({x,z,y:sandH(outD(x,z)),c:k%5,r:sr(0,6.28)})}
+
+// ===== MyTown Tahap 2 — wilayah tambahan: jalur, rumah pinggiran, vegetasi =====
+// Semua acak memakai generator sendiri (exRng) supaya urutan rn()/sr() dunia lama TIDAK bergeser.
+// Tinggi tanah di wilayah tambahan rata (sama dengan pasir lama), jadi tidak ada risiko objek tenggelam/melayang.
+const WORLD_PATHS=[],WORLD_HOUSES=[],exRng=mulberry(7777123),exr=(a,b)=>a+exRng()*(b-a);
+// Zona terlarang untuk objek baru: koridor tol selatan + pantai kuliner, dek tol layang timur/barat.
+const exBlocked=(x,z,m)=>(z>596&&z<668+m&&x>-64&&x<680)||(x>616-m&&x<662+m&&z>326&&z<668)||(x>-52-m&&x<-8+m&&z>326&&z<668);
+const exOK=(x,z,m=0)=>outDq(x,z)>=10+m&&!exBlocked(x,z,m)&&outD(x,z)<=36;
+function coastR(a,level){const ca=Math.cos(a),sa=Math.sin(a),r0=HALF/Math.max(Math.abs(ca),Math.abs(sa),1e-6),f=r=>outD(C0+ca*r,C0+sa*r)-level;
+ let lo=r0,hi=r0+260;if(f(lo)>=0)return lo;for(let i=0;i<22;i++){const m=(lo+hi)/2;if(f(m)>0)hi=m;else lo=m}return(lo+hi)/2}
+function dseg(px,pz,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz;let t=L?((px-ax)*dx+(pz-az)*dz)/L:0;t=t<0?0:t>1?1:t;return Math.hypot(px-(ax+t*dx),pz-(az+t*dz))}
+function nearPath(x,z,r,skip){for(const wp of WORLD_PATHS){if(wp===skip)continue;const q=wp.pts;
+ for(let i=0;i<q.length-1;i++)if(Math.abs(q[i][0]-x)<r+30&&Math.abs(q[i][1]-z)<r+30&&dseg(x,z,q[i][0],q[i][1],q[i+1][0],q[i+1][1])<r)return true}return false}
+const exMat={},exMatFor=(c,po)=>exMat[c+'|'+po]||(exMat[c+'|'+po]=new THREE.MeshLambertMaterial({color:c,polygonOffset:true,polygonOffsetFactor:-2-po,polygonOffsetUnits:-4-po}));
+function exChaikin(p,it){for(let k=0;k<it;k++){const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}q.push(p[p.length-1]);p=q}return p}
+// Pita jalan satu mesh (bukan banyak segmen) agar ringan.
+function exRibbon(pts,w,color,y,po){const n=pts.length;if(n<2)return null;const pos=new Float32Array(n*6),idx=[];
+ for(let i=0;i<n;i++){const a=pts[i>0?i-1:0],b=pts[i<n-1?i+1:n-1];let tx=b[0]-a[0],tz=b[1]-a[1];const L=Math.hypot(tx,tz)||1;tx/=L;tz/=L;
+  pos[i*6]=pts[i][0]-tz*w/2;pos[i*6+1]=y;pos[i*6+2]=pts[i][1]+tx*w/2;pos[i*6+3]=pts[i][0]+tz*w/2;pos[i*6+4]=y;pos[i*6+5]=pts[i][1]-tx*w/2;
+  if(i<n-1)idx.push(i*2,i*2+2,i*2+1,i*2+1,i*2+2,i*2+3)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,exMatFor(color,po));m.receiveShadow=true;S.add(m);return m}
+function exPath(pts,w,kind){const sm=exChaikin(pts,2);
+ if(kind==='asphalt')exRibbon(sm,w+1.6,'#8d9097',.024,0);
+ exRibbon(sm,w,{asphalt:'#4a4d57',dirt:'#a98b62',sand:'#e3d3a0'}[kind],kind==='asphalt'?.03:.02,kind==='asphalt'?2:0);
+ const rec={pts:sm,w,kind};WORLD_PATHS.push(rec);return rec}
+// Potongan jalur sepanjang pantai pada jarak 'level' dari garis pantai organik (hanya titik yang valid).
+function exRuns(level,minLen){const runs=[];let cur=[];
+ for(let i=0;i<=420;i++){const a=i/420*Math.PI*2-Math.PI,r=coastR(a,level),x=C0+Math.cos(a)*r,z=C0+Math.sin(a)*r;
+  if(exOK(x,z,8))cur.push([x,z]);else{if(cur.length>=minLen)runs.push(cur);cur=[]}}
+ if(cur.length>=minLen)runs.push(cur);return runs}
+{
+ // 1) Jalur lingkar tanah di zona hijau + jalur pasir di pantai baru.
+ for(const run of exRuns(-26,6))exPath(run,4.6,'dirt');
+ for(const run of exRuns(14,8))exPath(run,3.2,'sand');
+ // 2) Jalan masuk dari jalan lingkar kota (selaras dengan jalan grid asli) menuju zona hijau, hanya di tepi dengan daratan lebar.
+ const spurs=[];
+ for(let k=1;k<=7;k++){const v=k*P;spurs.push([v,-9.8,0,-1]);if(v<=320){spurs.push([SZ+9.8,v,1,0]);spurs.push([-9.8,v,-1,0])}}
+ spurs.forEach(([ox,oz,dx,dz],si)=>{
+  if(coastExt(ox+dx*55,oz+dz*55)<40)return;
+  let tt=0,found=false;for(tt=10;tt<=220;tt+=2){if(outD(ox+dx*tt,oz+dz*tt)>-26){found=true;break}}
+  if(!found||tt<40)return;
+  const tx=ox+dx*tt,tz=oz+dz*tt;
+  if(exBlocked(tx,tz,2)||outDq(tx,tz)<18)return;
+  const n=Math.max(4,Math.ceil(tt/15)),pts=[[ox-dx*6,oz-dz*6]];
+  for(let i=0;i<=n;i++){const t=i/n,env=Math.sin(Math.PI*t),off=8.5*env*Math.sin(t*5.2+si*1.7);
+   pts.push([ox+dx*tt*t-dz*off,oz+dz*tt*t+dx*off])}
+  if(pts.some(p=>outDq(p[0],p[1])>=10&&exBlocked(p[0],p[1],2)))return;
+  const E=coastExt(tx,tz),kind=E>58?'asphalt':'dirt',rec=exPath(pts,kind==='asphalt'?8:5.4,kind);rec.spur=true;
+  // tambalan pada tepi trotoar supaya trotoar tidak "memotong" jalan masuk
+  const cut=new THREE.Mesh(new THREE.PlaneGeometry(dz?10:3.4,dz?3.4:10),exMatFor(kind==='asphalt'?'#4a4d57':'#a98b62',6));
+  cut.rotation.x=-Math.PI/2;
+  cut.position.set(dz?ox:(dx>0?SZ+8.8:-8.8),.146,dz?(dz<0?-8.8:SZ+8.8):oz);S.add(cut)});
+ // 3) Rumah pinggiran: jarang, di tepi jalan masuk, dengan jarak lebar.
+ const houseCols=[0xe9d9b8,0xd7b8a0,0xc6d3cf,0xf0e2c8,0xb9c7a4,0xd9c3c3],roofCols=[0x8c3b32,0x4f5b6b,0x6b4a3a,0x55664a];
+ let side=1;
+ for(const rec of WORLD_PATHS){if(!rec.spur)continue;const q=rec.pts;let acc=0,next=34;
+  for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],seg=Math.hypot(b[0]-a[0],b[1]-a[1]);acc+=seg;
+   if(acc>=next){next+=exr(40,54);const tx=b[0]-a[0],tz=b[1]-a[1],L=seg||1,nx=-tz/L,nz=tx/L,w=exr(11,15),d=exr(10,14),h=exr(5,7),off=rec.w/2+exr(12,17);side=-side;
+    const x=b[0]+nx*off*side,z=b[1]+nz*off*side;
+    if(!exOK(x,z,6)||outD(x,z)>-14||nearPath(x,z,Math.max(w,d)/2+4,null))continue;
+    if(WORLD_HOUSES.some(o=>Math.hypot(o.x-x,o.z-z)<26))continue;
+    const gy=floorY(x,z);WORLD_HOUSES.push({x,z,w,d,h,y:gy,c:houseCols[WORLD_HOUSES.length%houseCols.length],rc:roofCols[WORLD_HOUSES.length%roofCols.length]});
+    addWallCollider(x,z,w+.6,d+.6,h+3.5,gy)}}}
+ if(WORLD_HOUSES.length){const n=WORLD_HOUSES.length,o=new THREE.Object3D(),col=new THREE.Color(),
+   body=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff}),n),
+   rg=new THREE.ConeGeometry(.72,1,4);rg.rotateY(Math.PI/4);
+  const roof=new THREE.InstancedMesh(rg,new THREE.MeshLambertMaterial({color:0xffffff}),n);
+  WORLD_HOUSES.forEach((hh,i)=>{o.rotation.set(0,0,0);o.position.set(hh.x,hh.y+hh.h/2,hh.z);o.scale.set(hh.w,hh.h,hh.d);o.updateMatrix();body.setMatrixAt(i,o.matrix);body.setColorAt(i,col.setHex(hh.c));
+   const rh=hh.h*.5;o.position.set(hh.x,hh.y+hh.h+rh/2,hh.z);o.scale.set(hh.w*1.08,rh,hh.d*1.08);o.updateMatrix();roof.setMatrixAt(i,o.matrix);roof.setColorAt(i,col.setHex(hh.rc))});
+  body.instanceMatrix.needsUpdate=roof.instanceMatrix.needsUpdate=true;body.instanceColor.needsUpdate=roof.instanceColor.needsUpdate=true;
+  body.castShadow=roof.castShadow=true;S.add(body,roof)}
+ // 4) Vegetasi alami: hutan rapat, padang berpohon jarang, semak kering. Ruang kosong tetap kosong (bisa dieksplorasi).
+ let nTree=0;
+ for(let gx=-200;gx<820;gx+=8)for(let gz=-200;gz<820;gz+=8){
+  const x=gx+exr(-3.6,3.6),z=gz+exr(-3.6,3.6),r1=exRng(),r2=exRng(),r3=exRng(),dq=outDq(x,z);
+  if(dq<14||exBlocked(x,z,6))continue;const ex=coastExt(x,z);if(outD(x,z)>-9||ex<20)continue;
+  const F=biomeF(x,z),pr=F>.58?.72:F>.3?.2:.025;
+  if(nearPath(x,z,6.5,null)||WORLD_HOUSES.some(o=>Math.hypot(o.x-x,o.z-z)<Math.max(o.w,o.d)/2+7))continue;
+  if(r1<pr&&nTree<3200){if(palms.some(p=>Math.hypot(p.x-x,p.z-z)<3))continue;
+   const gy=floorY(x,z),t={x,z,s:.85+r3*.6,r:r2*6.28,y:gy};(F>.55&&r2<.6?pineT:roundT).push(t);addWallCollider(x,z,.7,.7,4,gy);nTree++}
+  else if(F>.3&&r2<.2)bushes.push({x,z,s:.7+r3*.6})}
+ // 5) Palem & payung di pantai baru (pasir), jauh dari koridor tol dan koridor kapal.
+ let nPalm=0,nUmb=0;
+ for(let gx=-220;gx<840;gx+=13)for(let gz=-220;gz<840;gz+=13){
+  const x=gx+exr(-5,5),z=gz+exr(-5,5),r1=exRng(),r2=exRng(),ex=coastExt(x,z),dd=outDq(x,z)-ex;
+  if(dd<10||dd>34||ex<22||!exOK(x,z,4)||nearPath(x,z,3,null)||WORLD_HOUSES.some(o=>Math.hypot(o.x-x,o.z-z)<12))continue;
+  if(r1<.4&&nPalm<150){palms.push({x,z,y:sandH(dd),tx:exr(-.22,.22),tz:exr(-.22,.22),s:exr(.8,1.2),r:exr(0,6.28)});addWallCollider(x,z,.6,.6,5);nPalm++}
+  else if(r1>.97&&nUmb<10){umbrellas.push({x,z,y:sandH(dd),c:nUmb%5,r:r2*6.28});nUmb++}}
+}
 
 {const o=new THREE.Object3D(),col=new THREE.Color();
  const inst=(geo,m,n,shadow=true)=>{const im=new THREE.InstancedMesh(geo,m,n);im.castShadow=shadow;im.receiveShadow=false;S.add(im);return im};
@@ -4282,7 +4403,7 @@ controlsToggle.onclick=()=>{const open=controlsPanel.style.display!=='block';con
 soundToggle.checked=soundEnabled;soundToggle.onchange=()=>{soundEnabled=soundToggle.checked;if(!soundEnabled){featureState.clubOn=false;featureState.sirenOn=false;$('clubToggle').textContent='🎵 Klub: Musik OFF';$('sirenToggle').textContent='🚨 Sirene OFF'}try{localStorage.setItem('myTownSound',soundEnabled?'1':'0')}catch(e){toast('Pengaturan suara tidak dapat disimpan di browser ini')}};
 
 const mc=$('mini').getContext('2d');
-const ME0=-50,MES=SZ+500,marks=[],mapView={scale:1,x:0,y:0};let mapOpen=false,customN=0;
+const ME0=-230,MES=SZ+622,marks=[],mapView={scale:1,x:0,y:0};let mapOpen=false,customN=0;
 const mm=v=>clamp((v-ME0)*140/MES,2,138);
 const AQUARIUM={x:418,z:490,w:34,d:36,fish:[],partner:null,dateActive:false,dateStage:0,photoCooldown:0,partnerSeat:null,group:null};
 const POIS=[{n:'Es Krim',e:'🍦',x:FOOD[0].ix,z:FOOD[0].iz,lo:[-22,-24]},{n:'Warung',e:'🍜',x:FOOD[1].ix,z:FOOD[1].iz,lo:[0,28]},{n:'Kafe',e:'☕',x:FOOD[2].ix,z:FOOD[2].iz,lo:[24,-24]},
@@ -4319,21 +4440,75 @@ function handleCourierInteraction(){
  }
  return false;
 }
-function drawBase(x,S){const q=v=>(v-ME0)*S/MES,w=(a,b)=>q(b)-q(a);
- x.fillStyle='#2e9cc0';x.fillRect(0,0,S,S);x.fillStyle='#e8cf96';x.beginPath();if(x.roundRect)x.roundRect(q(-46),q(-46),w(-46,SZ+46),w(-46,SZ+46),S*.05);else x.rect(q(-46),q(-46),w(-46,SZ+46),w(-46,SZ+46));x.fill();
- x.fillStyle='#cbbf9c';x.fillRect(q(-8),q(-8),w(-8,SZ+8),w(-8,SZ+8));
- for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(park[i][j]){x.fillStyle='#4a9a5e';x.fillRect(q(i*P+8),q(j*P+8),w(0,60),w(0,60))}
- x.fillStyle='#2e7045';x.fillRect(q(8),q(8),w(8,144),w(8,144));
- x.fillStyle='#6b7168';x.fillRect(q(8),q(464),w(8,144),w(464,608));
- x.fillStyle='#756479';x.fillRect(q(464),q(8),w(464,608),w(8,144));
- x.fillStyle='#80706b';x.fillRect(q(464),q(464),w(464,608),w(464,608));
- x.fillStyle='#46515e';x.fillRect(q(160),q(236),w(160,220),w(236,296));
- x.fillStyle='#c5b88d';x.fillRect(q(312),q(160),w(312,372),w(160,220));
- x.fillStyle='#4a4d57';for(let k=0;k<=N;k++){x.fillRect(q(k*P-8),q(-8),w(0,16),w(-8,SZ+8));x.fillRect(q(-8),q(k*P-8),w(-8,SZ+8),w(0,16))}
- x.fillStyle='#2d2f35';x.fillRect(q(-8),q(TZ-6),w(-8,SZ+8),w(0,12));x.fillStyle='#f5c518';x.fillRect(q(-8),q(TZ)-.5,w(-8,SZ+8),Math.max(1,S/360));
- x.strokeStyle='#ff9f43';x.lineWidth=Math.max(2,S/180);x.beginPath();x.moveTo(q(638),q(640));for(const pt of[[638,342],[-30,342],[-30,640]])x.lineTo(q(pt[0]),q(pt[1]));x.stroke();
- x.fillStyle='#138a4b';x.beginPath();x.arc(q(billPos.x),q(billPos.z),Math.max(3,S/90),0,6.3);x.fill()}
-const bigBase=document.createElement('canvas');bigBase.width=bigBase.height=720;drawBase(bigBase.getContext('2d'),720);
+// ===== MyTown Tahap 2 — peta dasar organik (satu kali digambar ke cache, dipakai minimap & peta besar) =====
+const MAP_PX=isMobile?1280:2048,mapBase=document.createElement('canvas');mapBase.width=mapBase.height=MAP_PX;
+const bigBase=mapBase; // alias lama: peta besar memakai cache yang sama dengan minimap
+const POI_CAT={food:['🍦','🍜','☕'],nature:['🌲','🎣','⛰️','🏖️'],harbor:['🚤','🏴‍☠️'],fun:['🏁','🔫','🎱','🎡','🎬','🐉','🎧','🎤','🗼'],transit:['🚉','🎈','🛣️','🌉']},
+ CATC={food:'#ff9f43',nature:'#43a047',harbor:'#2f80ed',fun:'#a259ff',transit:'#6c7a89',pub:'#26a69a'};
+for(const p of POIS){p.cat='pub';for(const k in POI_CAT)if(POI_CAT[k].includes(p.e)){p.cat=k;break}}
+// Ikon peta besar: dorong ikon yang saling menumpuk (posisi asli tetap untuk tujuan/navigasi; hanya tampilan yang bergeser).
+(function layoutPoiIcons(){for(const p of POIS){p.ix=p.x;p.iz=p.z}
+ const minD=48;for(let it=0;it<60;it++){let moved=false;
+  for(let a=0;a<POIS.length;a++)for(let b=a+1;b<POIS.length;b++){const A=POIS[a],C=POIS[b];let dx=C.ix-A.ix,dz=C.iz-A.iz,d=Math.hypot(dx,dz);
+   if(d<minD){if(d<.01){dx=1;dz=0;d=1}const k=(minD-d)/2+.01;A.ix-=dx/d*k;A.iz-=dz/d*k;C.ix+=dx/d*k;C.iz+=dz/d*k;moved=true}}
+  for(const p of POIS){const dx=p.ix-p.x,dz=p.iz-p.z,d=Math.hypot(dx,dz);if(d>36){p.ix=p.x+dx/d*36;p.iz=p.z+dz/d*36}}
+  if(!moved)break}})();
+function rebuildMapBase(){
+ const g=mapBase.getContext('2d'),sc=MAP_PX/MES;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,MAP_PX,MAP_PX);
+ g.setTransform(sc,0,0,sc,-ME0*sc,-ME0*sc);g.lineJoin='round';g.lineCap='round';
+ const poly=pts=>{g.beginPath();for(let i=0;i<pts.length;i++)i?g.lineTo(pts[i][0],pts[i][1]):g.moveTo(pts[i][0],pts[i][1]);g.closePath()};
+ const shore=lv=>{const a=[];for(let i=0;i<360;i++){const t=i/360*Math.PI*2,r=coastR(t,lv);a.push([C0+Math.cos(t)*r,C0+Math.sin(t)*r])}return a};
+ const rr=(x,y,w,h,r)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)};
+ const blob=(cx,cz,rx,rz,sd)=>{const a=[];for(let i=0;i<56;i++){const t=i/56*Math.PI*2,k=1+.07*Math.sin(3*t+sd)+.045*Math.sin(5*t+sd*2)+.03*Math.cos(9*t);a.push([cx+Math.cos(t)*rx*k,cz+Math.sin(t)*rz*k])}poly(a)};
+ // 1) laut berlapis + pantai organik (sama dengan rumus terrain & shader)
+ g.fillStyle='#2e9cc0';g.fillRect(ME0,ME0,MES,MES);
+ for(const [lv,c] of [[96,'#37a6c4'],[70,'#45b2c9'],[54,'#58bfd0']]){poly(shore(lv));g.fillStyle=c;g.fill()}
+ poly(shore(42));g.fillStyle='#d9c28d';g.fill();poly(shore(34));g.fillStyle='#e8cf96';g.fill();
+ poly(shore(42));g.strokeStyle='#ffffffb0';g.lineWidth=1.6;g.stroke();
+ poly(shore(-6));g.fillStyle='#5a9b58';g.fill();
+ // 2) hutan & semak wilayah tambahan (biomeF yang sama dengan tanah/vegetasi)
+ for(let x=ME0;x<ME0+MES;x+=13)for(let z=ME0;z<ME0+MES;z+=13){const dq=outDq(x,z);if(dq<9||exBlocked(x,z,0))continue;const e=coastExt(x,z);if(dq-e>-10||e<14)continue;const F=biomeF(x,z);
+  if(F>.58){g.fillStyle='#2f7a4a99';g.beginPath();g.arc(x,z,9.5,0,6.3);g.fill()}else if(F<.3){g.fillStyle='#b9b36a88';g.beginPath();g.arc(x,z,10,0,6.3);g.fill()}}
+ // 3) kota: pelat dasar + blok distrik
+ rr(-9,-9,SZ+18,SZ+18,18);g.fillStyle='#cbbf9c';g.fill();
+ const DC={mountain:'#7a7f6c',entertainment:'#756479',japan:'#80706b','fps-arena':'#46515e',landmark:'#c5b88d'};
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x0=i*P+8,z0=j*P+8,d=districtAt(i,j);
+  if(d==='forest')continue;
+  rr(x0,z0,60,60,d?12:6);g.fillStyle=d?(DC[d]||'#8a8f94'):(park[i]&&park[i][j]?'#4a9a5e':'#b6ad8f');g.fill()}
+ blob(80,80,78,78,1.3);g.fillStyle='#2e7045';g.fill();
+ // 4) jalan grid asli
+ g.lineCap='butt';g.strokeStyle='#4a4d57';g.lineWidth=16;g.beginPath();
+ for(let k=0;k<=N;k++){g.moveTo(k*P,-8);g.lineTo(k*P,SZ+8);g.moveTo(-8,k*P);g.lineTo(SZ+8,k*P)}g.stroke();
+ g.strokeStyle='#7b8190';g.lineWidth=1.4;g.beginPath();for(let k=0;k<=N;k++){g.moveTo(k*P,-8);g.lineTo(k*P,SZ+8);g.moveTo(-8,k*P);g.lineTo(SZ+8,k*P)}g.stroke();g.lineCap='round';
+ // 5) jalur organik wilayah tambahan (data yang sama dengan mesh jalan)
+ for(const wp of WORLD_PATHS){g.strokeStyle={asphalt:'#4a4d57',dirt:'#a98b62',sand:'#efe2b4'}[wp.kind];g.lineWidth=wp.w+1.2;g.beginPath();wp.pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke()}
+ // 6) gunung (kontur tak beraturan) & danau
+ for(const h of mountainSlopes){const ridge=k=>{const a=[];for(let i=0;i<72;i++){const t=i/72*Math.PI*2,rg=1+.075*Math.sin(3*t+.4)+.045*Math.sin(7*t+1.1)+.025*Math.cos(11*t);a.push([h.x+Math.cos(t)*h.r*rg*k,h.z+Math.sin(t)*h.r*rg*k])}return a};
+  for(const [k,c] of [[1,'#7d806c'],[.78,'#8f917b'],[.5,'#a8a690'],[.26,'#dcdcd4']]){poly(ridge(k));g.fillStyle=c;g.fill()}
+  g.fillStyle='#5d6052';g.beginPath();g.moveTo(h.x,h.z-8);g.lineTo(h.x+7,h.z+5);g.lineTo(h.x-7,h.z+5);g.closePath();g.fill()}
+ if(typeof FISHING_SPOT!=='undefined'&&FISHING_SPOT){g.fillStyle='#4fb0d8';g.beginPath();g.arc(FISHING_SPOT.x,FISHING_SPOT.z,12,0,6.3);g.fill()}
+ // 7) pohon (titik kecil) lalu bangunan satu per satu dari collider nyata
+ g.globalAlpha=.7;g.fillStyle='#2a6b3f';for(const t of roundT){g.beginPath();g.arc(t.x,t.z,2.2,0,6.3);g.fill()}
+ g.fillStyle='#1f5a35';for(const t of pineT){g.beginPath();g.arc(t.x,t.z,2,0,6.3);g.fill()}g.globalAlpha=1;
+ for(const b of B){const w=b.x1-b.x0,d=b.z1-b.z0;if(w<6||d<6||b.h<6||b.y0>2||w>110||d>110)continue;
+  const low=b.h<14,mid=b.h<30;rr(b.x0,b.z0,w,d,low?2:1);g.fillStyle=low?'#e6dcc4':mid?'#b9c3d1':'#8f9db3';g.fill();g.strokeStyle='#00000055';g.lineWidth=.9;g.stroke();
+  if(low){g.strokeStyle='#b25a4c';g.lineWidth=1.6;g.beginPath();if(w>=d){g.moveTo(b.x0+2,b.z0+d/2);g.lineTo(b.x1-2,b.z0+d/2)}else{g.moveTo(b.x0+w/2,b.z0+2);g.lineTo(b.x0+w/2,b.z1-2)}g.stroke()}
+  else if(!mid){g.strokeStyle='#ffffff66';g.lineWidth=1;g.strokeRect(b.x0+w*.25,b.z0+d*.25,w*.5,d*.5)}}
+ // 8) bangunan khusus: akuarium & mall
+ rr(AQUARIUM.x-AQUARIUM.w/2,AQUARIUM.z-AQUARIUM.d/2,AQUARIUM.w,AQUARIUM.d,6);g.fillStyle='#3aa6a0';g.fill();g.strokeStyle='#ffffffcc';g.lineWidth=1.6;g.stroke();
+ if(mallInfo){rr(mallInfo.x-15,mallInfo.z-10,30,20,5);g.fillStyle='#d46a9a';g.fill();g.strokeStyle='#fff';g.lineWidth=1.6;g.stroke()}
+ // 9) tol (jalan datar selatan + dek layang oranye)
+ g.strokeStyle='#2d2f35';g.lineWidth=12;g.beginPath();g.moveTo(-36,TZ);g.lineTo(644,TZ);g.stroke();g.strokeStyle='#e8c547';g.lineWidth=1.2;g.beginPath();g.moveTo(-36,TZ);g.lineTo(644,TZ);g.stroke();
+ g.strokeStyle='#ff9f43';g.lineWidth=5;g.beginPath();BRS.forEach((s,i)=>{g.moveTo(s[0],s[1]);g.lineTo(s[3],s[4])});g.stroke();
+ // 10) dermaga, jembatan kayu, dan Pulau Harta Karun sesuai koordinat asli
+ for(const d of islandFloors){for(const [k,c] of [[1.55,'#58bfd0'],[1.14,'#d9c28d'],[1,'#e8cf96'],[.6,'#5a9b58']]){g.fillStyle=c;g.beginPath();g.arc(d.x,d.z,d.radius*k,0,6.3);g.fill()}}
+ g.fillStyle='#8a6a45';for(const d of dockFloors)if(d.y<1.2)g.fillRect(d.x-d.halfWidth,d.z-d.halfLength,d.halfWidth*2,d.halfLength*2);
+ if(woodBridge){g.strokeStyle='#765039';g.lineWidth=woodBridge.halfWidth*2;g.lineCap='butt';g.beginPath();g.moveTo(woodBridge.x,woodBridge.z0);g.lineTo(woodBridge.x,woodBridge.z1);g.stroke()}
+ // 11) taman kota & billboard
+ g.fillStyle='#138a4b';g.beginPath();g.arc(billPos.x,billPos.z,6,0,6.3);g.fill();
+ g.setTransform(1,0,0,1,0,0)}
+rebuildMapBase();
+function drawBase(x,S){x.drawImage(mapBase,0,0,S,S)}
 function snapSt(x,z){const cx=clamp(x,0,SZ),cz=clamp(z,0,SZ);if(cx!==x||cz!==z)return[cx,cz];const a=Math.round(x/P)*P,b=Math.round(z/P)*P;return Math.abs(x-a)<=Math.abs(z-b)?[a,z]:[x,b]}
 const nodeOf=(x,z)=>[clamp(Math.round(x/P),0,N)*P,clamp(Math.round(z/P),0,N)*P];
 function pathTo(a,b){const s1=snapSt(a[0],a[1]),s2=snapSt(b[0],b[1]),n1=nodeOf(s1[0],s1[1]),n2=nodeOf(s2[0],s2[1]);return[a,s1,n1,[n2[0],n1[1]],n2,s2,b]}
@@ -4341,8 +4516,8 @@ function routePts(sx,sz){let cur=[sx,sz];const out=[cur];for(const m of marks){f
 function drawRoute(x,S,lw){if(!marks.length)return;const q=v=>(v-ME0)*S/MES,pts=routePts(pl.x,pl.z);x.lineJoin=x.lineCap='round';
  for(const [c,w] of[['#ffffff',lw+3],['#4285f4',lw]]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();pts.forEach((t,i)=>i?x.lineTo(q(t[0]),q(t[1])):x.moveTo(q(t[0]),q(t[1])));x.stroke()}}
 function togglePoi(p){const i=marks.findIndex(m=>m.poi===p);if(i>=0){marks.splice(i,1);beep(300,.08);return}if(marks.length>=5){toast('Maksimal 5 tujuan');return}marks.push({x:p.x,z:p.z,n:p.n,poi:p});beep(700,.08)}
-function drawBigMap(){const cv=$('bigmap'),x=cv.getContext('2d'),S=cv.width,q=v=>(v-ME0)*S/MES;x.clearRect(0,0,S,S);x.save();x.translate(mapView.x,mapView.y);x.scale(mapView.scale,mapView.scale);x.drawImage(bigBase,0,0);drawRoute(x,S,6);x.textAlign='center';x.textBaseline='middle';
- for(const p of POIS){const on=marks.some(m=>m.poi===p),X=q(p.x),Z=q(p.z);x.fillStyle=on?'#4285f4':'#fff';x.beginPath();x.arc(X,Z,14,0,6.3);x.fill();x.strokeStyle='#000a';x.lineWidth=2;x.stroke();
+function drawBigMap(){const cv=$('bigmap'),x=cv.getContext('2d'),S=cv.width,q=v=>(v-ME0)*S/MES;x.clearRect(0,0,S,S);x.save();x.translate(mapView.x,mapView.y);x.scale(mapView.scale,mapView.scale);x.drawImage(bigBase,0,0,S,S);drawRoute(x,S,6);x.textAlign='center';x.textBaseline='middle';
+ for(const p of POIS){const on=marks.some(m=>m.poi===p),X=q(p.ix),Z=q(p.iz);if(Math.hypot(p.ix-p.x,p.iz-p.z)>3){x.strokeStyle='#fffc';x.lineWidth=2;x.beginPath();x.moveTo(q(p.x),q(p.z));x.lineTo(X,Z);x.stroke();x.fillStyle='#fff';x.beginPath();x.arc(q(p.x),q(p.z),3.5,0,6.3);x.fill()}x.fillStyle=on?'#4285f4':'#fff';x.beginPath();x.arc(X,Z,14,0,6.3);x.fill();x.strokeStyle='#000a';x.lineWidth=2;x.stroke();
   x.font='17px serif';x.fillStyle='#000';x.fillText(p.e,X,Z+1);x.font='bold 12px Arial';x.lineWidth=3;x.strokeStyle='#000d';x.fillStyle='#fff';x.strokeText(p.n,X+p.lo[0],Z+p.lo[1]);x.fillText(p.n,X+p.lo[0],Z+p.lo[1])}
  if(featureActors.police){const pc=featureActors.police.car.position,X=q(pc.x),Z=q(pc.z);x.fillStyle='#ffdf35';x.strokeStyle='#132033';x.lineWidth=3;x.beginPath();x.arc(X,Z,13,0,6.3);x.fill();x.stroke();x.font='18px serif';x.fillStyle='#111';x.fillText('🚓',X,Z+1);x.font='bold 11px Arial';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=3;x.strokeText('POLISI',X,Z-18);x.fillText('POLISI',X,Z-18)}
  marks.forEach((m,i)=>{const X=q(m.x),Z=q(m.z);x.fillStyle='#ea4335';x.beginPath();x.arc(X,Z-22,11,0,6.3);x.fill();x.beginPath();x.moveTo(X-6,Z-14);x.lineTo(X+6,Z-14);x.lineTo(X,Z-2);x.fill();x.fillStyle='#fff';x.font='bold 13px Arial';x.fillText(i+1,X,Z-22)});
@@ -4366,7 +4541,7 @@ const openMap=()=>{if(st==='title'||mapOpen)return;mapOpen=true;document.body.cl
   if(next===old)return;const bx=(px-mapView.x)/old,by=(py-mapView.y)/old;mapView.scale=next;mapView.x=clamp(px-bx*next,S*(1-next),0);mapView.y=clamp(py-by*next,S*(1-next),0);
  },{passive:false});
  bigmap.onclick=e=>{const r=e.target.getBoundingClientRect(),S=bigmap.width,px=(e.clientX-r.left)*S/r.width,py=(e.clientY-r.top)*S/r.height,bx=(px-mapView.x)/mapView.scale,by=(py-mapView.y)/mapView.scale,q=v=>(v-ME0)*S/MES;
-  for(const p of POIS)if(Math.hypot(q(p.x)-bx,q(p.z)-by)<18/mapView.scale){togglePoi(p);return}
+  for(const p of POIS)if(Math.hypot(q(p.ix)-bx,q(p.iz)-by)<18/mapView.scale){togglePoi(p);return}
   for(let i=0;i<marks.length;i++)if(Math.hypot(q(marks[i].x)-bx,q(marks[i].z)-by)<16/mapView.scale){marks.splice(i,1);beep(300,.08);return}
   if(marks.length>=5){toast('Maksimal 5 tujuan');return}marks.push({x:bx*MES/S+ME0,z:by*MES/S+ME0,n:'Titik '+(++customN)});beep(700,.08)}}
 const navEl=document.createElement('div');navEl.style.cssText='position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));max-width:calc(100vw - var(--mm) - 150px);overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%);font:bold 14px sans-serif;color:#fff;background:#000a;padding:6px 14px;border-radius:999px;pointer-events:none;display:none;z-index:5;white-space:nowrap';document.body.appendChild(navEl);
@@ -4812,7 +4987,7 @@ function update(dt,now){
   const px=p.x,pz=p.z;p.x+=Math.sin(p.a)*sp*dt;p.z+=Math.cos(p.a)*sp*dt;
   for(const other of peds){if(other===p||other.dead||!other.g.visible)continue;const ox=p.x-other.x,oz=p.z-other.z,d=Math.hypot(ox,oz);if(d>0&&d<.72){p.x+=ox/d*(.72-d);p.z+=oz/d*(.72-d)}}
   if(onFoot&&playerDist<.84){const d=playerDist||1;p.x=pl.x-dx/d*.84;p.z=pl.z-dz/d*.84}
-  if(push(p,.4)||outD(p.x,p.z)>0){p.x=px;p.z=pz;p.t=0}
+  if(push(p,.4)||outDq(p.x,p.z)>0){p.x=px;p.z=pz;p.t=0}
   p.an+=dt*sp*1.9;p.g.position.set(p.x,floorY(p.x,p.z)+(p.hop>0?Math.abs(Math.sin(p.hop*7))*.55:0),p.z);if(p.hop>0)p.hop-=dt;p.g.rotation.y=p.a;walk(p.g,p.an,sp>0?Math.min(1,sp/2.5):0,sp>4);ufoPose(p)}
 
  if(pl.clubDance){
@@ -4951,7 +5126,7 @@ function drawMini(hx,hz,car){
  drawBase(mb,MES);drawRoute(mb,MES,2.6/s);if(race.active)drawRaceMini(s);
  const dot=(x,z,r,c,ring)=>{mb.fillStyle=c;mb.beginPath();mb.arc(x-ME0,z-ME0,r/s,0,6.3);mb.fill();if(ring){mb.strokeStyle='#fff';mb.lineWidth=1.4/s;mb.stroke()}};
  mb.font=(13/s)+'px serif';mb.textAlign='center';mb.textBaseline='middle';
- for(const p of POIS)if(Math.hypot(p.x-hx,p.z-hz)<MINI_R*.96)mb.fillText(p.e,p.x-ME0,p.z-ME0);
+ for(const p of POIS)if(Math.hypot(p.x-hx,p.z-hz)<MINI_R*.96){mb.fillStyle=CATC[p.cat]||'#fff';mb.globalAlpha=.88;mb.beginPath();mb.arc(p.x-ME0,p.z-ME0,8.5/s,0,6.3);mb.fill();mb.globalAlpha=1;mb.strokeStyle='#fff';mb.lineWidth=1.2/s;mb.stroke();mb.fillStyle='#fff';mb.fillText(p.e,p.x-ME0,p.z-ME0)}
  if(featureActors.police){const pc=featureActors.police.car.position;if(Math.hypot(pc.x-hx,pc.z-hz)<MINI_R*.96){mb.save();mb.font=(17/s)+'px serif';mb.fillStyle='#ffe34a';mb.strokeStyle='#111';mb.lineWidth=2/s;mb.strokeText('🚓',pc.x-ME0,pc.z-ME0);mb.fillText('🚓',pc.x-ME0,pc.z-ME0);mb.restore()}}
  for(const d of cashDrops)if(Math.hypot(d.x-hx,d.z-hz)<MINI_R)dot(d.x,d.z,2.6,'#ffd23f');
  for(const b of buses){const x=b.g.position.x,z=b.g.position.z;if(Math.hypot(x-hx,z-hz)<MINI_R)dot(x,z,3,'#ffd23f')}
@@ -5203,6 +5378,7 @@ function loop(t){lightBudget(t);const dt=Math.min(.05,(t-last)/1000||0);last=t;
  else{if(!awayOpen)update(dt,t);else GA.pauseAll();stepBilliard(dt);adaptRes(dt)}
  R.render(S,C);requestAnimationFrame(loop)}
 buildAquarium();
+rebuildMapBase(); // cache peta dibangun ulang setelah seluruh dunia (termasuk akuarium) selesai
 lightBudgetInit();lightBudget(1e9);
 requestAnimationFrame(loop);
 </script>
