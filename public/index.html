@@ -571,26 +571,7 @@ function addWallCollider(cx,cz,w,d,h,y0=0){
 function addEllipseCollider(cx,cz,rx,rz,h,y0=0,n=7){const sl=2*rz/n;for(let i=0;i<n;i++){const zc=cz-rz+(i+.5)*sl,zf=Math.abs(zc-cz)+sl/2,w=2*rx*Math.sqrt(Math.max(0,1-(zf/rz)**2));if(w>.6)addWallCollider(cx,zc,w,sl,h,y0)}}
 const near=(x,z)=>grid.get(gk(Math.floor(x/GC),Math.floor(z/GC)))||EMPTY;
 
-// ===== MyTown Tahap 2 — garis pantai organik =====
-// outDq = jarak ke persegi kota (rumus lama, dipakai untuk logika "di dalam kota").
-// outD  = jarak ke garis pantai ORGANIK = outDq - coastExt(x,z). Daratan tidak pernah lebih kecil dari versi lama:
-// tanjung tumbuh sampai ~120 unit, teluk kembali ke garis pantai lama. Koridor kapal (x≈190, selatan) dibiarkan seperti semula.
-// Koefisien yang sama dibangkitkan ke GLSL (COAST_GLSL) sehingga shader laut selalu konsisten dengan JavaScript.
-const outDq=(x,z)=>Math.hypot(Math.max(0,Math.abs(x-C0)-HALF),Math.max(0,Math.abs(z-C0)-HALF));
-const COAST_BASE=62,COAST_CH=190,COAST_H=[[2,22,.7],[3,17,2.1],[5,11,.3],[8,7,1.4],[13,3,.9]];
-function coastExt(x,z){
- const a=Math.atan2(z-C0,x-C0);let e=COAST_BASE;
- for(let i=0;i<COAST_H.length;i++){const h=COAST_H[i];e+=h[1]*Math.sin(h[0]*a+h[2])}
- e=.5*(e+Math.sqrt(e*e+36));
- let t=clamp((Math.abs(x-COAST_CH)-35)/65,0,1);const m1=t*t*(3-2*t);
- t=clamp((z-C0)/200,0,1);const m2=t*t*(3-2*t);
- return e*(1-(1-m1)*m2)}
-const COAST_GLSL='float coastExtG(vec2 p){vec2 q=p-vec2(uC0);float a=atan(q.y,q.x);float e='+COAST_BASE.toFixed(3)
- +COAST_H.map(h=>'+'+h[1].toFixed(3)+'*sin('+h[0].toFixed(1)+'*a+'+h[2].toFixed(3)+')').join('')
- +';e=.5*(e+sqrt(e*e+36.));float m1=smoothstep(35.,100.,abs(p.x-'+COAST_CH.toFixed(1)+'));float m2=smoothstep(0.,200.,p.y-uC0);return e*(1.-(1.-m1)*m2);}';
-const outD=(x,z)=>outDq(x,z)-coastExt(x,z);
-// Kerapatan hutan 0..1 di wilayah tambahan (dipakai warna tanah, vegetasi, dan minimap agar selalu sama).
-function biomeF(x,z){const a=Math.atan2(z-C0,x-C0);return clamp(.5+.38*Math.sin(2*a-1.1)+.22*Math.sin(5*a+.4)+.12*Math.sin(.013*x+.011*z),0,1)}
+const outD=(x,z)=>Math.hypot(Math.max(0,Math.abs(x-C0)-HALF),Math.max(0,Math.abs(z-C0)-HALF));
 function sandH(d){if(d<30)return -.04;if(d<75)return -.04-(d-30)/45*2.46;return Math.max(-5,-2.5-(d-75)*.03)}
 const TBH=22,BRS=[[638,640,.03,638,348,TBH],[644,342,TBH,-36,342,TBH],[-30,348,TBH,-30,640,.03]];
 function deckY(x,z){let r=-1;for(const[a,b,c,d,e,f]of BRS){const dx=d-a,dz=e-b,L=Math.hypot(dx,dz),u=((x-a)*dx+(z-b)*dz)/L;
@@ -599,7 +580,8 @@ const deckAt=(x,z,y)=>{if(y===undefined)return-1;const s=deckY(x,z);return s>.3&
 const DECKR=[[632,644,336,640],[-36,644,336,348],[-36,-24,336,640]];
 const deckIn=(x,z,m)=>DECKR.some(r=>x>r[0]+m&&x<r[1]-m&&z>r[2]+m&&z<r[3]-m);
 function deckClamp(o,m){let bx=o.x,bz=o.z,bd=1e9;for(const r of DECKR){const cx=Math.min(Math.max(o.x,r[0]+m),r[1]-m),cz=Math.min(Math.max(o.z,r[2]+m),r[3]-m),d=(cx-o.x)**2+(cz-o.z)**2;if(d<bd){bd=d;bx=cx;bz=cz}}o.x=bx;o.z=bz;return Math.sqrt(bd)}
-const floorY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const dq=outDq(x,z),d=dq-coastExt(x,z);let h=dq<1.6?.12:sandH(d)+.03;
+const floorY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const d=outD(x,z);let h=d<1.6?.12:sandH(d)+.03;
+ if(window.__P3H){const p3=window.__P3H(x,z);if(p3>-1e8)h=p3}
  for(const island of islandFloors){const r=Math.hypot(x-island.x,z-island.z);if(r<island.radius)h=Math.max(h,island.y)}
  for(const dock of dockFloors)if(Math.abs(x-dock.x)<dock.halfWidth&&Math.abs(z-dock.z)<dock.halfLength)h=Math.max(h,dock.y+(z-dock.z)*(dock.slope||0));
  for(const hill of mountainSlopes){const r=Math.hypot(x-hill.x,z-hill.z),a=Math.atan2(z-hill.z,x-hill.x),ridge=1+.075*Math.sin(3*a+.4)+.045*Math.sin(7*a+1.1)+.025*Math.cos(11*a),edge=hill.r*ridge,cap=hill.summitRadius*ridge;if(r<edge){const t=clamp((r-cap)/(edge-cap),0,1);h=Math.max(h,hill.base+hill.height*(1-t))}}
@@ -607,7 +589,7 @@ const floorY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const dq=outDq(x,z
  return h};
 function mountainHeightAt(x,z){let h=-Infinity;for(const hill of mountainSlopes){const dx=x-hill.x,dz=z-hill.z,r=Math.hypot(dx,dz),a=Math.atan2(dz,dx),ridge=1+.075*Math.sin(3*a+.4)+.045*Math.sin(7*a+1.1)+.025*Math.cos(11*a),edge=hill.r*ridge,cap=hill.summitRadius*ridge;if(r>=edge)continue;const t=clamp((r-cap)/(edge-cap),0,1);h=Math.max(h,hill.base+hill.height*(1-t))}return Number.isFinite(h)?h:null}
 function mountainGradeAt(x,z){const e=1.25,h=mountainHeightAt(x,z);if(h===null)return 0;const sample=(a,b)=>mountainHeightAt(a,b)??.12,gx=(sample(x+e,z)-sample(x-e,z))/(2*e),gz=(sample(x,z+e)-sample(x,z-e))/(2*e);return Math.hypot(gx,gz)}
-const carY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const dq=outDq(x,z),d=dq-coastExt(x,z),ground=dq<1.6?0:sandH(d),mount=mountainHeightAt(x,z);return Math.max(ground,Number.isFinite(mount)?mount:ground)};
+const carY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;const d=outD(x,z),ground=d<1.6?0:sandH(d),mount=mountainHeightAt(x,z),p3=window.__P3H?window.__P3H(x,z):-1e9;if(Number.isFinite(p3))return p3;return Math.max(ground,Number.isFinite(mount)?mount:ground)};
 function clampWorld(o){
  if(woodBridge&&woodBridge.on&&Math.abs(o.x-woodBridge.x)<woodBridge.halfWidth-.35&&o.z>=woodBridge.z0-.8&&o.z<=woodBridge.z1+.8)return false;
  const radius=.45;
@@ -628,24 +610,14 @@ function clampWorld(o){
   if(d<=limit)return false;
   if(d<island.radius+radius){o.x=island.x+dx/d*limit;o.z=island.z+dz/d*limit;return true}
  }
+ if(window.__P3C){const c3=window.__P3C(o);if(c3)return c3===2}
  const sx=o.x-C0,sz=o.z-C0,dx=Math.max(0,Math.abs(sx)-HALF),dz=Math.max(0,Math.abs(sz)-HALF),d=Math.hypot(dx,dz);
- let lim=BEACH+coastExt(o.x,o.z);if(d<=lim)return false;
- let k=lim/d,nx=dx>0?C0+Math.sign(sx)*(HALF+dx*k):o.x,nz=dz>0?C0+Math.sign(sz)*(HALF+dz*k):o.z;
- lim=BEACH+coastExt(nx,nz);if(d>lim){k=lim/d;nx=dx>0?C0+Math.sign(sx)*(HALF+dx*k):o.x;nz=dz>0?C0+Math.sign(sz)*(HALF+dz*k):o.z}
- o.x=nx;o.z=nz;return true}
+ if(d<=BEACH)return false;const k=BEACH/d;
+ if(dx>0)o.x=C0+Math.sign(sx)*(HALF+dx*k);if(dz>0)o.z=C0+Math.sign(sz)*(HALF+dz*k);return true}
 
-{const g=new THREE.PlaneGeometry(SZ+620,SZ+620,250,250);g.rotateX(-Math.PI/2);
- const p=g.attributes.position,cols=new Float32Array(p.count*3),dry=new THREE.Color(0xe8cf96).multiplyScalar(.58),wet=new THREE.Color(0xb0935c).multiplyScalar(.58),c=new THREE.Color(),
-  gF=new THREE.Color(0x2f7a47),gM=new THREE.Color(0x5aa05a),gS=new THREE.Color(0x9aa85c),gD=new THREE.Color(0x8a6d49),tc=new THREE.Color();
- // Tinggi tanah mengikuti pantai organik (outD). Pasir dekat laut; rumput/hutan/semak/tanah di wilayah tambahan (hanya warna, tinggi tetap rata).
- for(let i=0;i<p.count;i++){const wx=p.getX(i)+C0,wz=p.getZ(i)+C0,ex=coastExt(wx,wz),dd=outDq(wx,wz)-ex,h=sandH(dd);p.setY(i,h);
-  c.copy(dry).lerp(wet,clamp((-h-.2)/.7,0,1));
-  const gr=clamp((6-dd)/12,0,1)*clamp((ex-6)/10,0,1);
-  if(gr>0){const F=biomeF(wx,wz),n=Math.sin(wx*.045+Math.sin(wz*.031)*2.2)*Math.sin(wz*.038-Math.sin(wx*.027)*1.7);
-   if(F>.5)tc.copy(gM).lerp(gF,clamp((F-.5)/.2,0,1));else tc.copy(gM).lerp(gS,clamp((.5-F)/.25,0,1));
-   if(n>.55&&F<.55)tc.lerp(gD,clamp((n-.55)/.25,0,1)*.7);
-   tc.multiplyScalar(1+.07*n);c.lerp(tc,gr)}
-  cols[i*3]=c.r;cols[i*3+1]=c.g;cols[i*3+2]=c.b}
+{const g=new THREE.PlaneGeometry(SZ+440,SZ+440,150,150);g.rotateX(-Math.PI/2);
+ const p=g.attributes.position,cols=new Float32Array(p.count*3),dry=new THREE.Color(0xe8cf96).multiplyScalar(.58),wet=new THREE.Color(0xb0935c).multiplyScalar(.58),c=new THREE.Color();
+ for(let i=0;i<p.count;i++){const h=sandH(outD(p.getX(i)+C0,p.getZ(i)+C0));p.setY(i,h);c.copy(dry).lerp(wet,clamp((-h-.2)/.7,0,1));cols[i*3]=c.r;cols[i*3+1]=c.g;cols[i*3+2]=c.b}
  g.setAttribute('color',new THREE.BufferAttribute(cols,3));g.computeVertexNormals();
  const m=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
  mesh(g,m,C0,0,C0).receiveShadow=true}
@@ -667,11 +639,10 @@ const seaUniforms={uTime:{value:0},uColorDeep:{value:new THREE.Color(0x0b4f78)},
 // wave height fades to 0 at the waterline, shallow water is translucent, foam follows the arriving wave crests.
 const SEA_GLSL=`uniform float uTime,uC0,uHalf;
 float sandHG(float d){float a=-.04-(clamp(d,30.,75.)-30.)/45.*2.46;float b=max(-5.,-2.5-(d-75.)*.03);return mix(a,b,step(75.,d));}
-${COAST_GLSL}
-float shoreDG(vec2 p){return length(max(abs(p-vec2(uC0))-vec2(uHalf),0.))-coastExtG(p);}
+float shoreDG(vec2 p){return length(max(abs(p-vec2(uC0))-vec2(uHalf),0.));}
 float seaDepth(vec2 p){return -.75-sandHG(shoreDG(p));}
 float waves(vec2 p,float t,float lod,out vec2 g){
- vec2 q=p-vec2(uC0),m=max(abs(q)-vec2(uHalf),0.);float dsq=length(m);float d=dsq-coastExtG(p);vec2 od=dsq>.001?sign(q)*m/dsq:vec2(0.);
+ vec2 q=p-vec2(uC0),m=max(abs(q)-vec2(uHalf),0.);float d=length(m);vec2 od=d>.001?sign(q)*m/d:vec2(0.);
  float u1=(p.x+p.y)*.031+t*.23,u2=(p.x-p.y)*.047-t*.17;
  float ph=d*.115+t*1.25+2.2*sin(u1)+1.6*sin(u2);
  vec2 dph=.115*od+2.2*cos(u1)*.031*vec2(1.,1.)+1.6*cos(u2)*.047*vec2(1.,-1.);
@@ -711,7 +682,7 @@ const seaMat=new THREE.ShaderMaterial({uniforms:seaUniforms,fog:false,transparen
    float f=clamp((dist-uFogNear)/(uFogFar-uFogNear),0.,1.);
    gl_FragColor=vec4(mix(col,uFogColor,f),mix(al,1.,f*f));}`});
 // Non-uniform grid: ~3 m cells around the coast (where waves/foam/shore blend matter), growing to the horizon; hidden town interior is skipped.
-const sea=(()=>{const ax=[0];for(let v=12;v<=288;v+=12)ax.push(v);for(let u=300;u<=520;u+=3)ax.push(u);let st=3.4,u=ax[ax.length-1];while(u<1700){u+=st;st*=1.13;ax.push(Math.min(u,1700))}
+const sea=(()=>{const ax=[0];for(let v=12;v<=288;v+=12)ax.push(v);for(let u=300;u<=440;u+=3)ax.push(u);let st=3.4,u=ax[ax.length-1];while(u<1700){u+=st;st*=1.13;ax.push(Math.min(u,1700))}
  const co=[];for(let i=ax.length-1;i>0;i--)co.push(-ax[i]);for(const v of ax)co.push(v);const n=co.length,pos=new Float32Array(n*n*3),idx=[];
  for(let i=0;i<n;i++)for(let j=0;j<n;j++){const k=(i*n+j)*3;pos[k]=co[i];pos[k+2]=co[j]}
  for(let i=0;i<n-1;i++)for(let j=0;j<n-1;j++){if(Math.max(Math.abs(co[i]),Math.abs(co[i+1]))<=300&&Math.max(Math.abs(co[j]),Math.abs(co[j+1]))<=300)continue;
@@ -2132,96 +2103,6 @@ for(let k=0;k<18;k++){const side=k%4,along=sr(20,SZ-20),off=sr(9,22);let x,z;
  if(side===0){x=along;z=-8-off}else if(side===1){x=along;z=SZ+8+off}else if(side===2){x=-8-off;z=along}else{x=SZ+8+off;z=along}
  umbrellas.push({x,z,y:sandH(outD(x,z)),c:k%5,r:sr(0,6.28)})}
 
-// ===== MyTown Tahap 2 — wilayah tambahan: jalur, rumah pinggiran, vegetasi =====
-// Semua acak memakai generator sendiri (exRng) supaya urutan rn()/sr() dunia lama TIDAK bergeser.
-// Tinggi tanah di wilayah tambahan rata (sama dengan pasir lama), jadi tidak ada risiko objek tenggelam/melayang.
-const WORLD_PATHS=[],WORLD_HOUSES=[],exRng=mulberry(7777123),exr=(a,b)=>a+exRng()*(b-a);
-// Zona terlarang untuk objek baru: koridor tol selatan + pantai kuliner, dek tol layang timur/barat.
-const exBlocked=(x,z,m)=>(z>596&&z<668+m&&x>-64&&x<680)||(x>616-m&&x<662+m&&z>326&&z<668)||(x>-52-m&&x<-8+m&&z>326&&z<668);
-const exOK=(x,z,m=0)=>outDq(x,z)>=10+m&&!exBlocked(x,z,m)&&outD(x,z)<=36;
-function coastR(a,level){const ca=Math.cos(a),sa=Math.sin(a),r0=HALF/Math.max(Math.abs(ca),Math.abs(sa),1e-6),f=r=>outD(C0+ca*r,C0+sa*r)-level;
- let lo=r0,hi=r0+260;if(f(lo)>=0)return lo;for(let i=0;i<22;i++){const m=(lo+hi)/2;if(f(m)>0)hi=m;else lo=m}return(lo+hi)/2}
-function dseg(px,pz,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz;let t=L?((px-ax)*dx+(pz-az)*dz)/L:0;t=t<0?0:t>1?1:t;return Math.hypot(px-(ax+t*dx),pz-(az+t*dz))}
-function nearPath(x,z,r,skip){for(const wp of WORLD_PATHS){if(wp===skip)continue;const q=wp.pts;
- for(let i=0;i<q.length-1;i++)if(Math.abs(q[i][0]-x)<r+30&&Math.abs(q[i][1]-z)<r+30&&dseg(x,z,q[i][0],q[i][1],q[i+1][0],q[i+1][1])<r)return true}return false}
-const exMat={},exMatFor=(c,po)=>exMat[c+'|'+po]||(exMat[c+'|'+po]=new THREE.MeshLambertMaterial({color:c,polygonOffset:true,polygonOffsetFactor:-2-po,polygonOffsetUnits:-4-po}));
-function exChaikin(p,it){for(let k=0;k<it;k++){const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}q.push(p[p.length-1]);p=q}return p}
-// Pita jalan satu mesh (bukan banyak segmen) agar ringan.
-function exRibbon(pts,w,color,y,po){const n=pts.length;if(n<2)return null;const pos=new Float32Array(n*6),idx=[];
- for(let i=0;i<n;i++){const a=pts[i>0?i-1:0],b=pts[i<n-1?i+1:n-1];let tx=b[0]-a[0],tz=b[1]-a[1];const L=Math.hypot(tx,tz)||1;tx/=L;tz/=L;
-  pos[i*6]=pts[i][0]-tz*w/2;pos[i*6+1]=y;pos[i*6+2]=pts[i][1]+tx*w/2;pos[i*6+3]=pts[i][0]+tz*w/2;pos[i*6+4]=y;pos[i*6+5]=pts[i][1]-tx*w/2;
-  if(i<n-1)idx.push(i*2,i*2+2,i*2+1,i*2+1,i*2+2,i*2+3)}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
- const m=new THREE.Mesh(g,exMatFor(color,po));m.receiveShadow=true;S.add(m);return m}
-function exPath(pts,w,kind){const sm=exChaikin(pts,2);
- if(kind==='asphalt')exRibbon(sm,w+1.6,'#8d9097',.024,0);
- exRibbon(sm,w,{asphalt:'#4a4d57',dirt:'#a98b62',sand:'#e3d3a0'}[kind],kind==='asphalt'?.03:.02,kind==='asphalt'?2:0);
- const rec={pts:sm,w,kind};WORLD_PATHS.push(rec);return rec}
-// Potongan jalur sepanjang pantai pada jarak 'level' dari garis pantai organik (hanya titik yang valid).
-function exRuns(level,minLen){const runs=[];let cur=[];
- for(let i=0;i<=420;i++){const a=i/420*Math.PI*2-Math.PI,r=coastR(a,level),x=C0+Math.cos(a)*r,z=C0+Math.sin(a)*r;
-  if(exOK(x,z,8))cur.push([x,z]);else{if(cur.length>=minLen)runs.push(cur);cur=[]}}
- if(cur.length>=minLen)runs.push(cur);return runs}
-{
- // 1) Jalur lingkar tanah di zona hijau + jalur pasir di pantai baru.
- for(const run of exRuns(-26,6))exPath(run,4.6,'dirt');
- for(const run of exRuns(14,8))exPath(run,3.2,'sand');
- // 2) Jalan masuk dari jalan lingkar kota (selaras dengan jalan grid asli) menuju zona hijau, hanya di tepi dengan daratan lebar.
- const spurs=[];
- for(let k=1;k<=7;k++){const v=k*P;spurs.push([v,-9.8,0,-1]);if(v<=320){spurs.push([SZ+9.8,v,1,0]);spurs.push([-9.8,v,-1,0])}}
- spurs.forEach(([ox,oz,dx,dz],si)=>{
-  if(coastExt(ox+dx*55,oz+dz*55)<40)return;
-  let tt=0,found=false;for(tt=10;tt<=220;tt+=2){if(outD(ox+dx*tt,oz+dz*tt)>-26){found=true;break}}
-  if(!found||tt<40)return;
-  const tx=ox+dx*tt,tz=oz+dz*tt;
-  if(exBlocked(tx,tz,2)||outDq(tx,tz)<18)return;
-  const n=Math.max(4,Math.ceil(tt/15)),pts=[[ox-dx*6,oz-dz*6]];
-  for(let i=0;i<=n;i++){const t=i/n,env=Math.sin(Math.PI*t),off=8.5*env*Math.sin(t*5.2+si*1.7);
-   pts.push([ox+dx*tt*t-dz*off,oz+dz*tt*t+dx*off])}
-  if(pts.some(p=>outDq(p[0],p[1])>=10&&exBlocked(p[0],p[1],2)))return;
-  const E=coastExt(tx,tz),kind=E>58?'asphalt':'dirt',rec=exPath(pts,kind==='asphalt'?8:5.4,kind);rec.spur=true;
-  // tambalan pada tepi trotoar supaya trotoar tidak "memotong" jalan masuk
-  const cut=new THREE.Mesh(new THREE.PlaneGeometry(dz?10:3.4,dz?3.4:10),exMatFor(kind==='asphalt'?'#4a4d57':'#a98b62',6));
-  cut.rotation.x=-Math.PI/2;
-  cut.position.set(dz?ox:(dx>0?SZ+8.8:-8.8),.146,dz?(dz<0?-8.8:SZ+8.8):oz);S.add(cut)});
- // 3) Rumah pinggiran: jarang, di tepi jalan masuk, dengan jarak lebar.
- const houseCols=[0xe9d9b8,0xd7b8a0,0xc6d3cf,0xf0e2c8,0xb9c7a4,0xd9c3c3],roofCols=[0x8c3b32,0x4f5b6b,0x6b4a3a,0x55664a];
- let side=1;
- for(const rec of WORLD_PATHS){if(!rec.spur)continue;const q=rec.pts;let acc=0,next=34;
-  for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],seg=Math.hypot(b[0]-a[0],b[1]-a[1]);acc+=seg;
-   if(acc>=next){next+=exr(40,54);const tx=b[0]-a[0],tz=b[1]-a[1],L=seg||1,nx=-tz/L,nz=tx/L,w=exr(11,15),d=exr(10,14),h=exr(5,7),off=rec.w/2+exr(12,17);side=-side;
-    const x=b[0]+nx*off*side,z=b[1]+nz*off*side;
-    if(!exOK(x,z,6)||outD(x,z)>-14||nearPath(x,z,Math.max(w,d)/2+4,null))continue;
-    if(WORLD_HOUSES.some(o=>Math.hypot(o.x-x,o.z-z)<26))continue;
-    const gy=floorY(x,z);WORLD_HOUSES.push({x,z,w,d,h,y:gy,c:houseCols[WORLD_HOUSES.length%houseCols.length],rc:roofCols[WORLD_HOUSES.length%roofCols.length]});
-    addWallCollider(x,z,w+.6,d+.6,h+3.5,gy)}}}
- if(WORLD_HOUSES.length){const n=WORLD_HOUSES.length,o=new THREE.Object3D(),col=new THREE.Color(),
-   body=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff}),n),
-   rg=new THREE.ConeGeometry(.72,1,4);rg.rotateY(Math.PI/4);
-  const roof=new THREE.InstancedMesh(rg,new THREE.MeshLambertMaterial({color:0xffffff}),n);
-  WORLD_HOUSES.forEach((hh,i)=>{o.rotation.set(0,0,0);o.position.set(hh.x,hh.y+hh.h/2,hh.z);o.scale.set(hh.w,hh.h,hh.d);o.updateMatrix();body.setMatrixAt(i,o.matrix);body.setColorAt(i,col.setHex(hh.c));
-   const rh=hh.h*.5;o.position.set(hh.x,hh.y+hh.h+rh/2,hh.z);o.scale.set(hh.w*1.08,rh,hh.d*1.08);o.updateMatrix();roof.setMatrixAt(i,o.matrix);roof.setColorAt(i,col.setHex(hh.rc))});
-  body.instanceMatrix.needsUpdate=roof.instanceMatrix.needsUpdate=true;body.instanceColor.needsUpdate=roof.instanceColor.needsUpdate=true;
-  body.castShadow=roof.castShadow=true;S.add(body,roof)}
- // 4) Vegetasi alami: hutan rapat, padang berpohon jarang, semak kering. Ruang kosong tetap kosong (bisa dieksplorasi).
- let nTree=0;
- for(let gx=-200;gx<820;gx+=8)for(let gz=-200;gz<820;gz+=8){
-  const x=gx+exr(-3.6,3.6),z=gz+exr(-3.6,3.6),r1=exRng(),r2=exRng(),r3=exRng(),dq=outDq(x,z);
-  if(dq<14||exBlocked(x,z,6))continue;const ex=coastExt(x,z);if(outD(x,z)>-9||ex<20)continue;
-  const F=biomeF(x,z),pr=F>.58?.72:F>.3?.2:.025;
-  if(nearPath(x,z,6.5,null)||WORLD_HOUSES.some(o=>Math.hypot(o.x-x,o.z-z)<Math.max(o.w,o.d)/2+7))continue;
-  if(r1<pr&&nTree<3200){if(palms.some(p=>Math.hypot(p.x-x,p.z-z)<3))continue;
-   const gy=floorY(x,z),t={x,z,s:.85+r3*.6,r:r2*6.28,y:gy};(F>.55&&r2<.6?pineT:roundT).push(t);addWallCollider(x,z,.7,.7,4,gy);nTree++}
-  else if(F>.3&&r2<.2)bushes.push({x,z,s:.7+r3*.6})}
- // 5) Palem & payung di pantai baru (pasir), jauh dari koridor tol dan koridor kapal.
- let nPalm=0,nUmb=0;
- for(let gx=-220;gx<840;gx+=13)for(let gz=-220;gz<840;gz+=13){
-  const x=gx+exr(-5,5),z=gz+exr(-5,5),r1=exRng(),r2=exRng(),ex=coastExt(x,z),dd=outDq(x,z)-ex;
-  if(dd<10||dd>34||ex<22||!exOK(x,z,4)||nearPath(x,z,3,null)||WORLD_HOUSES.some(o=>Math.hypot(o.x-x,o.z-z)<12))continue;
-  if(r1<.4&&nPalm<150){palms.push({x,z,y:sandH(dd),tx:exr(-.22,.22),tz:exr(-.22,.22),s:exr(.8,1.2),r:exr(0,6.28)});addWallCollider(x,z,.6,.6,5);nPalm++}
-  else if(r1>.97&&nUmb<10){umbrellas.push({x,z,y:sandH(dd),c:nUmb%5,r:r2*6.28});nUmb++}}
-}
-
 {const o=new THREE.Object3D(),col=new THREE.Color();
  const inst=(geo,m,n,shadow=true)=>{const im=new THREE.InstancedMesh(geo,m,n);im.castShadow=shadow;im.receiveShadow=false;S.add(im);return im};
  const white=()=>new THREE.MeshLambertMaterial({color:0xffffff});
@@ -2302,7 +2183,7 @@ function push(o,r,ignorePolice=false){let hit=false;const oy=Number.isFinite(o.y
   const dx=o.x-policeCollider.x,dz=o.z-policeCollider.z,d=Math.hypot(dx,dz),lim=r+policeCollider.r;
   if(d<lim){hit=true;const k=(lim-d)/(d||1);o.x+=dx/(d||1)*k;o.z+=dz/(d||1)*k}
  }
- return clampWorld(o)||hit}
+ return (window.__P3R=r,clampWorld(o))||hit}
 const VEH_BLOCK=[{x0:SHIP_DOCK.x-3.7,x1:SHIP_DOCK.x+3.7,z0:617.6,z1:644}];
 function pushVeh(o,r){let hit=false;for(const b of VEH_BLOCK){const cx=clamp(o.x,b.x0,b.x1),cz=clamp(o.z,b.z0,b.z1),dx=o.x-cx,dz=o.z-cz,d2=dx*dx+dz*dz;
  if(d2<r*r){hit=true;if(d2>1e-6){const d=Math.sqrt(d2);o.x=cx+dx/d*r;o.z=cz+dz/d*r}else{const l=o.x-b.x0,rr=b.x1-o.x,t=o.z-b.z0,bt=b.z1-o.z,m=Math.min(l,rr,t,bt);if(m===l)o.x=b.x0-r;else if(m===rr)o.x=b.x1+r;else if(m===t)o.z=b.z0-r;else o.z=b.z1+r}}}
@@ -4184,7 +4065,7 @@ function updateShipRider(dt,fw,rt){
  const nx=ship.position.x+Math.sin(a)*u.v*dt,nz=ship.position.z+Math.cos(a)*u.v*dt;
  if(dt>0&&octCheck(nx,nz))return;
  const islandClearance=TREASURE_ISLAND.radius+9;
- if(outD(nx,nz)<8||Math.hypot(nx-TREASURE_ISLAND.x,nz-TREASURE_ISLAND.z)<islandClearance||nx<-100||nx>SZ+100||nz<-100||nz>TREASURE_ISLAND.z+170){u.v=0}
+ if(outD(nx,nz)<8||Math.hypot(nx-TREASURE_ISLAND.x,nz-TREASURE_ISLAND.z)<islandClearance||(window.__P3S?window.__P3S(nx,nz):(nx<-100||nx>SZ+100||nz<-100||nz>TREASURE_ISLAND.z+170))){u.v=0}
  else{ship.position.x=nx;ship.position.z=nz}
  ship.position.y=-.48+Math.sin(performance.now()*.0018)*.025;
  pl.x=ship.position.x;pl.z=ship.position.z;pl.ang=a;pl.y=ship.position.y+1.02;pl.running=Math.abs(u.v)>1;
@@ -4403,7 +4284,7 @@ controlsToggle.onclick=()=>{const open=controlsPanel.style.display!=='block';con
 soundToggle.checked=soundEnabled;soundToggle.onchange=()=>{soundEnabled=soundToggle.checked;if(!soundEnabled){featureState.clubOn=false;featureState.sirenOn=false;$('clubToggle').textContent='🎵 Klub: Musik OFF';$('sirenToggle').textContent='🚨 Sirene OFF'}try{localStorage.setItem('myTownSound',soundEnabled?'1':'0')}catch(e){toast('Pengaturan suara tidak dapat disimpan di browser ini')}};
 
 const mc=$('mini').getContext('2d');
-const ME0=-230,MES=SZ+622,marks=[],mapView={scale:1,x:0,y:0};let mapOpen=false,customN=0;
+const ME0=-960,MES=2100,marks=[],mapView={scale:1,x:0,y:0};let mapOpen=false,customN=0;
 const mm=v=>clamp((v-ME0)*140/MES,2,138);
 const AQUARIUM={x:418,z:490,w:34,d:36,fish:[],partner:null,dateActive:false,dateStage:0,photoCooldown:0,partnerSeat:null,group:null};
 const POIS=[{n:'Es Krim',e:'🍦',x:FOOD[0].ix,z:FOOD[0].iz,lo:[-22,-24]},{n:'Warung',e:'🍜',x:FOOD[1].ix,z:FOOD[1].iz,lo:[0,28]},{n:'Kafe',e:'☕',x:FOOD[2].ix,z:FOOD[2].iz,lo:[24,-24]},
@@ -4440,75 +4321,21 @@ function handleCourierInteraction(){
  }
  return false;
 }
-// ===== MyTown Tahap 2 — peta dasar organik (satu kali digambar ke cache, dipakai minimap & peta besar) =====
-const MAP_PX=isMobile?1280:2048,mapBase=document.createElement('canvas');mapBase.width=mapBase.height=MAP_PX;
-const bigBase=mapBase; // alias lama: peta besar memakai cache yang sama dengan minimap
-const POI_CAT={food:['🍦','🍜','☕'],nature:['🌲','🎣','⛰️','🏖️'],harbor:['🚤','🏴‍☠️'],fun:['🏁','🔫','🎱','🎡','🎬','🐉','🎧','🎤','🗼'],transit:['🚉','🎈','🛣️','🌉']},
- CATC={food:'#ff9f43',nature:'#43a047',harbor:'#2f80ed',fun:'#a259ff',transit:'#6c7a89',pub:'#26a69a'};
-for(const p of POIS){p.cat='pub';for(const k in POI_CAT)if(POI_CAT[k].includes(p.e)){p.cat=k;break}}
-// Ikon peta besar: dorong ikon yang saling menumpuk (posisi asli tetap untuk tujuan/navigasi; hanya tampilan yang bergeser).
-(function layoutPoiIcons(){for(const p of POIS){p.ix=p.x;p.iz=p.z}
- const minD=48;for(let it=0;it<60;it++){let moved=false;
-  for(let a=0;a<POIS.length;a++)for(let b=a+1;b<POIS.length;b++){const A=POIS[a],C=POIS[b];let dx=C.ix-A.ix,dz=C.iz-A.iz,d=Math.hypot(dx,dz);
-   if(d<minD){if(d<.01){dx=1;dz=0;d=1}const k=(minD-d)/2+.01;A.ix-=dx/d*k;A.iz-=dz/d*k;C.ix+=dx/d*k;C.iz+=dz/d*k;moved=true}}
-  for(const p of POIS){const dx=p.ix-p.x,dz=p.iz-p.z,d=Math.hypot(dx,dz);if(d>36){p.ix=p.x+dx/d*36;p.iz=p.z+dz/d*36}}
-  if(!moved)break}})();
-function rebuildMapBase(){
- const g=mapBase.getContext('2d'),sc=MAP_PX/MES;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,MAP_PX,MAP_PX);
- g.setTransform(sc,0,0,sc,-ME0*sc,-ME0*sc);g.lineJoin='round';g.lineCap='round';
- const poly=pts=>{g.beginPath();for(let i=0;i<pts.length;i++)i?g.lineTo(pts[i][0],pts[i][1]):g.moveTo(pts[i][0],pts[i][1]);g.closePath()};
- const shore=lv=>{const a=[];for(let i=0;i<360;i++){const t=i/360*Math.PI*2,r=coastR(t,lv);a.push([C0+Math.cos(t)*r,C0+Math.sin(t)*r])}return a};
- const rr=(x,y,w,h,r)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)};
- const blob=(cx,cz,rx,rz,sd)=>{const a=[];for(let i=0;i<56;i++){const t=i/56*Math.PI*2,k=1+.07*Math.sin(3*t+sd)+.045*Math.sin(5*t+sd*2)+.03*Math.cos(9*t);a.push([cx+Math.cos(t)*rx*k,cz+Math.sin(t)*rz*k])}poly(a)};
- // 1) laut berlapis + pantai organik (sama dengan rumus terrain & shader)
- g.fillStyle='#2e9cc0';g.fillRect(ME0,ME0,MES,MES);
- for(const [lv,c] of [[96,'#37a6c4'],[70,'#45b2c9'],[54,'#58bfd0']]){poly(shore(lv));g.fillStyle=c;g.fill()}
- poly(shore(42));g.fillStyle='#d9c28d';g.fill();poly(shore(34));g.fillStyle='#e8cf96';g.fill();
- poly(shore(42));g.strokeStyle='#ffffffb0';g.lineWidth=1.6;g.stroke();
- poly(shore(-6));g.fillStyle='#5a9b58';g.fill();
- // 2) hutan & semak wilayah tambahan (biomeF yang sama dengan tanah/vegetasi)
- for(let x=ME0;x<ME0+MES;x+=13)for(let z=ME0;z<ME0+MES;z+=13){const dq=outDq(x,z);if(dq<9||exBlocked(x,z,0))continue;const e=coastExt(x,z);if(dq-e>-10||e<14)continue;const F=biomeF(x,z);
-  if(F>.58){g.fillStyle='#2f7a4a99';g.beginPath();g.arc(x,z,9.5,0,6.3);g.fill()}else if(F<.3){g.fillStyle='#b9b36a88';g.beginPath();g.arc(x,z,10,0,6.3);g.fill()}}
- // 3) kota: pelat dasar + blok distrik
- rr(-9,-9,SZ+18,SZ+18,18);g.fillStyle='#cbbf9c';g.fill();
- const DC={mountain:'#7a7f6c',entertainment:'#756479',japan:'#80706b','fps-arena':'#46515e',landmark:'#c5b88d'};
- for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x0=i*P+8,z0=j*P+8,d=districtAt(i,j);
-  if(d==='forest')continue;
-  rr(x0,z0,60,60,d?12:6);g.fillStyle=d?(DC[d]||'#8a8f94'):(park[i]&&park[i][j]?'#4a9a5e':'#b6ad8f');g.fill()}
- blob(80,80,78,78,1.3);g.fillStyle='#2e7045';g.fill();
- // 4) jalan grid asli
- g.lineCap='butt';g.strokeStyle='#4a4d57';g.lineWidth=16;g.beginPath();
- for(let k=0;k<=N;k++){g.moveTo(k*P,-8);g.lineTo(k*P,SZ+8);g.moveTo(-8,k*P);g.lineTo(SZ+8,k*P)}g.stroke();
- g.strokeStyle='#7b8190';g.lineWidth=1.4;g.beginPath();for(let k=0;k<=N;k++){g.moveTo(k*P,-8);g.lineTo(k*P,SZ+8);g.moveTo(-8,k*P);g.lineTo(SZ+8,k*P)}g.stroke();g.lineCap='round';
- // 5) jalur organik wilayah tambahan (data yang sama dengan mesh jalan)
- for(const wp of WORLD_PATHS){g.strokeStyle={asphalt:'#4a4d57',dirt:'#a98b62',sand:'#efe2b4'}[wp.kind];g.lineWidth=wp.w+1.2;g.beginPath();wp.pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke()}
- // 6) gunung (kontur tak beraturan) & danau
- for(const h of mountainSlopes){const ridge=k=>{const a=[];for(let i=0;i<72;i++){const t=i/72*Math.PI*2,rg=1+.075*Math.sin(3*t+.4)+.045*Math.sin(7*t+1.1)+.025*Math.cos(11*t);a.push([h.x+Math.cos(t)*h.r*rg*k,h.z+Math.sin(t)*h.r*rg*k])}return a};
-  for(const [k,c] of [[1,'#7d806c'],[.78,'#8f917b'],[.5,'#a8a690'],[.26,'#dcdcd4']]){poly(ridge(k));g.fillStyle=c;g.fill()}
-  g.fillStyle='#5d6052';g.beginPath();g.moveTo(h.x,h.z-8);g.lineTo(h.x+7,h.z+5);g.lineTo(h.x-7,h.z+5);g.closePath();g.fill()}
- if(typeof FISHING_SPOT!=='undefined'&&FISHING_SPOT){g.fillStyle='#4fb0d8';g.beginPath();g.arc(FISHING_SPOT.x,FISHING_SPOT.z,12,0,6.3);g.fill()}
- // 7) pohon (titik kecil) lalu bangunan satu per satu dari collider nyata
- g.globalAlpha=.7;g.fillStyle='#2a6b3f';for(const t of roundT){g.beginPath();g.arc(t.x,t.z,2.2,0,6.3);g.fill()}
- g.fillStyle='#1f5a35';for(const t of pineT){g.beginPath();g.arc(t.x,t.z,2,0,6.3);g.fill()}g.globalAlpha=1;
- for(const b of B){const w=b.x1-b.x0,d=b.z1-b.z0;if(w<6||d<6||b.h<6||b.y0>2||w>110||d>110)continue;
-  const low=b.h<14,mid=b.h<30;rr(b.x0,b.z0,w,d,low?2:1);g.fillStyle=low?'#e6dcc4':mid?'#b9c3d1':'#8f9db3';g.fill();g.strokeStyle='#00000055';g.lineWidth=.9;g.stroke();
-  if(low){g.strokeStyle='#b25a4c';g.lineWidth=1.6;g.beginPath();if(w>=d){g.moveTo(b.x0+2,b.z0+d/2);g.lineTo(b.x1-2,b.z0+d/2)}else{g.moveTo(b.x0+w/2,b.z0+2);g.lineTo(b.x0+w/2,b.z1-2)}g.stroke()}
-  else if(!mid){g.strokeStyle='#ffffff66';g.lineWidth=1;g.strokeRect(b.x0+w*.25,b.z0+d*.25,w*.5,d*.5)}}
- // 8) bangunan khusus: akuarium & mall
- rr(AQUARIUM.x-AQUARIUM.w/2,AQUARIUM.z-AQUARIUM.d/2,AQUARIUM.w,AQUARIUM.d,6);g.fillStyle='#3aa6a0';g.fill();g.strokeStyle='#ffffffcc';g.lineWidth=1.6;g.stroke();
- if(mallInfo){rr(mallInfo.x-15,mallInfo.z-10,30,20,5);g.fillStyle='#d46a9a';g.fill();g.strokeStyle='#fff';g.lineWidth=1.6;g.stroke()}
- // 9) tol (jalan datar selatan + dek layang oranye)
- g.strokeStyle='#2d2f35';g.lineWidth=12;g.beginPath();g.moveTo(-36,TZ);g.lineTo(644,TZ);g.stroke();g.strokeStyle='#e8c547';g.lineWidth=1.2;g.beginPath();g.moveTo(-36,TZ);g.lineTo(644,TZ);g.stroke();
- g.strokeStyle='#ff9f43';g.lineWidth=5;g.beginPath();BRS.forEach((s,i)=>{g.moveTo(s[0],s[1]);g.lineTo(s[3],s[4])});g.stroke();
- // 10) dermaga, jembatan kayu, dan Pulau Harta Karun sesuai koordinat asli
- for(const d of islandFloors){for(const [k,c] of [[1.55,'#58bfd0'],[1.14,'#d9c28d'],[1,'#e8cf96'],[.6,'#5a9b58']]){g.fillStyle=c;g.beginPath();g.arc(d.x,d.z,d.radius*k,0,6.3);g.fill()}}
- g.fillStyle='#8a6a45';for(const d of dockFloors)if(d.y<1.2)g.fillRect(d.x-d.halfWidth,d.z-d.halfLength,d.halfWidth*2,d.halfLength*2);
- if(woodBridge){g.strokeStyle='#765039';g.lineWidth=woodBridge.halfWidth*2;g.lineCap='butt';g.beginPath();g.moveTo(woodBridge.x,woodBridge.z0);g.lineTo(woodBridge.x,woodBridge.z1);g.stroke()}
- // 11) taman kota & billboard
- g.fillStyle='#138a4b';g.beginPath();g.arc(billPos.x,billPos.z,6,0,6.3);g.fill();
- g.setTransform(1,0,0,1,0,0)}
-rebuildMapBase();
-function drawBase(x,S){x.drawImage(mapBase,0,0,S,S)}
+function drawBase(x,S){const q=v=>(v-ME0)*S/MES,w=(a,b)=>q(b)-q(a);
+ x.fillStyle='#2e9cc0';x.fillRect(0,0,S,S);x.fillStyle='#e8cf96';x.beginPath();if(x.roundRect)x.roundRect(q(-46),q(-46),w(-46,SZ+46),w(-46,SZ+46),S*.05);else x.rect(q(-46),q(-46),w(-46,SZ+46),w(-46,SZ+46));x.fill();
+ x.fillStyle='#cbbf9c';x.fillRect(q(-8),q(-8),w(-8,SZ+8),w(-8,SZ+8));
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(park[i][j]){x.fillStyle='#4a9a5e';x.fillRect(q(i*P+8),q(j*P+8),w(0,60),w(0,60))}
+ x.fillStyle='#2e7045';x.fillRect(q(8),q(8),w(8,144),w(8,144));
+ x.fillStyle='#6b7168';x.fillRect(q(8),q(464),w(8,144),w(464,608));
+ x.fillStyle='#756479';x.fillRect(q(464),q(8),w(464,608),w(8,144));
+ x.fillStyle='#80706b';x.fillRect(q(464),q(464),w(464,608),w(464,608));
+ x.fillStyle='#46515e';x.fillRect(q(160),q(236),w(160,220),w(236,296));
+ x.fillStyle='#c5b88d';x.fillRect(q(312),q(160),w(312,372),w(160,220));
+ x.fillStyle='#4a4d57';for(let k=0;k<=N;k++){x.fillRect(q(k*P-8),q(-8),w(0,16),w(-8,SZ+8));x.fillRect(q(-8),q(k*P-8),w(-8,SZ+8),w(0,16))}
+ x.fillStyle='#2d2f35';x.fillRect(q(-8),q(TZ-6),w(-8,SZ+8),w(0,12));x.fillStyle='#f5c518';x.fillRect(q(-8),q(TZ)-.5,w(-8,SZ+8),Math.max(1,S/360));
+ x.strokeStyle='#ff9f43';x.lineWidth=Math.max(2,S/180);x.beginPath();x.moveTo(q(638),q(640));for(const pt of[[638,342],[-30,342],[-30,640]])x.lineTo(q(pt[0]),q(pt[1]));x.stroke();
+ x.fillStyle='#138a4b';x.beginPath();x.arc(q(billPos.x),q(billPos.z),Math.max(3,S/90),0,6.3);x.fill()}
+const bigBase=document.createElement('canvas');bigBase.width=bigBase.height=1100;drawBase(bigBase.getContext('2d'),1100);
 function snapSt(x,z){const cx=clamp(x,0,SZ),cz=clamp(z,0,SZ);if(cx!==x||cz!==z)return[cx,cz];const a=Math.round(x/P)*P,b=Math.round(z/P)*P;return Math.abs(x-a)<=Math.abs(z-b)?[a,z]:[x,b]}
 const nodeOf=(x,z)=>[clamp(Math.round(x/P),0,N)*P,clamp(Math.round(z/P),0,N)*P];
 function pathTo(a,b){const s1=snapSt(a[0],a[1]),s2=snapSt(b[0],b[1]),n1=nodeOf(s1[0],s1[1]),n2=nodeOf(s2[0],s2[1]);return[a,s1,n1,[n2[0],n1[1]],n2,s2,b]}
@@ -4516,8 +4343,8 @@ function routePts(sx,sz){let cur=[sx,sz];const out=[cur];for(const m of marks){f
 function drawRoute(x,S,lw){if(!marks.length)return;const q=v=>(v-ME0)*S/MES,pts=routePts(pl.x,pl.z);x.lineJoin=x.lineCap='round';
  for(const [c,w] of[['#ffffff',lw+3],['#4285f4',lw]]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();pts.forEach((t,i)=>i?x.lineTo(q(t[0]),q(t[1])):x.moveTo(q(t[0]),q(t[1])));x.stroke()}}
 function togglePoi(p){const i=marks.findIndex(m=>m.poi===p);if(i>=0){marks.splice(i,1);beep(300,.08);return}if(marks.length>=5){toast('Maksimal 5 tujuan');return}marks.push({x:p.x,z:p.z,n:p.n,poi:p});beep(700,.08)}
-function drawBigMap(){const cv=$('bigmap'),x=cv.getContext('2d'),S=cv.width,q=v=>(v-ME0)*S/MES;x.clearRect(0,0,S,S);x.save();x.translate(mapView.x,mapView.y);x.scale(mapView.scale,mapView.scale);x.drawImage(bigBase,0,0,S,S);drawRoute(x,S,6);x.textAlign='center';x.textBaseline='middle';
- for(const p of POIS){const on=marks.some(m=>m.poi===p),X=q(p.ix),Z=q(p.iz);if(Math.hypot(p.ix-p.x,p.iz-p.z)>3){x.strokeStyle='#fffc';x.lineWidth=2;x.beginPath();x.moveTo(q(p.x),q(p.z));x.lineTo(X,Z);x.stroke();x.fillStyle='#fff';x.beginPath();x.arc(q(p.x),q(p.z),3.5,0,6.3);x.fill()}x.fillStyle=on?'#4285f4':'#fff';x.beginPath();x.arc(X,Z,14,0,6.3);x.fill();x.strokeStyle='#000a';x.lineWidth=2;x.stroke();
+function drawBigMap(){const cv=$('bigmap'),x=cv.getContext('2d'),S=cv.width,q=v=>(v-ME0)*S/MES;x.clearRect(0,0,S,S);x.save();x.translate(mapView.x,mapView.y);x.scale(mapView.scale,mapView.scale);x.drawImage(bigBase,0,0);drawRoute(x,S,6);x.textAlign='center';x.textBaseline='middle';
+ for(const p of POIS){const on=marks.some(m=>m.poi===p),X=q(p.x),Z=q(p.z);x.fillStyle=on?'#4285f4':'#fff';x.beginPath();x.arc(X,Z,14,0,6.3);x.fill();x.strokeStyle='#000a';x.lineWidth=2;x.stroke();
   x.font='17px serif';x.fillStyle='#000';x.fillText(p.e,X,Z+1);x.font='bold 12px Arial';x.lineWidth=3;x.strokeStyle='#000d';x.fillStyle='#fff';x.strokeText(p.n,X+p.lo[0],Z+p.lo[1]);x.fillText(p.n,X+p.lo[0],Z+p.lo[1])}
  if(featureActors.police){const pc=featureActors.police.car.position,X=q(pc.x),Z=q(pc.z);x.fillStyle='#ffdf35';x.strokeStyle='#132033';x.lineWidth=3;x.beginPath();x.arc(X,Z,13,0,6.3);x.fill();x.stroke();x.font='18px serif';x.fillStyle='#111';x.fillText('🚓',X,Z+1);x.font='bold 11px Arial';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=3;x.strokeText('POLISI',X,Z-18);x.fillText('POLISI',X,Z-18)}
  marks.forEach((m,i)=>{const X=q(m.x),Z=q(m.z);x.fillStyle='#ea4335';x.beginPath();x.arc(X,Z-22,11,0,6.3);x.fill();x.beginPath();x.moveTo(X-6,Z-14);x.lineTo(X+6,Z-14);x.lineTo(X,Z-2);x.fill();x.fillStyle='#fff';x.font='bold 13px Arial';x.fillText(i+1,X,Z-22)});
@@ -4533,7 +4360,7 @@ $('awayResume').onclick=closeAwayMenu;$('awayExit').onclick=()=>location.reload(
 
 const openMap=()=>{if(st==='title'||mapOpen)return;mapOpen=true;document.body.classList.add('mapOpen');clearKeys();document.exitPointerLock?.();$('mapModal').style.display='flex';drawBigMap()},closeMap=()=>{if(!mapOpen)return;mapOpen=false;document.body.classList.remove('mapOpen');$('mapModal').style.display='none';if(fps.active)requestGamePointerLock();else relock()};
 {const d=document.createElement('div');d.id='mapModal';d.style.cssText='position:fixed;inset:0;background:#070b12bf;backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;z-index:13;padding:10px;font-family:sans-serif;pointer-events:auto';
- d.innerHTML='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><b style="color:#ffd23f;font:20px Impact,sans-serif">🗺️ MYTOWN MAP</b><button class="bBtn" id="mapClr">Hapus tujuan</button><button class="bBtn" id="mapX">Tutup (M · ESC)</button></div><canvas id="bigmap" width="720" height="720" style="width:min(92vw,58vh);height:min(92vw,58vh);border:2px solid #b9ddf5a8;border-radius:12px;cursor:crosshair;background:#132638;opacity:.94;box-shadow:0 12px 40px #0009"></canvas><div id="mapLeg" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(92vw,720px);max-height:min(18vh,90px);overflow-y:auto"></div><div style="color:#e1eaf2;font-size:12px;text-align:center">Klik untuk tujuan · scroll mouse untuk zoom di bawah kursor · garis biru = rute</div>';
+ d.innerHTML='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><b style="color:#ffd23f;font:20px Impact,sans-serif">🗺️ MYTOWN MAP</b><button class="bBtn" id="mapClr">Hapus tujuan</button><button class="bBtn" id="mapX">Tutup (M · ESC)</button></div><canvas id="bigmap" width="1100" height="1100" style="width:min(92vw,58vh);height:min(92vw,58vh);border:2px solid #b9ddf5a8;border-radius:12px;cursor:crosshair;background:#132638;opacity:.94;box-shadow:0 12px 40px #0009"></canvas><div id="mapLeg" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(92vw,720px);max-height:min(18vh,90px);overflow-y:auto"></div><div style="color:#e1eaf2;font-size:12px;text-align:center">Klik untuk tujuan · scroll mouse untuk zoom di bawah kursor · garis biru = rute</div>';
  document.body.appendChild(d);const L=$('mapLeg');for(const p of POIS){const b=document.createElement('button');b.className='chip';b.textContent=p.e+' '+p.n;b.onclick=()=>togglePoi(p);L.appendChild(b)}
  $('mapX').onclick=closeMap;$('mapClr').onclick=()=>{marks.length=0};$('mini').onclick=openMap;$('mini').style.cursor='pointer';
  const bigmap=$('bigmap');
@@ -4541,7 +4368,7 @@ const openMap=()=>{if(st==='title'||mapOpen)return;mapOpen=true;document.body.cl
   if(next===old)return;const bx=(px-mapView.x)/old,by=(py-mapView.y)/old;mapView.scale=next;mapView.x=clamp(px-bx*next,S*(1-next),0);mapView.y=clamp(py-by*next,S*(1-next),0);
  },{passive:false});
  bigmap.onclick=e=>{const r=e.target.getBoundingClientRect(),S=bigmap.width,px=(e.clientX-r.left)*S/r.width,py=(e.clientY-r.top)*S/r.height,bx=(px-mapView.x)/mapView.scale,by=(py-mapView.y)/mapView.scale,q=v=>(v-ME0)*S/MES;
-  for(const p of POIS)if(Math.hypot(q(p.ix)-bx,q(p.iz)-by)<18/mapView.scale){togglePoi(p);return}
+  for(const p of POIS)if(Math.hypot(q(p.x)-bx,q(p.z)-by)<18/mapView.scale){togglePoi(p);return}
   for(let i=0;i<marks.length;i++)if(Math.hypot(q(marks[i].x)-bx,q(marks[i].z)-by)<16/mapView.scale){marks.splice(i,1);beep(300,.08);return}
   if(marks.length>=5){toast('Maksimal 5 tujuan');return}marks.push({x:bx*MES/S+ME0,z:by*MES/S+ME0,n:'Titik '+(++customN)});beep(700,.08)}}
 const navEl=document.createElement('div');navEl.style.cssText='position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));max-width:calc(100vw - var(--mm) - 150px);overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%);font:bold 14px sans-serif;color:#fff;background:#000a;padding:6px 14px;border-radius:999px;pointer-events:none;display:none;z-index:5;white-space:nowrap';document.body.appendChild(navEl);
@@ -4987,7 +4814,7 @@ function update(dt,now){
   const px=p.x,pz=p.z;p.x+=Math.sin(p.a)*sp*dt;p.z+=Math.cos(p.a)*sp*dt;
   for(const other of peds){if(other===p||other.dead||!other.g.visible)continue;const ox=p.x-other.x,oz=p.z-other.z,d=Math.hypot(ox,oz);if(d>0&&d<.72){p.x+=ox/d*(.72-d);p.z+=oz/d*(.72-d)}}
   if(onFoot&&playerDist<.84){const d=playerDist||1;p.x=pl.x-dx/d*.84;p.z=pl.z-dz/d*.84}
-  if(push(p,.4)||outDq(p.x,p.z)>0){p.x=px;p.z=pz;p.t=0}
+  if(push(p,.4)||outD(p.x,p.z)>0){p.x=px;p.z=pz;p.t=0}
   p.an+=dt*sp*1.9;p.g.position.set(p.x,floorY(p.x,p.z)+(p.hop>0?Math.abs(Math.sin(p.hop*7))*.55:0),p.z);if(p.hop>0)p.hop-=dt;p.g.rotation.y=p.a;walk(p.g,p.an,sp>0?Math.min(1,sp/2.5):0,sp>4);ufoPose(p)}
 
  if(pl.clubDance){
@@ -5126,7 +4953,7 @@ function drawMini(hx,hz,car){
  drawBase(mb,MES);drawRoute(mb,MES,2.6/s);if(race.active)drawRaceMini(s);
  const dot=(x,z,r,c,ring)=>{mb.fillStyle=c;mb.beginPath();mb.arc(x-ME0,z-ME0,r/s,0,6.3);mb.fill();if(ring){mb.strokeStyle='#fff';mb.lineWidth=1.4/s;mb.stroke()}};
  mb.font=(13/s)+'px serif';mb.textAlign='center';mb.textBaseline='middle';
- for(const p of POIS)if(Math.hypot(p.x-hx,p.z-hz)<MINI_R*.96){mb.fillStyle=CATC[p.cat]||'#fff';mb.globalAlpha=.88;mb.beginPath();mb.arc(p.x-ME0,p.z-ME0,8.5/s,0,6.3);mb.fill();mb.globalAlpha=1;mb.strokeStyle='#fff';mb.lineWidth=1.2/s;mb.stroke();mb.fillStyle='#fff';mb.fillText(p.e,p.x-ME0,p.z-ME0)}
+ for(const p of POIS)if(Math.hypot(p.x-hx,p.z-hz)<MINI_R*.96)mb.fillText(p.e,p.x-ME0,p.z-ME0);
  if(featureActors.police){const pc=featureActors.police.car.position;if(Math.hypot(pc.x-hx,pc.z-hz)<MINI_R*.96){mb.save();mb.font=(17/s)+'px serif';mb.fillStyle='#ffe34a';mb.strokeStyle='#111';mb.lineWidth=2/s;mb.strokeText('🚓',pc.x-ME0,pc.z-ME0);mb.fillText('🚓',pc.x-ME0,pc.z-ME0);mb.restore()}}
  for(const d of cashDrops)if(Math.hypot(d.x-hx,d.z-hz)<MINI_R)dot(d.x,d.z,2.6,'#ffd23f');
  for(const b of buses){const x=b.g.position.x,z=b.g.position.z;if(Math.hypot(x-hx,z-hz)<MINI_R)dot(x,z,3,'#ffd23f')}
@@ -5378,9 +5205,831 @@ function loop(t){lightBudget(t);const dt=Math.min(.05,(t-last)/1000||0);last=t;
  else{if(!awayOpen)update(dt,t);else GA.pauseAll();stepBilliard(dt);adaptRes(dt)}
  R.render(S,C);requestAnimationFrame(loop)}
 buildAquarium();
-rebuildMapBase(); // cache peta dibangun ulang setelah seluruh dunia (termasuk akuarium) selesai
 lightBudgetInit();lightBudget(1e9);
 requestAnimationFrame(loop);
+</script>
+<script>
+/* ===== MYTOWN PHASE 3 (modul terpisah: core, util, fog, gems, map) ===== */
+/* =====================================================================
+   MYTOWN — PHASE 3 CORE  (daratan utara, Pulau Berkabut, jalan, hutan, collision, discovery)
+   Modul ini dimuat SETELAH skrip utama dan hanya memakai hook kecil di kode lama:
+   floorY / carY / clampWorld / push / updateShipRider memanggil window.__P3H / __P3C / __P3S / __P3R.
+   ===================================================================== */
+(function(){
+'use strict';
+const P3=window.P3={ok:{},err:[],post:[],acts:[],pois:[],lods:[],disc:new Set(),flags:{},vis:{fog:0,fogSeen:false}};
+P3.t={};const safe=(n,f)=>{const t0=performance.now();try{f();P3.ok[n]=true;P3.t[n]=Math.round(performance.now()-t0)}catch(e){P3.ok[n]=false;P3.err.push(n+': '+(e&&e.message||e));console.error('[P3] '+n,e)}};
+P3.safe=safe;
+const lerp=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{let t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t)};
+const sq=v=>v*v;
+const adf=(a,b)=>{let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
+P3.lerp=lerp;P3.sst=sst;P3.adf=adf;
+// ---------- noise ----------
+const ih=(x,y)=>{let n=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return(n>>>0)/4294967296};
+const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),u=x-xi,v=y-yi,a=u*u*(3-2*u),b=v*v*(3-2*v);return lerp(lerp(ih(xi,yi),ih(xi+1,yi),a),lerp(ih(xi,yi+1),ih(xi+1,yi+1),a),b)};
+const fbm=(x,y,o)=>{let a=.5,f=1,s=0,n=0;for(let i=0;i<o;i++){s+=a*vn(x*f+i*17.3,y*f-i*9.1);n+=a;a*=.5;f*=2.03}return s/n};
+P3.fbm=fbm;P3.rng=mulberry(7771);const R01=()=>P3.rng();
+const rr=(a,b)=>a+R01()*(b-a);P3.rr=rr;
+// ---------- layout constants ----------
+const SEA=-.75;
+const W={x0:-520,z0:-940,x1:1100,z1:-36,cs:4};W.nx=Math.round((W.x1-W.x0)/W.cs)+1;W.nz=Math.round((W.z1-W.z0)/W.cs)+1;
+const FOG={cx:-700,cz:560,x0:-870,z0:390,x1:-530,z1:730,cs:3};FOG.nx=Math.round((FOG.x1-FOG.x0)/FOG.cs)+1;FOG.nz=Math.round((FOG.z1-FOG.z0)/FOG.cs)+1;
+const LAKE={x:300,z:-190,rx:100,rz:70,y:.9};
+const PIT={x:255,z:-430,R:62,D:26,ramp:.3};
+const VAL={x:-250,z:-640};
+const PEAKS=[[150,-610,92,150],[322,-725,142,170],[560,-690,120,165],[770,-570,88,125],[430,-540,70,110]];
+P3.W=W;P3.FOG=FOG;P3.LAKE=LAKE;P3.PIT=PIT;P3.SEA=SEA;
+FOG.portal={x:FOG.cx-50,z:FOG.cz-42};
+FOG.mt={x:FOG.cx+18,z:FOG.cz-48,r:58,h:50};
+const FLATS=[
+ {id:'airport',x:-80,z:-300,rx:178,rz:50,h:5.6,f:.5,s:'r'},
+ {id:'milmain',x:815,z:-300,rx:72,rz:62,h:4.3,f:.5,s:'r'},
+ {id:'miltrain',x:735,z:-195,rx:60,rz:34,h:4.0,f:.5,s:'r'},
+ {id:'minebase',x:345,z:-395,rx:48,rz:36,h:null,f:.6,s:'r'},
+ {id:'village',x:470,z:-150,rx:46,rz:34,h:null,f:.7,s:'e'},
+ {id:'bunker',x:-40,z:-520,rx:16,rz:16,h:null,f:.8,s:'e'},
+ {id:'lab',x:560,z:-480,rx:24,rz:22,h:null,f:.7,s:'e'},
+ {id:'farm',x:30,z:-200,rx:26,rz:22,h:null,f:.7,s:'e'},
+ {id:'research',x:700,z:-640,rx:40,rz:40,h:null,f:.7,s:'e'},
+ {id:'summit',x:322,z:-725,rx:12,rz:12,h:null,f:.9,s:'e'},
+ {id:'cavew',x:130,z:-455,rx:14,rz:14,h:null,f:.8,s:'e'}
+];
+const FOGFLATS=[
+ {id:'portal',x:FOG.portal.x,z:FOG.portal.z,rx:15,rz:15,h:null,f:.9,s:'e'},
+ {id:'camp',x:FOG.cx+8,z:FOG.cz+52,rx:22,rz:16,h:null,f:.8,s:'e'},
+ {id:'pierbase',x:FOG.cx+4,z:FOG.cz+118,rx:12,rz:10,h:null,f:.9,s:'e'}
+];
+P3.FLATS=FLATS;P3.FOGFLATS=FOGFLATS;
+const PAL={sand:[217,196,141],wet:[176,154,104],grass:[96,152,78],meadow:[126,178,92],forest:[46,104,56],forest2:[60,122,68],rock:[124,117,105],rock2:[92,88,82],snow:[242,246,250],desert:[216,168,96],desert2:[196,138,72],dirt:[139,106,69],lake:[112,132,102],pit:[112,92,74],moss:[70,98,70],dark:[44,58,50]};
+const mixc=(o,a,b,t)=>{o[0]=a[0]+(b[0]-a[0])*t;o[1]=a[1]+(b[1]-a[1])*t;o[2]=a[2]+(b[2]-a[2])*t;return o};
+// ---------- wild landmass heightfield ----------
+const _n={h:0,f:0,d:0,r:0,m:0};
+function applyFlats(list,x,z,h){let w0=0;for(const f of list){const q=f.s==='r'?Math.max(Math.abs(x-f.x)/f.rx,Math.abs(z-f.z)/f.rz):Math.hypot((x-f.x)/f.rx,(z-f.z)/f.rz);if(q<1+f.f){const w=1-sst(1,1+f.f,q);h=h*(1-w)+f.h*w;if(w>w0)w0=w}}_n.fl=w0;return h}
+function wildRaw(x,z,flats){
+ const e1=1-((x-300)/690)**2-((z+440)/410)**2,e2=1-((x-835)/190)**2-((z+300)/230)**2,e3=1-((x+130)/280)**2-((z+400)/250)**2,e4=1-((x-330)/260)**2-((z+765)/95)**2,e5=1-((x-304)/420)**2-((z+80)/105)**2,e6=1-((x+200)/190)**2-((z+640)/170)**2;
+ let m=Math.max(e1,e2,e3,e4,e5,e6);m+=.34*(fbm(x*.0035+3.1,z*.0035-1.7,3)-.5)+.12*(fbm(x*.013-4,z*.013+8,3)-.5);
+ const land=sst(0,.2,m);let h=m<0?Math.max(-6,-.9+m*9):-.9+6.2*land;
+ const inl=sst(.1,.45,m),hillAmp=lerp(.35,1,sst(-100,-300,z));
+ h+=inl*hillAmp*(8.4*(fbm(x*.0065+9,z*.0065+4,4)-.5)+2.8*(fbm(x*.03,z*.03,3)-.5));
+ // mountains
+ let mt=0;for(const pk of PEAKS){const d=Math.hypot(x-pk[0],z-pk[1])/pk[3];if(d<2.2)mt+=pk[2]*Math.exp(-d*d*2.3)}
+ if(mt>.35){const rg=1-Math.abs(2*fbm(x*.011+2,z*.011+7,4)-1);mt*=.45+.65*rg;mt+=mt*.24*(fbm(x*.05,z*.05,3)-.5);h+=mt*sst(.15,.4,m)}
+ // rocky highlands (mining region)
+ const rkd=Math.hypot(x-255,z+430)/150,rkw=rkd<2.6?Math.exp(-rkd*rkd):0;if(rkw>.01)h+=rkw*sst(.15,.4,m)*(9*fbm(x*.03+1,z*.03,4)+10*Math.abs(fbm(x*.07,z*.07,3)-.5));
+ // hidden forest valley ringed by a ridge (gap faces east-south)
+ const vr=Math.hypot(x-VAL.x,z-VAL.z),va=Math.atan2(z-VAL.z,x-VAL.x),gap=sst(.5,.15,Math.abs(adf(va,.6)));
+ if(vr<180){h+=26*Math.exp(-sq((vr-125)/24))*(1-gap);h=lerp(h,3.4+fbm(x*.02,z*.02,2)*1.2,sst(112,72,vr)*sst(.1,.3,m))}
+ // lake basin
+ const wx=x+14*Math.sin(z*.03),wz=z+10*Math.sin(x*.025),dl=((wx-LAKE.x)/LAKE.rx)**2+((wz-LAKE.z)/LAKE.rz)**2,lw=sst(1.45,.5,dl);
+ if(lw>0)h=lerp(h,LAKE.y-3.2+2.6*dl,lw);
+ // desert
+ const dd=Math.hypot((x-835)/200,(z+300)/240),dw=dd<1.2?sst(1.15,.55,dd)*sst(.12,.3,m):0;
+ if(dw>0){const dunes=3.4*Math.abs(Math.sin((x*.045+z*.028)+2.2*fbm(x*.012,z*.012,2)))+1.3*fbm(x*.05,z*.05,3);h=lerp(h,4.2+dunes,dw*.92)}
+ // open pit mine (terraced, with a ramp on one side)
+ const px=x-PIT.x,pz=z-PIT.z,pr=Math.hypot(px,pz);
+ if(pr<PIT.R*1.35){const t=1-Math.min(1,pr/PIT.R),st=t*6,ter=(Math.floor(st)+sst(.6,1,st-Math.floor(st)))/6,pa=Math.atan2(pz,px),rf=sst(.38,.12,Math.abs(adf(pa,PIT.ramp))),ramp=t*t*(3-2*t);
+  const carve=PIT.D*lerp(ter,ramp,rf)*sst(PIT.R*1.02,PIT.R*.93,pr<PIT.R?pr:PIT.R*1.02);h-=carve;h+=1.6*sst(PIT.R*1.35,PIT.R,pr)*(1-sst(PIT.R,PIT.R*.9,pr))}
+ if(flats)h=applyFlats(flats,x,z,h);else _n.fl=0;
+ // map edge fade (sea on x0,x1,z0 sides; z1 side keeps connecting to the main island)
+ h=lerp(-5,h,sst(0,70,Math.min(x-W.x0,W.x1-x,z-W.z0)));
+ // seam with main island: start from island ground height and rise gently northwards
+ const hb=sandH(outD(x,-36))+.05;h=lerp(hb,h,sst(-36,-96,z));
+ const fw=(m<.15||z>-110)?0:sst(.5,.6,fbm(x*.0048+10,z*.0048-7,3))*(1-dw)*sst(.15,.32,m)*(1-sst(80,110,h))*sst(-110,-200,z)*(1-sst(.9,.4,dl));
+ _n.f=Math.min(1,fw+sst(112,80,vr)*.9*sst(.1,.3,m));_n.d=dw;_n.r=Math.min(1,rkw*.9+sst(6,0,h)*0);_n.m=m;_n.dl=dl;_n.pit=pr<PIT.R*1.05?1:0;_n.mt=mt;
+ return h}
+// ---------- Fog island heightfield ----------
+function fogR(th){return 138+22*Math.sin(3*th+.6)+12*Math.sin(5*th+2.1)+7*Math.sin(9*th)+22*(fbm(Math.cos(th)*1.6+5,Math.sin(th)*1.6,3)-.5)}
+function fogRaw(x,z,flats){
+ const dx=x-FOG.cx,dz=z-FOG.cz,r=Math.hypot(dx,dz),th=Math.atan2(dz,dx),u=r/fogR(th),m=1-u*u;
+ const land=sst(0,.2,m);let h=m<0?Math.max(-6,-.9+m*9):-.9+6.5*land;
+ const inl=sst(.1,.4,m);h+=inl*(5*(fbm(x*.014,z*.014,4)-.5)+1.6*(fbm(x*.05,z*.05,3)-.5));
+ const md=Math.hypot(x-FOG.mt.x,z-FOG.mt.z)/FOG.mt.r,rg=1-Math.abs(2*fbm(x*.02,z*.02,3)-1);h+=FOG.mt.h*Math.exp(-md*md*2)*(.6+.7*rg)*sst(.1,.35,m);
+ const wW=Math.exp(-sq(adf(th,Math.PI)/.85));h+=15*sst(.33,.46,m)*wW; // sea cliffs on the west side
+ // portal hollow: bowl with a ridge ring that has one narrow entrance toward the island centre
+ const pr=Math.hypot(x-FOG.portal.x,z-FOG.portal.z),pa=Math.atan2(z-FOG.portal.z,x-FOG.portal.x),entr=Math.atan2(FOG.cz-FOG.portal.z,FOG.cx-FOG.portal.x),gap=sst(.38,.14,Math.abs(adf(pa,entr)));
+ h+=10*Math.exp(-sq((pr-30)/6.5))*(1-gap);h-=2.6*sst(22,6,pr);
+ if(flats)h=applyFlats(flats,x,z,h);else _n.fl=0;
+ const fw=sst(.28,.5,fbm(x*.02+3,z*.02-5,3))*sst(.2,.38,m)*(1-sst(40,55,h))*(1-sst(26,12,pr)*.85);
+ _n.f=Math.min(1,fw*1.25+.15*sst(.3,.5,m));_n.d=0;_n.r=Math.min(1,(wW*sst(.25,.5,m)*.8)+sst(.14,0,m)*.5+sst(30,16,pr)*.7);_n.m=m;_n.dl=9;_n.pit=0;_n.mt=0;_n.th=th;
+ return h}
+// ---------- grid generation ----------
+function genGrid(G,rawFn,flats){
+ const n=G.nx*G.nz;G.H=new Float32Array(n);G.F=new Uint8Array(n);G.D=new Uint8Array(n);G.Rk=new Uint8Array(n);G.M=new Float32Array(n);G.DL=new Float32Array(n);
+ for(let j=0;j<G.nz;j++){const z=G.z0+j*G.cs;for(let i=0;i<G.nx;i++){const x=G.x0+i*G.cs,k=j*G.nx+i;G.H[k]=rawFn(x,z,flats);G.F[k]=_n.f*255;G.D[k]=_n.d*255;G.Rk[k]=_n.r*255;G.M[k]=_n.m;G.DL[k]=_n.dl}}
+ G.col=new Uint8Array(n*3);const c=[0,0,0],c2=[0,0,0];
+ for(let j=0;j<G.nz;j++)for(let i=0;i<G.nx;i++){
+  const k=j*G.nx+i,h=G.H[k],i0=Math.max(0,i-1),i1=Math.min(G.nx-1,i+1),j0=Math.max(0,j-1),j1=Math.min(G.nz-1,j+1);
+  const gx=(G.H[j*G.nx+i1]-G.H[j*G.nx+i0])/((i1-i0)*G.cs),gz=(G.H[j1*G.nx+i]-G.H[j0*G.nx+i])/((j1-j0)*G.cs),sl=Math.hypot(gx,gz);
+  const x=G.x0+i*G.cs,z=G.z0+j*G.cs,nz1=fbm(x*.09,z*.09,2),nz2=fbm(x*.02+4,z*.02,3);
+  const fw=G.F[k]/255,dw=G.D[k]/255,rw=G.Rk[k]/255;
+  // base: meadow/grass mix, then forest, desert, beach, rock, snow
+  mixc(c,PAL.grass,PAL.meadow,sst(.35,.65,nz2));
+  mixc(c,c,PAL.forest,fw*.9);if(fw>.6)mixc(c,c,PAL.forest2,(nz1-.3)*.8);
+  mixc(c,c,nz2>.5?PAL.desert:PAL.desert2,dw);
+  mixc(c,c,PAL.rock,Math.min(1,rw*.8+sst(.5,.95,sl)*.9));
+  if(G.FOGGY)mixc(c,c,PAL.moss,.35*(1-rw));
+  mixc(c,c,PAL.sand,sst(2.6,.6,h)*(1-rw*.6));
+  mixc(c,c,PAL.wet,sst(.2,-.8,h));
+  if(h<-1.6)mixc(c,c,PAL.wet,.7);
+  if(G.DL[k]<1.2&&h<LAKE.y+.6)mixc(c,c,PAL.lake,sst(LAKE.y+.6,LAKE.y-.4,h)*.9);
+  if(G.pitMask&&false){}
+  if(!G.FOGGY){const pdx=x-PIT.x,pdz=z-PIT.z;if(Math.hypot(pdx,pdz)<PIT.R*1.1)mixc(c,c,(Math.floor((1-Math.hypot(pdx,pdz)/PIT.R)*6)%2)?PAL.pit:PAL.rock2,.85)}
+  const snowLine=G.FOGGY?44:104+(nz1-.5)*16;if(h>snowLine)mixc(c,c,PAL.snow,sst(snowLine,snowLine+8,h)*(1-sst(.9,1.5,sl)*.6));
+  else if(sl>1.0)mixc(c,c,PAL.rock2,sst(1,1.6,sl)*.6);
+  const sh=.9+.2*nz1+Math.max(-.12,Math.min(.12,(gx*.5+gz*.35)*-.12));
+  if(G.seamBlend){const t=sst(-38,-84,z);mixc(c,PAL.sand,c,t)}
+  G.col[k*3]=Math.max(0,Math.min(255,c[0]*sh));G.col[k*3+1]=Math.max(0,Math.min(255,c[1]*sh));G.col[k*3+2]=Math.max(0,Math.min(255,c[2]*sh))}
+}
+function sampleG(G,x,z){const fx=(x-G.x0)/G.cs,fz=(z-G.z0)/G.cs;if(fx<0||fz<0||fx>=G.nx-1||fz>=G.nz-1)return-Infinity;const i=fx|0,j=fz|0,u=fx-i,v=fz-j,k=j*G.nx+i,H=G.H;return(H[k]*(1-u)+H[k+1]*u)*(1-v)+(H[k+G.nx]*(1-u)+H[k+G.nx+1]*u)*v}
+function gridAttr(G,arr,x,z){const fx=(x-G.x0)/G.cs,fz=(z-G.z0)/G.cs;if(fx<0||fz<0||fx>=G.nx||fz>=G.nz)return 0;return arr[Math.round(fz)*G.nx+Math.round(fx)]}
+const H=(x,z)=>{if(x>=W.x0&&x<=W.x1&&z>=W.z0&&z<=W.z1)return sampleG(W,x,z);if(x>=FOG.x0&&x<=FOG.x1&&z>=FOG.z0&&z<=FOG.z1)return sampleG(FOG,x,z);return-Infinity};
+P3.H=H;P3.attr=(x,z,kind)=>{const G=x>=W.x0&&x<=W.x1&&z>=W.z0&&z<=W.z1?W:FOG;return gridAttr(G,G[kind],x,z)/(kind==='M'||kind==='DL'?1:255)};
+P3.sampleG=sampleG;
+const lakeDeep=(x,z)=>{const dx=(x-LAKE.x)/LAKE.rx,dz=(z-LAKE.z)/LAKE.rz;if(dx*dx+dz*dz>2.8)return false;return H(x,z)<LAKE.y-1.0};
+P3.lakeDeep=lakeDeep;
+const walkable=(x,z)=>{const h=H(x,z);if(h===-Infinity||lakeDeep(x,z))return false;if(h>-.5)return true;const G=(x>=W.x0&&x<=W.x1&&z>=W.z0&&z<=W.z1)?W:FOG;return gridAttr(G,G.M,x,z)>.12};
+P3.walkable=walkable;
+// ---------- generation (flats with h:null use the local base height) ----------
+safe('terrain-gen',()=>{
+ for(const f of FLATS)if(f.h===null)f.h=wildRaw(f.x,f.z,null);
+ for(const f of FOGFLATS)if(f.h===null)f.h=fogRaw(f.x,f.z,null);
+ W.seamBlend=true;genGrid(W,wildRaw,FLATS);FOG.FOGGY=true;genGrid(FOG,fogRaw,FOGFLATS);
+ window.__P3H=H;
+});
+// ---------- collision / clamp hooks ----------
+const TG=new Map(),tk=(cx,cz)=>(cx+200)*1024+(cz+200);
+P3.addTreeCol=(x,z,r)=>{const k=tk(Math.floor(x/8),Math.floor(z/8));let a=TG.get(k);if(!a)TG.set(k,a=[]);a.push(x,z,r)};
+P3.onPier=null;
+window.__P3C=o=>{
+ const x=o.x,z=o.z,inW=x>=W.x0&&x<=W.x1&&z>=W.z0&&z<=W.z1,inF=!inW&&x>=FOG.x0&&x<=FOG.x1&&z>=FOG.z0&&z<=FOG.z1;
+ if(!inW&&!inF)return 0;
+ if(P3.onPier&&P3.onPier(x,z))return 1;
+ let res=1;
+ if(!walkable(x,z)){let cx=x,cz=z;for(let it=0;it<70;it++){if(walkable(cx,cz))break;const e=1.5,gx=H(cx+e,cz)-H(cx-e,cz),gz=H(cx,cz+e)-H(cx,cz-e);if(!isFinite(gx)||!isFinite(gz))break;const l=Math.hypot(gx,gz)||1;cx+=gx/l;cz+=gz/l}
+  if(isFinite(H(cx,cz))){o.x=cx;o.z=cz}res=2}
+ const R=window.__P3R||.45,ci=Math.floor(o.x/8),cj=Math.floor(o.z/8);
+ for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const arr=TG.get(tk(ci+a,cj+b));if(!arr)continue;for(let q=0;q<arr.length;q+=3){const dx=o.x-arr[q],dz=o.z-arr[q+1],lim=arr[q+2]+R,d2=dx*dx+dz*dz;if(d2<lim*lim){const d=Math.sqrt(d2)||.001;o.x=arr[q]+dx/d*lim;o.z=arr[q+1]+dz/d*lim;res=2}}}
+ return res};
+const RING=[[1,0],[.7,.7],[0,1],[-.7,.7],[-1,0],[-.7,-.7],[0,-1],[.7,-.7]];
+window.__P3S=(x,z)=>{if(x<-1020||x>1180||z<-1010||z>1110)return true;if(H(x,z)>-1.7)return true;for(const r of RING)if(H(x+r[0]*7,z+r[1]*7)>-1.7)return true;return false};
+// coast finder: walk from (x,z) along (dx,dz) until the ground drops below sea level
+P3.findCoast=(x,z,dx,dz,max)=>{const l=Math.hypot(dx,dz);dx/=l;dz/=l;let last=null;for(let t=0;t<(max||1200);t+=2){const px=x+dx*t,pz=z+dz*t,h=H(px,pz);if(h>-.4)last={x:px,z:pz,h};else if(last)return last}return last};
+// ---------- terrain meshes ----------
+function meshFromGrid(G,name,po){
+ const n=G.nx*G.nz,pos=new Float32Array(n*3),col=new Float32Array(n*3);
+ for(let j=0;j<G.nz;j++)for(let i=0;i<G.nx;i++){const k=j*G.nx+i;pos[k*3]=G.x0+i*G.cs;pos[k*3+1]=G.H[k];pos[k*3+2]=G.z0+j*G.cs;col[k*3]=G.col[k*3]/255;col[k*3+1]=G.col[k*3+1]/255;col[k*3+2]=G.col[k*3+2]/255}
+ const idx=[];for(let j=0;j<G.nz-1;j++)for(let i=0;i<G.nx-1;i++){const a=j*G.nx+i,b=a+1,c=a+G.nx,d=c+1;if(Math.max(G.H[a],G.H[b],G.H[c],G.H[d])<-2.4&&Math.max(G.M[a],G.M[b],G.M[c],G.M[d])<.05)continue;idx.push(a,c,b,b,c,d)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx),1));g.computeVertexNormals();g.computeBoundingSphere();
+ const m=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:po,polygonOffsetUnits:po});
+ const me=new THREE.Mesh(g,m);me.name=name;me.receiveShadow=true;me.frustumCulled=false;S.add(me);return me}
+safe('terrain-mesh',()=>{P3.meshW=meshFromGrid(W,'p3wild',-2);P3.meshF=meshFromGrid(FOG,'p3fog',-2)});
+// lake water
+safe('lake',()=>{const g=new THREE.CircleGeometry(1,56);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x3d93b3,transparent:true,opacity:.8,depthWrite:false}));m.scale.set(LAKE.rx*1.3,1,LAKE.rz*1.3);m.position.set(LAKE.x,LAKE.y,LAKE.z);m.renderOrder=1;S.add(m);P3.lakeMesh=m});
+// ---------- sea depth texture (foam / shallow water around the new coasts) ----------
+safe('sea-texture',()=>{
+ const T={x0:-900,z0:-960,w:2040,h:1720,cell:3};const tw=Math.ceil(T.w/T.cell/4)*4,th=Math.ceil(T.h/T.cell),data=new Uint8Array(tw*th);
+ for(let j=0;j<th;j++){const z=T.z0+(j+.5)*T.cell;for(let i=0;i<tw;i++){const x=T.x0+(i+.5)*T.cell;let h=H(x,z);if(h===-Infinity)h=-8;else if(h<2){const G=(x>=W.x0&&x<=W.x1&&z>=W.z0&&z<=W.z1)?W:FOG;if(gridAttr(G,G.M,x,z)>.12)h=2}data[j*tw+i]=Math.max(0,Math.min(255,Math.round((h+8)/16*255)))}}
+ const tex=new THREE.DataTexture(data,tw,th,THREE.LuminanceFormat,THREE.UnsignedByteType);tex.unpackAlignment=1;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=false;tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;tex.needsUpdate=true;
+ seaMat.uniforms.uWT={value:tex};seaMat.uniforms.uWR={value:new THREE.Vector4(T.x0,T.z0,tw*T.cell,th*T.cell)};
+ const add='uniform sampler2D uWT;uniform vec4 uWR;float wildDepth(vec2 p){vec2 uv=(p-uWR.xy)/uWR.zw;if(uv.x<=0.||uv.x>=1.||uv.y<=0.||uv.y>=1.)return 1000.;return -.75-(texture2D(uWT,uv).r*16.-8.);}\nfloat seaDepth(vec2 p){return min(-.75-sandHG(shoreDG(p)),wildDepth(p));}';
+ const old='float seaDepth(vec2 p){return -.75-sandHG(shoreDG(p));}';
+ if(seaMat.vertexShader.indexOf(old)<0||seaMat.fragmentShader.indexOf(old)<0)throw new Error('sea shader pattern not found');
+ seaMat.vertexShader=seaMat.vertexShader.replace(old,add);seaMat.fragmentShader=seaMat.fragmentShader.replace(old,add);seaMat.needsUpdate=true;P3.seaTex=tex});
+// ---------- roads (dirt / gravel / trail) ----------
+const ROADS=[
+ {n:'Jalan Tanah Utara',t:'dirt',w:6,p:[[304,-8],[300,-70],[400,-112],[470,-150],[482,-230],[440,-320],[345,-395]]},
+ {n:'Jalan Tambang',t:'gravel',w:5,p:[[345,-395],[318,-411],[292,-420]]},
+ {n:'Jalan Hutan Barat',t:'dirt',w:5.5,p:[[152,-8],[135,-70],[70,-140],[30,-200],[-20,-270],[-80,-300],[-200,-300]]},
+ {n:'Jalan Gurun',t:'dirt',w:6,p:[[532,-8],[560,-60],[620,-120],[700,-190],[735,-195],[790,-260],[815,-300]]},
+ {n:'Jalan Kerikil Gunung',t:'gravel',w:4.5,p:[[345,-395],[335,-480],[330,-580],[340,-660],[322,-725]]},
+ {n:'Jalur Hutan',t:'trail',w:2.4,p:[[-20,-270],[-40,-380],[-40,-520],[-100,-560],[-160,-600],[-215,-640]]},
+ {n:'Jalan Lab',t:'gravel',w:4,p:[[440,-320],[500,-400],[560,-480]]},
+ {n:'Jalur Penelitian',t:'trail',w:2.4,p:[[560,-480],[620,-560],[700,-640]]},
+ {n:'Jalur Gua',t:'trail',w:2.4,p:[[335,-480],[290,-540],[200,-520],[130,-455]]}
+];
+P3.ROADS=ROADS;
+function smoothPts(p,step){const out=[];for(let i=0;i<p.length-1;i++){const a=p[Math.max(0,i-1)],b=p[i],c=p[i+1],d=p[Math.min(p.length-1,i+2)],L=Math.hypot(c[0]-b[0],c[1]-b[1]),n=Math.max(2,Math.ceil(L/step));for(let k=0;k<n;k++){const t=k/n,t2=t*t,t3=t2*t;out.push([.5*((2*b[0])+(-a[0]+c[0])*t+(2*a[0]-5*b[0]+4*c[0]-d[0])*t2+(-a[0]+3*b[0]-3*c[0]+d[0])*t3),.5*((2*b[1])+(-a[1]+c[1])*t+(2*a[1]-5*b[1]+4*c[1]-d[1])*t2+(-a[1]+3*b[1]-3*c[1]+d[1])*t3)])}}out.push(p[p.length-1].slice());return out}
+for(const r of ROADS)r.s=smoothPts(r.p,4);
+P3.distRoad=(x,z)=>{let best=1e9;for(const r of ROADS){const s=r.s;for(let i=0;i<s.length;i+=2){const d=Math.hypot(s[i][0]-x,s[i][1]-z)-r.w*.5;if(d<best)best=d}}return best};
+const gY=(x,z)=>{const h=H(x,z);return h>-1e8?h:floorY(x,z)};
+safe('roads',()=>{
+ const cols={dirt:0x8a6a47,gravel:0x8f8a80,trail:0x6e5b3f};
+ for(const r of ROADS){const s=r.s,pos=[],idx=[],col=[],cc=new THREE.Color(cols[r.t]);
+  for(let i=0;i<s.length;i++){const a=s[Math.max(0,i-1)],b=s[Math.min(s.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,hw=r.w*.5*(1+.08*Math.sin(i*1.7));
+   for(const sd of[-1,1]){const x=s[i][0]+nx*hw*sd,z=s[i][1]+nz*hw*sd;pos.push(x,gY(x,z)+.09,z);const v=.9+.2*fbm(x*.1,z*.1,2);col.push(cc.r*v,cc.g*v,cc.b*v)}
+   if(i<s.length-1){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));m.receiveShadow=true;m.frustumCulled=false;S.add(m)}});
+// ---------- LOD / spawn-despawn registry ----------
+P3.addLod=(obj,x,z,r,show)=>{P3.lods.push({o:obj,x,z,r,show:show||(isMobile?300:420),on:true})};
+let lodT=0;
+P3.post.push((dt)=>{lodT-=dt;if(lodT>0)return;lodT=.45;const px=pl.car?pl.car.position.x:pl.x,pz=pl.car?pl.car.position.z:pl.z;
+ for(const l of P3.lods){const on=Math.hypot(px-l.x,pz-l.z)<l.r+l.show;if(on!==l.on){l.on=on;l.o.visible=on}}});
+// ---------- instanced forests (chunked, manual culling, own collision grid) ----------
+function mergeGeo(parts){const pos=[],nor=[],col=[],idx=[];let off=0;for(const p of parts){const g=p.g.index?p.g:p.g;g.computeVertexNormals&&0;const a=g.attributes.position,nr=g.attributes.normal,ix=g.index;
+  for(let i=0;i<a.count;i++){pos.push(a.getX(i)*(p.sx||1)+(p.x||0),a.getY(i)*(p.sy||1)+(p.y||0),a.getZ(i)*(p.sz||1)+(p.z||0));nor.push(nr.getX(i),nr.getY(i),nr.getZ(i));col.push(p.c[0]/255,p.c[1]/255,p.c[2]/255)}
+  for(let i=0;i<ix.count;i++)idx.push(ix.getX(i)+off);off+=a.count}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);return g}
+P3.mergeGeo=mergeGeo;
+const TREE_G={};
+function treeGeo(kind){if(TREE_G[kind])return TREE_G[kind];let g;
+ if(kind==='pine')g=mergeGeo([{g:new THREE.CylinderGeometry(.22,.34,2.4,6),c:[92,64,40],y:1.2},{g:new THREE.ConeGeometry(1.8,3.8,7),c:[34,92,52],y:3.6},{g:new THREE.ConeGeometry(1.45,3.4,7),c:[40,102,58],y:5.6},{g:new THREE.ConeGeometry(1.0,2.8,7),c:[48,112,64],y:7.4}]);
+ else if(kind==='round')g=mergeGeo([{g:new THREE.CylinderGeometry(.28,.42,2.8,6),c:[100,70,44],y:1.4},{g:new THREE.IcosahedronGeometry(2.2,0),c:[62,128,58],y:4.2,sy:.9},{g:new THREE.IcosahedronGeometry(1.5,0),c:[76,144,66],x:.9,y:5.3,z:.4}]);
+ else if(kind==='tall')g=mergeGeo([{g:new THREE.CylinderGeometry(.3,.5,3.2,6),c:[58,46,38],y:1.6},{g:new THREE.ConeGeometry(2.0,4.8,7),c:[26,64,48],y:4.8},{g:new THREE.ConeGeometry(1.65,4.4,7),c:[30,72,54],y:7.8},{g:new THREE.ConeGeometry(1.2,3.6,7),c:[36,82,60],y:10.4},{g:new THREE.ConeGeometry(.8,2.6,7),c:[42,92,66],y:12.6}]);
+ else if(kind==='dead')g=mergeGeo([{g:new THREE.CylinderGeometry(.14,.3,4.6,5),c:[78,66,56],y:2.3},{g:new THREE.CylinderGeometry(.06,.12,2.2,4),c:[78,66,56],x:.8,y:3.6,z:0}]);
+ else g=mergeGeo([{g:new THREE.DodecahedronGeometry(1,0),c:[128,122,110],y:.5,sy:.7}]);
+ g.computeBoundingSphere();return TREE_G[kind]=g}
+const treeMat=new THREE.MeshLambertMaterial({vertexColors:true});
+// kinds: list of {k:'pine',sMin,sMax,colR,colWeight}; items: [{x,z,k,s,r}]
+P3.makeForest=(items,chunk,showR)=>{const byC=new Map(),dummy=new THREE.Object3D(),tc=new THREE.Color();let count=0;
+ for(const it of items){const key=Math.floor(it.x/chunk)+','+Math.floor(it.z/chunk)+','+it.k;let a=byC.get(key);if(!a)byC.set(key,a=[]);a.push(it)}
+ for(const[key,arr]of byC){const kind=arr[0].k,im=new THREE.InstancedMesh(treeGeo(kind),treeMat,arr.length);im.frustumCulled=false;let cx=0,cz=0;
+  arr.forEach((t,i)=>{const y=H(t.x,t.z);dummy.position.set(t.x,y-.15,t.z);dummy.rotation.set(0,t.r,0);dummy.scale.set(t.s*(t.sx||1),t.s*(t.sy||1),t.s*(t.sx||1));dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);const v=.82+R01()*.3;tc.setRGB(v,v*(.96+R01()*.08),v*.96);im.setColorAt(i,tc);cx+=t.x;cz+=t.z;
+   if(kind!=='rock'||t.col)P3.addTreeCol(t.x,t.z,t.cr||(kind==='rock'?t.s*.9:.55*Math.min(1.6,t.s)))});
+  im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;S.add(im);P3.addLod(im,cx/arr.length,cz/arr.length,chunk*.75,showR||(isMobile?280:380));count+=arr.length}
+ return count};
+// ---------- wild forest placement ----------
+safe('wild-forest',()=>{
+ const items=[],cell=isMobile?10:7.5,rng=P3.rng;const sites=P3.noTree=[[345,-395,70],[470,-150,60],[815,-300,95],[735,-195,70],[-80,-300,210],[30,-200,38],[-40,-520,26],[560,-480,38],[700,-640,55],[322,-725,20],[130,-455,22],[255,-430,95],[330,-190,125],[-250,-640,0],[-120,-560,26],[322,-680,45],[620,-560,28],[160,-300,0]];
+ for(let z=W.z0+20;z<W.z1-60;z+=cell)for(let x=W.x0+20;x<W.x1-20;x+=cell){const px=x+(rng()-.5)*cell*.95,pz=z+(rng()-.5)*cell*.95,h=H(px,pz);if(!(h>1.6&&h<86))continue;
+  const fw=gridAttr(W,W.F,px,pz)/255;if(fw<.25||rng()>fw*1.6)continue;
+  let bad=false;for(const s of sites)if(s[2]&&Math.hypot(px-s[0],pz-s[1])<s[2]){bad=true;break}if(bad)continue;
+  if(P3.distRoad(px,pz)<5.5)continue;if(lakeDeep(px,pz)||Math.hypot((px-LAKE.x)/(LAKE.rx*1.25),(pz-LAKE.z)/(LAKE.rz*1.25))<1)continue;
+  const sl=Math.abs(H(px+2,pz)-H(px-2,pz))+Math.abs(H(px,pz+2)-H(px,pz-2));if(sl>2.4)continue;
+  const k=h>55?'pine':(rng()<.45?'pine':'round');items.push({x:px,z:pz,k,s:.85+rng()*.75,r:rng()*6.28})}
+ P3.forestCount=P3.makeForest(items,160)});
+// ---------- discovery / POI system ----------
+P3.DISC_KEY='myTownP3Disc';
+try{for(const i of JSON.parse(localStorage.getItem(P3.DISC_KEY)||'[]'))P3.disc.add(i)}catch(e){}
+P3.showPOI=o=>{if(o._on)return;o._on=true;const p={n:o.n,e:o.e,x:o.x,z:o.z,lo:o.lo||[0,-22],p3:o.id};POIS.push(p);
+ try{const L=$('mapLeg');if(L){const b=document.createElement('button');b.className='chip';b.textContent=p.e+' '+p.n;b.onclick=()=>togglePoi(p);L.appendChild(b)}}catch(e){}};
+P3.defPOI=o=>{P3.pois.push(o);if(!o.secret||P3.disc.has(o.id))P3.showPOI(o)};
+P3.redrawMap=()=>{try{const c=bigBase.getContext('2d');c.clearRect(0,0,bigBase.width,bigBase.height);drawBase(c,bigBase.width)}catch(e){console.warn('[P3] map redraw',e)}};
+P3.discover=o=>{if(P3.disc.has(o.id))return;P3.disc.add(o.id);try{localStorage.setItem(P3.DISC_KEY,JSON.stringify([...P3.disc]))}catch(e){}
+ P3.showPOI(o);P3.redrawMap();banner((o.secret?'LOKASI RAHASIA DITEMUKAN':'LOKASI BARU')+'  ·  '+P3.disc.size+'/'+P3.pois.filter(p=>p.secret).length,o.e+' '+o.n+(o.msg?' — '+o.msg:''),4800);beep(330,.18,'sine',.03);setTimeout(()=>beep(495,.3,'sine',.03),170)};
+let discT=0;P3.post.push(dt=>{discT-=dt;if(discT>0)return;discT=.5;if(pl.car&&false)return;const px=pl.car?pl.car.position.x:pl.x,pz=pl.car?pl.car.position.z:pl.z;
+ for(const o of P3.pois)if(o.r&&!P3.disc.has(o.id)&&Math.hypot(px-o.x,pz-o.z)<o.r)P3.discover(o)});
+// ---------- frame / action hooks ----------
+{const _u=update;update=function(dt,now){_u(dt,now);if(st!=='play')return;for(const f of P3.post){try{f(dt,now)}catch(e){if(!f._e){f._e=1;console.error('[P3] post hook',e)}}}}}
+{const _a=act;act=function(){if(st==='play'&&!billiardOpen&&!inventoryOpen&&!awayOpen&&!(typeof BF!=='undefined'&&BF.lock>0)){for(const f of P3.acts){let r=false;try{r=f()}catch(e){console.error('[P3] act hook',e)}if(r)return}}return _a.apply(this,arguments)}}
+P3.playerPos=()=>({x:pl.car?pl.car.position.x:pl.x,z:pl.car?pl.car.position.z:pl.z});
+P3.onFoot=()=>!pl.car&&!pl.boat&&!pl.ride&&!pl.funRide&&pl.movieSeat<0&&!pl.chairSeat&&!pl.fishing&&!fps.active;
+console.log('[P3] core loaded',{wildNodes:W.nx*W.nz,fogNodes:FOG.nx*FOG.nz,ok:P3.ok,err:P3.err});
+})();
+
+/* =====================================================================
+   MYTOWN — PHASE 3 UTIL  (builder helpers, interaksi E, interior tertutup, fade)
+   ===================================================================== */
+(function(){
+'use strict';
+const P3=window.P3,{lerp,sst,safe}=P3;
+const gcache={};const bg=(w,h,d)=>{const k=w+'|'+h+'|'+d;return gcache[k]||(gcache[k]=new THREE.BoxGeometry(w,h,d))};
+const asMat=m=>(typeof m==='string'||typeof m==='number')?mat(m):m;
+P3.mat=asMat;
+P3.glow=(c,op)=>new THREE.MeshBasicMaterial({color:c,transparent:op!=null&&op<1,opacity:op==null?1:op,fog:true,depthWrite:op==null||op>=1});
+// box: y = bottom. o:{ry,col:false,ns:true}
+P3.box=(g,w,h,d,m,x,y,z,o)=>{o=o||{};const me=new THREE.Mesh(bg(w,h,d),asMat(m));me.position.set(x,y+h/2,z);if(o.ry)me.rotation.y=o.ry;me.castShadow=!o.ns;me.receiveShadow=true;g.add(me);
+ if(o.col!==false){let ww=w,dd=d;if(o.ry){const c=Math.abs(Math.cos(o.ry)),s=Math.abs(Math.sin(o.ry));ww=w*c+d*s;dd=w*s+d*c}addWallCollider(x,z,ww,dd,y+h,y)}return me};
+P3.cyl=(g,rt,rb,h,m,x,y,z,seg,col)=>{const me=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||10),asMat(m));me.position.set(x,y+h/2,z);me.castShadow=true;me.receiveShadow=true;g.add(me);if(col!==false){const r=Math.max(rt,rb)*1.7;addWallCollider(x,z,r,r,y+h,y)}return me};
+P3.mesh=(g,geo,m,x,y,z,rx,ry,rz)=>{const me=new THREE.Mesh(geo,asMat(m));me.position.set(x,y,z);if(rx||ry||rz)me.rotation.set(rx||0,ry||0,rz||0);me.castShadow=true;me.receiveShadow=true;g.add(me);return me};
+P3.group=(x,z,r,show)=>{const g=new THREE.Group();S.add(g);P3.addLod(g,x,z,r||60,show||(isMobile?260:380));return g};
+P3.sign=(g,text,w,h,x,y,z,ry,o)=>{o=o||{};const cv=document.createElement('canvas');cv.width=512;cv.height=Math.max(64,Math.round(512*h/w));const c=cv.getContext('2d');c.fillStyle=o.bg||'#2b2f33';c.fillRect(0,0,cv.width,cv.height);c.strokeStyle=o.fg||'#e9d9a8';c.lineWidth=6;c.strokeRect(5,5,cv.width-10,cv.height-10);c.fillStyle=o.fg||'#e9d9a8';c.textAlign='center';c.textBaseline='middle';
+ const lines=String(text).split('\n'),fs=o.font||Math.min(70,cv.height/(lines.length+.6));c.font='bold '+fs+'px Arial';lines.forEach((l,i)=>c.fillText(l,cv.width/2,cv.height/2+(i-(lines.length-1)/2)*fs*1.1));
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),side:THREE.DoubleSide}));m.position.set(x,y,z);m.rotation.y=ry||0;g.add(m);return m};
+P3.gy=(x,z)=>floorY(x,z);
+// ---------- interaction prompt (E / tap) ----------
+P3.spots=[];P3.spot=o=>{P3.spots.push(o);return o};
+const pr=document.createElement('div');pr.id='p3prompt';pr.style.cssText='position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9;display:none;padding:9px 16px;border-radius:999px;background:#0b1118d9;border:1px solid #ffffff66;color:#fff;font:bold 15px sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 4px 18px #0008;touch-action:manipulation';document.body.appendChild(pr);
+P3.nearSpot=null;const spotOk=s=>s.boat?pl.boat:P3.onFoot();
+pr.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const s=P3.nearSpot;if(s&&spotOk(s))try{s.fn()}catch(err){console.error('[P3] spot',err)}});
+P3.post.push(()=>{let best=null,bd=1e9;if((P3.onFoot()||pl.boat)&&!P3.busy){const x=pl.x,z=pl.z;for(const s of P3.spots){if(!spotOk(s))continue;if(s.when&&!s.when())continue;if(s.y!=null&&Math.abs(pl.y-s.y)>6)continue;const d=Math.hypot(x-s.x,z-s.z);if(d<s.r&&d<bd){bd=d;best=s}}}
+ P3.nearSpot=best;if(best){const t='['+(isMobile?'✋':'E')+']  '+(typeof best.label==='function'?best.label():best.label);if(pr.textContent!==t)pr.textContent=t;pr.style.display='block'}else pr.style.display='none'});
+P3.acts.push(()=>{const s=P3.nearSpot;if(s&&spotOk(s)&&!P3.busy){s.fn();return true}return false});
+// ---------- black fade ----------
+const fd=document.createElement('div');fd.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:14;transition:opacity .28s';document.body.appendChild(fd);
+P3.fade=(fn,hold)=>{if(P3.busy)return;P3.busy=true;fd.style.opacity=1;setTimeout(()=>{try{fn()}catch(e){console.error('[P3] fade',e)}setTimeout(()=>{fd.style.opacity=0;P3.busy=false},hold||180)},300)};
+P3.say=(h,s,d)=>banner(h,s||'',d||3600);
+// ---------- sealed interior rooms floating at y=250 (floor via islandFloors, walls via colliders) ----------
+P3.INT_Y=250;P3.rooms={};let ri=0;P3.inRoom=null;
+const THEMES={bunker:{wall:'#59605a',floor:'#3b3f3c',ceil:'#444a46',lamp:0xffe2a0,li:1.1,dark:0x050607},lab:{wall:'#cfd8dc',floor:'#8fa1a8',ceil:'#e3eaed',lamp:0xcfeaff,li:1.25,dark:0x07090c},mine:{wall:'#5a4a3a',floor:'#463a2e',ceil:'#3a3028',lamp:0xffbf6a,li:1.0,dark:0x060504},cave:{wall:'#4b4d57',floor:'#3a3b44',ceil:'#41424c',lamp:0x8fb8ff,li:.9,dark:0x04050a}};
+P3.makeRoom=o=>{const th=THEMES[o.theme]||THEMES.bunker,cx=1500+ri*70,cz=1500,y0=P3.INT_Y,w=o.w,d=o.d,h=o.h||5;ri++;
+ const g=new THREE.Group();S.add(g);const rad=Math.hypot(w/2,d/2)+2;islandFloors.push({x:cx,z:cz,radius:rad,y:y0});
+ const fl=new THREE.Mesh(new THREE.BoxGeometry(w+2,.6,d+2),mat(th.floor));fl.position.set(cx,y0-.3,cz);fl.receiveShadow=true;g.add(fl);
+ const ce=new THREE.Mesh(new THREE.BoxGeometry(w+2,.5,d+2),mat(th.ceil));ce.position.set(cx,y0+h+.25,cz);g.add(ce);
+ const t=1.2;P3.box(g,w+2*t,h+1,t,th.wall,cx,y0,cz-d/2-t/2);P3.box(g,w+2*t,h+1,t,th.wall,cx,y0,cz+d/2+t/2);P3.box(g,t,h+1,d,th.wall,cx-w/2-t/2,y0,cz);P3.box(g,t,h+1,d,th.wall,cx+w/2+t/2,y0,cz);
+ const R={id:o.id,cx,cz,w,d,h,y0,g,theme:o.theme,spawn:{x:cx,z:cz+d/2-3.2},lights:[]};
+ const addLamp=(x,z,y,col,it,dist)=>{const l=new THREE.PointLight(col||th.lamp,it||th.li,dist||26);l.position.set(x,y||y0+h-.8,z);g.add(l);R.lights.push(l);const b=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshBasicMaterial({color:col||th.lamp}));b.position.copy(l.position);g.add(b);return l};
+ R.lamp=addLamp;
+ // exit door (south wall) + spot
+ P3.box(g,3.2,.3,.5,'#222',cx,y0+3.1,cz+d/2-.2,{col:false});P3.sign(g,'KELUAR',2.6,.7,cx,y0+2.2,cz+d/2-.35,Math.PI,{bg:'#10331a',fg:'#9dffb0'});
+ P3.spot({id:o.id+'-exit',x:cx,z:cz+d/2-1.6,r:3.6,y:y0,label:'Keluar ke permukaan',fn:()=>P3.leave(o.id)});
+ g.visible=false;P3.rooms[o.id]=R;return R};
+P3.enter=(id,retPos)=>{const R=P3.rooms[id];if(!R||P3.inRoom)return;P3.fade(()=>{P3.intRet=retPos||{x:pl.x,z:pl.z,ang:pl.ang};R.g.visible=true;pl.x=R.spawn.x;pl.z=R.spawn.z;pl.y=R.y0+.05;pl.vy=0;pl.ang=0;P3.inRoom=id;if(typeof sendNow==='function')sendNow();P3.say(R.title||id,R.sub||'',2600)})};
+P3.leave=id=>{const R=P3.rooms[id];if(!R||P3.inRoom!==id)return;P3.fade(()=>{const r=P3.intRet||R.exit||{x:pl.x,z:pl.z};pl.x=r.x;pl.z=r.z;pl.y=floorY(pl.x,pl.z);pl.vy=0;R.g.visible=false;P3.inRoom=null;if(typeof sendNow==='function')sendNow()})};
+// interior darkness overlay (applied after the weather update every frame)
+let intK=0;const DK=new THREE.Color(0x050607);
+P3.post.push(dt=>{const tg=P3.inRoom?1:0;intK+=(tg-intK)*Math.min(1,dt*6);if(intK<.01)return;const R=P3.rooms[P3.inRoom];if(R)DK.setHex(THEMES[R.theme].dark);
+ S.background.lerp(DK,intK);S.fog.color.lerp(DK,intK);S.fog.near=lerp(S.fog.near,2,intK);S.fog.far=lerp(S.fog.far,70,intK);hemi.intensity*=1-.78*intK;sun.intensity*=1-intK;
+ seaUniforms.uFogColor.value.copy(S.fog.color);if(sunDisc.visible&&intK>.5)sunDisc.visible=false});
+// ---------- note boards / pickups ----------
+P3.note=(x,z,title,text,opt)=>{opt=opt||{};P3.spot({id:'note-'+title,x,z,r:opt.r||2.8,y:opt.y,label:opt.label||'Baca: '+title,fn:()=>{P3.say(title,text,opt.dur||6200);beep(300,.1,'triangle',.03);if(opt.once)opt.once()}})};
+console.log('[P3] util loaded');
+})();
+
+/* =====================================================================
+   MYTOWN — PHASE 3 FOG ISLAND  (pulau berkabut, atmosfer, portal tersembunyi, transfer ke index2.html)
+   ===================================================================== */
+(function(){
+'use strict';
+const P3=window.P3,{lerp,sst,safe,FOG,H}=P3;
+const hx=(x,z)=>H(x,z);
+const pc=P3.findCoast(FOG.cx+10,FOG.cz,0,1,400)||{x:FOG.cx+10,z:FOG.cz+106};
+const PX=pc.x,PZ=pc.z;FOG.pier={x:PX,z0:PZ-3,z1:PZ+33};FOG.shipSpot={x:PX+5.4,z:PZ+31};
+// ---------- pier + ship berth ----------
+safe('fog-pier',()=>{
+ dockFloors.push({x:PX,z:(PZ-3+PZ+33)/2,halfWidth:2.8,halfLength:18,y:.35,free:true});
+ P3.onPier=(x,z)=>Math.abs(x-PX)<3.4&&z>PZ-3.5&&z<PZ+33.5;
+ const g=P3.group(PX,PZ+15,40,500),wood=mat('#6b4f3a'),plank=mat('#8a6a48'),post=mat('#4a3628');
+ P3.box(g,5.2,.3,36,wood,PX,.1,PZ+15,{col:false});
+ for(let z=PZ-2.5;z<PZ+32;z+=2.2){const b=new THREE.Mesh(new THREE.BoxGeometry(5,.1,2),plank);b.position.set(PX,.36,z);b.receiveShadow=true;g.add(b)}
+ for(let z=PZ-2;z<=PZ+32;z+=4)for(const sd of[-2.55,2.55]){P3.cyl(g,.16,.2,2.4,post,PX+sd,-.9,z,6,false)}
+ for(const sd of[-2.55,2.55])P3.box(g,.12,.12,35,post,PX+sd,1.0,PZ+15,{col:false});
+ const lamp=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),new THREE.MeshBasicMaterial({color:0xffd27a}));lamp.position.set(PX-2.55,1.9,PZ+32);g.add(lamp);
+ const l2=lamp.clone();l2.position.set(PX+2.55,1.9,PZ+32);g.add(l2);
+ P3.sign(g,'PULAU\nBERKABUT',2.4,1.1,PX-2.55,2.4,PZ+30,Math.PI/2,{bg:'#2a2f2c',fg:'#c9d8c4'});
+ P3.spot({id:'fog-dock',boat:true,x:FOG.shipSpot.x,z:FOG.shipSpot.z,r:10,label:'Turun dari kapal di dermaga',fn:()=>{
+  pl.boat=false;ship.userData.v=0;pl.vy=0;pl.x=PX;pl.z=PZ+28;pl.y=floorY(pl.x,pl.z);pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);walk(pl.g,pl.t,0,false);sendNow();toast('⚓ Turun di Pulau Berkabut')}});
+ P3.spot({id:'fog-ship',x:PX,z:PZ+30,r:6,label:'Naik kapal (kapal berlabuh di sini)',when:()=>Math.hypot(ship.position.x-FOG.shipSpot.x,ship.position.z-FOG.shipSpot.z)<9&&!pl.car,fn:()=>{
+  pl.boat=true;pl.car=null;pl.ride=null;pl.movieSeat=-1;pl.fishing=null;pl.lying=false;pl.vy=0;updateShipRider(0,0,0);sendNow();toast('🚤 Kapal siap — WASD untuk mengemudi')}});
+ // helper for the player: boat can be summoned? no — ship stays where it was parked.
+});
+// ---------- trails ----------
+const gyF=(x,z)=>{const h=hx(x,z);return h>-1e8?h:0};
+function ribbon(pts,w,color){const s=[];for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));for(let k=0;k<n;k++)s.push([a[0]+(b[0]-a[0])*k/n+Math.sin(i*3+k)*1.2,a[1]+(b[1]-a[1])*k/n+Math.cos(i*2+k)*1.2])}s.push(pts[pts.length-1]);
+ const pos=[],idx=[],cc=new THREE.Color(color);for(let i=0;i<s.length;i++){const a=s[Math.max(0,i-1)],b=s[Math.min(s.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2;pos.push(s[i][0]+nx,gyF(s[i][0]+nx,s[i][1]+nz)+.09,s[i][1]+nz,s[i][0]-nx,gyF(s[i][0]-nx,s[i][1]-nz)+.09,s[i][1]-nz);if(i<s.length-1){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:cc,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));m.receiveShadow=true;m.frustumCulled=false;S.add(m);return s}
+const CAMP={x:FOG.cx+8,z:FOG.cz+52},TEMPLE={x:FOG.cx-20,z:FOG.cz+8},MTF={x:FOG.cx+32,z:FOG.cz-18};
+let trails=[];
+safe('fog-trails',()=>{
+ trails.push(ribbon([[PX,PZ-2],[PX-6,PZ-30],[CAMP.x+6,CAMP.z+10],[CAMP.x,CAMP.z]],2.6,0x6b5a42));
+ trails.push(ribbon([[CAMP.x,CAMP.z],[CAMP.x-14,CAMP.z-26],[TEMPLE.x+6,TEMPLE.z+8],[TEMPLE.x,TEMPLE.z]],2.2,0x625540));
+ trails.push(ribbon([[TEMPLE.x,TEMPLE.z],[TEMPLE.x+16,TEMPLE.z-6],[MTF.x,MTF.z]],2,0x5c5040));
+});
+const nearTrail=(x,z,d)=>{for(const t of trails)for(let i=0;i<t.length;i+=2)if(Math.hypot(t[i][0]-x,t[i][1]-z)<d)return true;return false};
+// ---------- forest (tall trees), rocks ----------
+safe('fog-forest',()=>{
+ const items=[],rocks=[],rng=P3.rng,cell=isMobile?7:5.5,pp=FOG.portal,ex=[[pp.x,pp.z,10],[CAMP.x,CAMP.z,20],[TEMPLE.x,TEMPLE.z,17],[PX,PZ-10,16]];
+ for(let z=FOG.z0+6;z<FOG.z1-6;z+=cell)for(let x=FOG.x0+6;x<FOG.x1-6;x+=cell){const px=x+(rng()-.5)*cell,pz=z+(rng()-.5)*cell,h=hx(px,pz);if(!(h>1.2&&h<46))continue;
+  let bad=false;for(const e of ex)if(Math.hypot(px-e[0],pz-e[1])<e[2]){bad=true;break}if(bad)continue;
+  const fw=P3.attr(px,pz,'F');if(rng()>fw*1.5+.04)continue;if(nearTrail(px,pz,3.2))continue;
+  const sl=Math.abs(hx(px+2,pz)-hx(px-2,pz))+Math.abs(hx(px,pz+2)-hx(px,pz-2));if(sl>3)continue;
+  const k=rng()<.1?'dead':'tall';items.push({x:px,z:pz,k,s:k==='dead'?.9+rng()*.6:1.15+rng()*.95,r:rng()*6.28})}
+ for(let i=0;i<260;i++){const px=rng()*(FOG.x1-FOG.x0)+FOG.x0,pz=rng()*(FOG.z1-FOG.z0)+FOG.z0,h=hx(px,pz);if(!(h>-.2&&h<40))continue;const rk=P3.attr(px,pz,'Rk');if(rng()>rk*1.3+.08)continue;
+  if(Math.hypot(px-pp.x,pz-pp.z)<9||(Math.abs(px-PX)<5&&pz>PZ-8))continue;rocks.push({x:px,z:pz,k:'rock',s:.8+rng()*2.2,r:rng()*6.28,sx:1+rng()*.5,sy:.6+rng()*.6})}
+ P3.fogTrees=P3.makeForest(items,90,isMobile?260:360);P3.fogRocks=P3.makeForest(rocks,90,isMobile?260:360)});
+// ---------- camp (abandoned) ----------
+safe('fog-camp',()=>{
+ const g=P3.group(CAMP.x,CAMP.z,34),y=hx(CAMP.x,CAMP.z),canvas=mat('#8b8368'),dark=mat('#3b352c'),wood=mat('#6a4e35'),rust=mat('#7a4b34');
+ for(const[dx,dz,ry]of[[-9,-3,.4],[8,-6,-.5],[2,8,1.2]]){const t=new THREE.Mesh(new THREE.ConeGeometry(2.6,2.6,4),canvas);t.position.set(CAMP.x+dx,y+1.3,CAMP.z+dz);t.rotation.y=ry+.78;t.scale.y=.85;t.castShadow=true;g.add(t);addWallCollider(CAMP.x+dx,CAMP.z+dz,3.6,3.6,y+2.4,y);
+  P3.box(g,.9,.14,2.2,dark,CAMP.x+dx+1.9,y,CAMP.z+dz+.4,{col:false,ry:ry})}
+ for(let i=0;i<5;i++)P3.box(g,1.1,.9,1.1,i%2?wood:'#5b4631',CAMP.x-3+i*1.4,y,CAMP.z+5+(i%2)*1.2,{ry:i*.5});
+ // cold fire pit
+ for(let i=0;i<8;i++){const a=i/8*6.28,r=new THREE.Mesh(new THREE.DodecahedronGeometry(.28,0),mat('#55524c'));r.position.set(CAMP.x+Math.cos(a)*1.1,y+.2,CAMP.z-1+Math.sin(a)*1.1);g.add(r)}
+ // wrecked rowboat
+ const hull=new THREE.Mesh(new THREE.CylinderGeometry(1.1,.7,4.2,8,1,true,0,3.3),rust);hull.rotation.set(0,.5,Math.PI/2);hull.position.set(CAMP.x+12,y+.9,CAMP.z+4);g.add(hull);addWallCollider(CAMP.x+12,CAMP.z+4,4,2,y+1.6,y);
+ const lan=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xffc86a}));lan.position.set(CAMP.x+.4,y+1.1,CAMP.z+6.2);g.add(lan);
+ P3.note(CAMP.x+.4,CAMP.z+5,'Jurnal Basah','"Hari ke-9. Kabut tidak pernah naik. Kompas berputar sendiri.\nKami mendengar sesuatu bernapas di balik tebing barat laut."',{r:3.4});
+ P3.defPOI({id:'fogcamp',n:'Kamp Terbengkalai',e:'⛺',x:CAMP.x,z:CAMP.z,r:22,secret:true,msg:'Seseorang pernah bertahan di sini'});
+});
+// ---------- old temple ----------
+safe('fog-temple',()=>{
+ const g=P3.group(TEMPLE.x,TEMPLE.z,36),y=hx(TEMPLE.x,TEMPLE.z),st=mat('#7d796f'),st2=mat('#69665e'),mo=mat('#56694a');
+ const wall=(x,z,w,d,h,m)=>P3.box(g,w,h,d,m||st,TEMPLE.x+x,y,TEMPLE.z+z);
+ wall(-8,-7,.9,10,3.4);wall(8,-7,.9,10,2.2,st2);wall(-3.2,-12,10,.9,3.8);wall(5,-12,5,.9,1.4,st2);wall(-6,2.4,5,.9,2.6);wall(6,2.4,5,.9,1.1,st2);
+ for(const[x,z,h]of[[-8,2.4,4.6],[8,2.4,3.1],[-8,-12,5],[8,-12,2.4]])P3.cyl(g,.55,.65,h,st,TEMPLE.x+x,y,TEMPLE.z+z,8);
+ P3.box(g,16.4,.4,1.2,st2,TEMPLE.x,y+4.6,TEMPLE.z+2.4,{col:false,ry:.0});
+ P3.box(g,2.6,1.1,1.6,st,TEMPLE.x,y,TEMPLE.z-8);P3.box(g,1,1.6,.6,mat('#3f3d38'),TEMPLE.x,y+1.1,TEMPLE.z-8,{col:false});
+ for(let i=0;i<9;i++)P3.box(g,.6+Math.random()*.6,.4,.6+Math.random()*.7,mo,TEMPLE.x-6+Math.random()*12,y,TEMPLE.z-10+Math.random()*10,{ry:Math.random()*3,col:false});
+ P3.sign(g,'ᛟ ᚦ ᛉ ᚱ',2.2,.9,TEMPLE.x,y+1.6,TEMPLE.z-7.6,0,{bg:'#23201c',fg:'#7fe1ff',font:64});
+ P3.note(TEMPLE.x,TEMPLE.z-5,'Prasasti Altar','Ukiran kuno: "Gerbang tidak dibuka dari pantai. Ikuti angin dingin ke barat laut, lewati lingkar batu yang retak."',{r:3.6});
+ P3.defPOI({id:'fogtemple',n:'Kuil Tua',e:'🏛️',x:TEMPLE.x,z:TEMPLE.z,r:20,secret:true,msg:'Reruntuhan kuno berlumut'});
+});
+// ---------- cave (interior room) ----------
+safe('fog-cave',()=>{
+ const cv=P3.findCoast(FOG.cx,FOG.cz+12,-1,0,300);if(!cv)return;const ex=cv.x+30,ez=cv.z,y=hx(ex,ez),g=P3.group(ex,ez,30);
+ const rk=mat('#4a4a52');P3.box(g,2.4,5.6,2.4,rk,ex,y,ez-3.2);P3.box(g,2.4,5.6,2.4,rk,ex,y,ez+3.2);P3.box(g,2.6,1.6,9,rk,ex,y+5.6,ez,{col:false});
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(4,5.4),new THREE.MeshBasicMaterial({color:0x020204,side:THREE.DoubleSide}));m.rotation.y=Math.PI/2;m.position.set(ex+.4,y+2.7,ez);g.add(m);
+ FOG.cave={x:ex,z:ez};const R=P3.makeRoom({id:'fogcave',theme:'cave',w:26,d:34,h:9});R.title='GUA BERKABUT';R.sub='Udara dingin. Kristal biru berdenyut pelan.';R.exit={x:ex-4,z:ez};
+ for(let i=0;i<14;i++){const a=i/14*6.28,r=8+Math.random()*3,x=R.cx+Math.cos(a)*r*1.1,z=R.cz+Math.sin(a)*r*1.4;const c=new THREE.Mesh(new THREE.ConeGeometry(.5+Math.random()*.5,1.8+Math.random()*2.4,5),new THREE.MeshBasicMaterial({color:i%3?0x62a6ff:0xa07bff}));c.position.set(x,R.y0+.9+Math.random(),z);c.rotation.z=(Math.random()-.5)*.6;R.g.add(c)}
+ R.lamp(R.cx,R.cz,R.y0+4,0x6fa8ff,1.3,34);R.lamp(R.cx,R.cz-12,R.y0+3,0x9a7bff,1.0,24);
+ P3.box(R.g,5,1.1,2.4,'#3e3f48',R.cx,R.y0,R.cz-13);
+ P3.sign(R.g,'PETA UKIR\nPortal: barat laut pulau,\ndi balik lingkar batu',6,2.4,R.cx,R.y0+3.6,R.cz-15.7,0,{bg:'#14161c',fg:'#8fd0ff',font:36});
+ P3.spot({id:'fogcave-in',x:ex+3,z:ez,r:4,label:'Masuk gua',fn:()=>P3.enter('fogcave',{x:ex+6,z:ez,ang:Math.PI/2})});
+ P3.defPOI({id:'fogcave',n:'Gua Berkabut',e:'🕳️',x:ex,z:ez,r:16,secret:true,msg:'Ada ukiran peta di dalam'});
+});
+// ---------- ruins ring + hidden portal ----------
+const PP=FOG.portal,PY=hx(PP.x,PP.z),ENTR=Math.atan2(FOG.cz-PP.z,FOG.cx-PP.x);
+const portalUni={t:{value:0}};let portalGroup=null,portalParts=null;
+safe('fog-portal',()=>{
+ const g=portalGroup=P3.group(PP.x,PP.z,50,420),st=mat('#6e6b63'),st2=mat('#58564f'),runeM=P3.glow(0x7fd8ff);
+ // pillars of the stone circle (some broken)
+ for(let i=0;i<9;i++){const a=i/9*6.283+.2,r=13.5,x=PP.x+Math.cos(a)*r,z=PP.z+Math.sin(a)*r,y=hx(x,z),h=i%3===0?1.8:(i%3===1?4.6:6.2);
+  P3.cyl(g,.7,.85,h,i%2?st:st2,x,y-.2,z,7);if(i%3===2){const b=i+1,a2=(b/9)*6.283+.2;}}
+ for(const i of[1,2,4,5,7]){const a=i/9*6.283+.2,a2=(i+1)/9*6.283+.2,x=PP.x+Math.cos((a+a2)/2)*13.5,z=PP.z+Math.sin((a+a2)/2)*13.5,y=hx(x,z)+(i%3===1?4.6:6.2);if(i%3===1||i%3===2)P3.box(g,6.4,.7,1.1,st,x,y,z,{ry:-(a+a2)/2+Math.PI/2,col:false})}
+ for(let i=0;i<14;i++){const a=Math.random()*6.28,r=4+Math.random()*10,x=PP.x+Math.cos(a)*r,z=PP.z+Math.sin(a)*r;P3.box(g,.6+Math.random()*1.2,.3+Math.random()*.6,.6+Math.random()*1.2,st2,x,hx(x,z)-.05,z,{ry:Math.random()*3,col:false})}
+ // paved ring with rune glyphs
+ const glyphs='ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃ';for(let i=0;i<12;i++){const a=i/12*6.283,r=7.2,x=PP.x+Math.cos(a)*r,z=PP.z+Math.sin(a)*r;const cv=document.createElement('canvas');cv.width=cv.height=96;const c=cv.getContext('2d');c.fillStyle='#10151b';c.fillRect(0,0,96,96);c.fillStyle='#7fe1ff';c.font='bold 70px serif';c.textAlign='center';c.textBaseline='middle';c.fillText(glyphs[i],48,52);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));m.rotation.x=-Math.PI/2;m.position.set(x,PY+.07,z);m.rotation.z=-a;g.add(m)}
+ // altar frame: two pylons + ring
+ const fx=Math.cos(ENTR),fz=Math.sin(ENTR),sx=-fz,sz=fx;
+ for(const sd of[-1,1])P3.box(g,1.6,5.2,1.6,st,PP.x+sx*sd*4.3,PY,PP.z+sz*sd*4.3,{ry:-ENTR});
+ P3.box(g,11.2,.8,1.6,st,PP.x,PY+5.2,PP.z,{ry:-ENTR+Math.PI/2,col:false});
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.4,.34,10,40),new THREE.MeshBasicMaterial({color:0xb36bff,fog:false}));ring.position.set(PP.x,PY+3.6,PP.z);ring.rotation.y=Math.atan2(fx,fz);g.add(ring);
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(3.15,40),new THREE.ShaderMaterial({uniforms:portalUni,transparent:true,side:THREE.DoubleSide,depthWrite:false,fog:false,
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 vUv;uniform float t;void main(){vec2 p=vUv*2.-1.;float r=length(p);if(r>1.)discard;float a=atan(p.y,p.x);float s=sin(a*5.+r*9.-t*3.)*.5+.5;float s2=sin(a*3.-r*14.+t*2.2)*.5+.5;vec3 c=mix(vec3(.1,.2,.9),vec3(.9,.1,.5),s);c=mix(c,vec3(1.,.4,.1),s2*r);c+=vec3(.6,.7,1.)*pow(1.-r,3.)*1.4;gl_FragColor=vec4(c,.92);}'}));
+ disc.position.copy(ring.position);disc.rotation.y=ring.rotation.y;g.add(disc);
+ const rr=new THREE.Mesh(new THREE.TorusGeometry(4.3,.08,6,48),new THREE.MeshBasicMaterial({color:0x7fd8ff,transparent:true,opacity:.7,fog:false}));rr.position.copy(ring.position);rr.rotation.y=ring.rotation.y;g.add(rr);
+ // floating particles
+ const N=isMobile?60:130,pos=new Float32Array(N*3),seed=[];for(let i=0;i<N;i++){seed.push([Math.random()*6.28,1.5+Math.random()*6,Math.random()*6.28,.3+Math.random()*.8]);}
+ const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xb9a0ff,size:.28,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));pts.frustumCulled=false;g.add(pts);
+ const light=new THREE.PointLight(0x9a6bff,1.5,34);light.position.set(PP.x,PY+3.6,PP.z);g.add(light);
+ portalParts={ring,rr,pts,pos,seed,light,N};
+ P3.spot({id:'portal',x:PP.x,z:PP.z,r:6.5,label:'🌀 Masuk Portal',fn:()=>P3.enterPortal()});
+ P3.note(PP.x+sx*5.6,PP.z+sz*5.6,'Ukiran Gerbang','Simbol-simbol berdenyut. Hawa panas keluar dari dalam cincin. Siapa pun yang masuk, tidak akan menemukan dunia yang sama.',{r:3.2});
+ P3.defPOI({id:'portal',n:'Portal Tersembunyi',e:'🌀',x:PP.x,z:PP.z,r:15,secret:true,msg:'Sebuah gerbang menuju dunia lain'});
+});
+P3.post.push((dt,now)=>{portalUni.t.value=now*.001;if(!portalParts||!portalGroup.visible)return;const d=Math.hypot(pl.x-PP.x,pl.z-PP.z);if(d>130)return;const t=now*.001,p=portalParts;
+ p.rr.rotation.z=t*.5;p.rr.scale.setScalar(1+Math.sin(t*2)*.03);p.light.intensity=1.4+Math.sin(t*3)*.4+Math.sin(t*7.3)*.15;
+ for(let i=0;i<p.N;i++){const s=p.seed[i],a=s[0]+t*s[3],r=2+((t*.4*s[3]+s[2])%1)*8,y=(s[1]+t*s[3]*.7)%8;p.pos[i*3]=PP.x+Math.cos(a)*r;p.pos[i*3+1]=PY+.5+y;p.pos[i*3+2]=PP.z+Math.sin(a)*r}
+ p.pts.geometry.attributes.position.needsUpdate=true});
+// ---------- atmosphere (fog / rain / darkness) driven by distance to the island ----------
+const IF=new THREE.Color(0x343c43),IS=new THREE.Color(0x1b2128),ID=new THREE.Color(0x0a2230),IDS=new THREE.Color(0x14384a),ICL=new THREE.Color(0x3a4350);
+let fk=0,rainForced=false,skyHidden=false;
+P3.fogK=()=>fk;
+P3.post.push((dt,now)=>{const px=pl.car?pl.car.position.x:pl.x,pz=pl.car?pl.car.position.z:pl.z,d=Math.hypot(px-FOG.cx,pz-FOG.cz),inRoom=!!P3.inRoom;
+ const tg=inRoom?0:sst(560,230,d);fk+=(tg-fk)*Math.min(1,dt*.7);if(fk<.003)fk=0;
+ if(d<460&&!P3.vis.fogSeen)P3.vis.fogSeen=true;
+ if(fk>0){const k=fk;
+  S.fog.near=lerp(S.fog.near,3,k);S.fog.far=lerp(S.fog.far,85,k);S.fog.color.lerp(IF,k*.9);S.background.lerp(IS,k*.92);
+  hemi.intensity*=1-.5*k;sun.intensity*=1-.78*k;cloudMat.color.lerp(ICL,k);
+  seaUniforms.uColorDeep.value.lerp(ID,k*.8);seaUniforms.uColorShallow.value.lerp(IDS,k*.8);
+  seaUniforms.uFogColor.value.copy(S.fog.color);seaUniforms.uFogNear.value=S.fog.near+4;seaUniforms.uFogFar.value=S.fog.far+30;
+  if(k>.3){rainPoints.visible=true;rainForced=true}
+  if(k>.45){sunDisc.visible=false;moonDisc.visible=false;skyHidden=true}
+ }else{if(rainForced){rainForced=false;rainPoints.visible=rainLeft>0}if(skyHidden){skyHidden=false;const w=WEATHER[WEATHER_MODES[weatherIdx]];sunDisc.visible=!!w.sun;moonDisc.visible=!!w.moon}}
+ // keep forced rain visible if the weather system turned it off meanwhile
+ if(fk>.3)rainPoints.visible=true;
+ audioTick(dt,now,d)});
+// ---------- audio: wind, rain, drone, portal hum ----------
+const A={ok:false,wind:null,rain:null,amb:null,hum:null,next:6};
+function audioInit(){if(A.ok||!soundEnabled)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+ const len=ac.sampleRate*2,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+ const src=()=>{const s=ac.createBufferSource();s.buffer=buf;s.loop=true;s.start();return s};
+ const wg=ac.createGain();wg.gain.value=0;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=420;bp.Q.value=.7;const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.13;lg.gain.value=220;lfo.connect(lg);lg.connect(bp.frequency);lfo.start();src().connect(bp);bp.connect(wg);wg.connect(ac.destination);
+ const rg=ac.createGain();rg.gain.value=0;const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=2200;src().connect(hp);hp.connect(rg);rg.connect(ac.destination);
+ const ag=ac.createGain();ag.gain.value=0;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;for(const f of[55,82.7,110.4]){const o=ac.createOscillator();o.type=f>100?'triangle':'sine';o.frequency.value=f;o.detune.value=Math.random()*14-7;o.connect(lp);o.start()}lp.connect(ag);ag.connect(ac.destination);
+ const hg=ac.createGain();hg.gain.value=0;const hl=ac.createBiquadFilter();hl.type='lowpass';hl.frequency.value=600;for(const f of[98,147.3,196.6]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=Math.random()*20-10;o.connect(hl);o.start()}const tl=ac.createOscillator(),tg=ac.createGain();tl.frequency.value=.9;tg.gain.value=.35;tl.connect(tg);tg.connect(hg.gain);tl.start();hl.connect(hg);hg.connect(ac.destination);
+ A.wind=wg;A.rain=rg;A.amb=ag;A.hum=hg;A.ok=true}catch(e){console.warn('[P3] audio',e)}}
+function audioTick(dt,now,d){if(!soundEnabled){if(A.ok){A.wind.gain.value=A.rain.gain.value=A.amb.gain.value=A.hum.gain.value=0}return}
+ const need=fk>.02||d<420;if(!A.ok){if(need)audioInit();if(!A.ok)return}
+ const t=ac.currentTime,k=fk,pd=Math.hypot(pl.x-PP.x,pl.z-PP.z),hum=P3.inRoom?0:sst(70,6,pd);
+ A.wind.gain.setTargetAtTime(.11*k+.05*k*Math.sin(now*.0007),t,.4);A.rain.gain.setTargetAtTime(.07*k,t,.4);A.amb.gain.setTargetAtTime(.06*k,t,.6);A.hum.gain.setTargetAtTime(.05*hum,t,.3);
+ if(k>.4){A.next-=dt;if(A.next<=0){A.next=9+Math.random()*10;const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=180+Math.random()*120;o.frequency.exponentialRampToValueAtTime(o.frequency.value*.62,t+3.2);g.gain.value=.0001;g.gain.linearRampToValueAtTime(.02*k,t+.8);g.gain.exponentialRampToValueAtTime(.0001,t+3.4);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+3.6)}}}
+// ---------- discovery POI for the island itself ----------
+P3.defPOI({id:'fogisland',n:'Pulau Berkabut',e:'🌫️',x:FOG.cx,z:FOG.cz,r:300,secret:true,msg:'Kabut tebal menyelimuti pulau ini',lo:[0,-34]});
+// ---------- portal entry: save everything, then go to index2.html ----------
+const TKEY='myTownP3Transfer',RKEY='myTownP3Return',FKEY='myTownP3Flags';
+P3.flags=(()=>{try{return JSON.parse(localStorage.getItem(FKEY)||'{}')||{}}catch(e){return{}}})();
+P3.saveFlags=()=>{try{localStorage.setItem(FKEY,JSON.stringify(P3.flags))}catch(e){}};
+P3.snapshot=()=>({v:1,t:Date.now(),from:'index.html',name:typeof myName!=='undefined'?myName:'Pemain',gender:myGender,shirt:myShirt,room:typeof roomCode!=='undefined'?roomCode:'',money:Math.round(money),
+ inventory:JSON.parse(JSON.stringify(inventory)),pos:{x:pl.x,z:pl.z,ang:pl.ang,yaw:typeof yaw!=='undefined'?yaw:pl.ang},eggs:[...eggSet],worldMin,worldDay,treasureClaimed,wardrobe:wardrobeState,disc:[...P3.disc],flags:P3.flags});
+P3.enterPortal=()=>{if(P3.busy||!P3.onFoot())return;const snap=P3.snapshot();snap.pos.x=PP.x+Math.cos(ENTR)*6.5;snap.pos.z=PP.z+Math.sin(ENTR)*6.5;snap.pos.ang=ENTR+Math.PI;let saved=false;
+ try{localStorage.setItem(TKEY,JSON.stringify(snap));saved=true}catch(e){}
+ let hash='';try{hash='#xfer='+btoa(encodeURIComponent(JSON.stringify(snap)))}catch(e){}
+ if(!saved&&!hash){toast('⚠️ Data tidak bisa disimpan — perpindahan dibatalkan agar progres aman');return}
+ P3.busy=true;P3.flags.enteredPortal=true;P3.saveFlags();beep(110,.9,'sawtooth',.05);setTimeout(()=>beep(55,1.2,'sine',.06),200);
+ const cv=R.domElement;cv.style.transition='filter 1.1s ease-in';cv.style.filter='brightness(2.2) saturate(2.5) hue-rotate(260deg) blur(3px)';
+ const fl=document.createElement('div');fl.style.cssText='position:fixed;inset:0;background:radial-gradient(circle,#fff,#a35bff 40%,#300 100%);opacity:0;z-index:20;transition:opacity 1.1s ease-in;pointer-events:none';document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity=1);
+ banner('PORTAL MENYALA','Dunia ini mulai retak…',1500);
+ setTimeout(()=>{location.href='index2.html'+(saved?'':hash)},1250)};
+// ---------- return from index2.html ----------
+let ret=null;try{ret=JSON.parse(localStorage.getItem(RKEY)||'null')}catch(e){}
+if(!ret){try{const h=location.hash;if(h.indexOf('#ret=')===0)ret=JSON.parse(decodeURIComponent(atob(h.slice(5))))}catch(e){}}
+if(ret&&ret.v===1){P3.pendingReturn=ret;try{if(ret.name)$('nm').value=ret.name}catch(e){}
+ const tries=[300,900,1800];for(const ms of tries)setTimeout(()=>{if(st==='title'&&P3.pendingReturn)try{$('go').click()}catch(e){}},ms);
+ try{const t=$('title');if(t){const n=document.createElement('div');n.style.cssText='position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#ffcf8f;font:bold 15px sans-serif;text-shadow:0 2px 6px #000';n.textContent='🔥 Kembali dari Dimensi Neraka — memulihkan progresmu…';t.appendChild(n)}}catch(e){}}
+let retDone=false;
+P3.post.push(()=>{if(retDone||!P3.pendingReturn)return;retDone=true;const r=P3.pendingReturn;P3.pendingReturn=null;
+ try{if(isFinite(r.money))money=Math.max(0,Math.round(r.money));
+  if(Array.isArray(r.inventory)){const keep=r.inventory.filter(i=>i&&inventoryCatalog[i.id]);if(keep.length){inventory.length=0;for(const i of keep)inventory.push(i)}}
+  if(Array.isArray(r.eggs))for(const e of r.eggs)eggSet.add(e);
+  if(Array.isArray(r.disc)){for(const i of r.disc)P3.disc.add(i);try{localStorage.setItem(P3.DISC_KEY,JSON.stringify([...P3.disc]))}catch(e){}}
+  if(r.flags)Object.assign(P3.flags,r.flags);if(r.hell)Object.assign(P3.flags,{hell:r.hell});P3.flags.returnedFromHell=true;P3.saveFlags();
+  if(r.pos&&isFinite(r.pos.x)){pl.x=r.pos.x;pl.z=r.pos.z;pl.ang=r.pos.ang||0;if(typeof yaw!=='undefined'&&isFinite(r.pos.yaw))yaw=r.pos.yaw;pl.y=floorY(pl.x,pl.z)+.1;pl.vy=0;pl.g.position.set(pl.x,pl.y,pl.z)}
+  try{renderInventory()}catch(e){}
+  if(treasureClaimed)try{localStorage.setItem('myTownTreasureState',JSON.stringify({claimed:true,money}))}catch(e){}
+  try{localStorage.removeItem(RKEY);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  sendNow();setTimeout(()=>banner('KEMBALI DARI DIMENSI NERAKA','Progresmu aman: uang, inventori, dan posisi dipulihkan.',4200),600)}catch(e){console.error('[P3] return restore',e)}});
+console.log('[P3] fog loaded',{pier:FOG.pier,portal:PP,portalY:PY});
+})();
+
+/* =====================================================================
+   MYTOWN — PHASE 3 HIDDEN GEMS  (bandara rahasia, zona militer gurun, tambang, bunker, lab, gua, bangkai, dll.)
+   ===================================================================== */
+(function(){
+'use strict';
+const P3=window.P3,{safe,H}=P3;
+const FK='myTownP3Rewards';let claimed={};try{claimed=JSON.parse(localStorage.getItem(FK)||'{}')||{}}catch(e){}
+P3.reward=(id,amt,txt)=>{if(claimed[id]){P3.say('Sudah diambil','Tempat ini sudah kamu geledah.',2200);return}claimed[id]=1;try{localStorage.setItem(FK,JSON.stringify(claimed))}catch(e){}money+=amt;beep(520,.12,'triangle',.04);setTimeout(()=>beep(780,.2,'triangle',.04),110);P3.say('TEMUAN',txt+'  +Rp '+amt.toLocaleString('id-ID'),4200);try{sendNow()}catch(e){}};
+const Y=(x,z)=>{const h=H(x,z);return h>-1e8?h:0};
+const inst=(g,geo,m,list)=>{const im=new THREE.InstancedMesh(geo,P3.mat(m),list.length),d=new THREE.Object3D();list.forEach((a,i)=>{d.position.set(a[0],a[1],a[2]);d.rotation.set(0,a[6]||0,0);d.scale.set(a[3]||1,a[4]||1,a[5]||1);d.updateMatrix();im.setMatrixAt(i,d.matrix)});im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;g.add(im);return im};
+const BOXG=new THREE.BoxGeometry(1,1,1),SPH=new THREE.SphereGeometry(.2,6,4);
+const flick=[];P3.post.push((dt,now)=>{for(const f of flick)if(f.g.visible)f.fn(now)});
+// ---------- model helpers ----------
+function plane(g,x,y,z,ry,col,wreck){const pg=new THREE.Group(),body=P3.mat(col||'#d8d8d0'),dk=P3.mat('#2b2f36'),acc=P3.mat('#c0392b');
+ const fus=new THREE.Mesh(new THREE.CylinderGeometry(1.05,.75,8.4,10),body);fus.rotation.z=Math.PI/2;fus.position.y=1.9;pg.add(fus);
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(1.05,1.8,10),acc);nose.rotation.z=-Math.PI/2;nose.position.set(5.1,1.9,0);pg.add(nose);
+ const wing=new THREE.Mesh(new THREE.BoxGeometry(2.3,.16,13),body);wing.position.set(.6,2.3,0);pg.add(wing);
+ const fin=new THREE.Mesh(new THREE.BoxGeometry(1.6,2.4,.15),acc);fin.position.set(-4,3.2,0);pg.add(fin);
+ const stab=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,4.4),body);stab.position.set(-4,2.2,0);pg.add(stab);
+ const prop=new THREE.Mesh(new THREE.BoxGeometry(.1,3.2,.22),dk);prop.position.set(6,1.9,0);pg.add(prop);
+ const win=new THREE.Mesh(new THREE.BoxGeometry(1.8,.5,2.15),dk);win.position.set(1.4,2.4,0);pg.add(win);
+ for(const[wx,wz]of[[1.6,-1.3],[1.6,1.3],[-3.4,0]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.25,8),dk);w.rotation.x=Math.PI/2;w.position.set(wx,.34,wz);pg.add(w)}
+ pg.position.set(x,y,z);pg.rotation.y=ry;pg.traverse(o=>{o.castShadow=true});g.add(pg);const sw=Math.abs(Math.sin(ry)),cw=Math.abs(Math.cos(ry));addWallCollider(x,z,12*cw+13*sw,12*sw+13*cw,y+3.4,y);return pg}
+function vehicle(g,x,y,z,ry,type,col,burnt){const vg=new THREE.Group(),c=P3.mat(burnt?'#2a2724':col||'#556b3a'),dk=P3.mat('#1d1f22'),gl=P3.mat(burnt?'#151515':'#4d6d82');let L=4.4,Wd=2,Hh=1.4;
+ if(type==='truck'){L=7;Wd=2.5;Hh=2.2}if(type==='tank'){L=7.2;Wd=3.4;Hh=1.7}
+ const body=new THREE.Mesh(new THREE.BoxGeometry(L,Hh,Wd),c);body.position.y=Hh/2+.55;vg.add(body);
+ if(type==='tank'){const tu=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.4,.9,10),c);tu.position.set(-.3,Hh+1,0);vg.add(tu);const ba=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,4.6,6),dk);ba.rotation.z=Math.PI/2-(burnt?.45:.05);ba.position.set(2.7,Hh+1.1,0);vg.add(ba);for(const s of[-1.8,1.8]){const tr=new THREE.Mesh(new THREE.BoxGeometry(L+.4,.9,.7),dk);tr.position.set(0,.55,s);vg.add(tr)}}
+ else{const cab=new THREE.Mesh(new THREE.BoxGeometry(L*.4,Hh*.7,Wd*.92),gl);cab.position.set(L*.18,Hh+.95,0);vg.add(cab);for(const wx of[-L*.32,L*.32])for(const wz of[-Wd/2,Wd/2]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.4,8),dk);w.rotation.x=Math.PI/2;w.position.set(wx,.5,wz);vg.add(w)}}
+ vg.position.set(x,y,z);vg.rotation.y=ry;vg.traverse(o=>{o.castShadow=true});g.add(vg);const sw=Math.abs(Math.sin(ry)),cw=Math.abs(Math.cos(ry));addWallCollider(x,z,L*cw+Wd*sw,L*sw+Wd*cw,y+Hh+.9,y);return vg}
+function fence(g,x0,z0,x1,z1,y,gap){const L=Math.hypot(x1-x0,z1-z0),n=Math.floor(L/6),ax=(x1-x0)/L,az=(z1-z0)/L,list=[];for(let i=0;i<=n;i++){const x=x0+ax*i*6,z=z0+az*i*6;if(gap&&Math.abs(x-gap[0])<gap[1]&&Math.abs(z-gap[2])<gap[1])continue;list.push([x,Y(x,z)+1,z,.15,2,.15])}inst(g,BOXG,'#6b6f73',list);
+ const ry=-Math.atan2(z1-z0,x1-x0);for(const hh of[.6,1.6]){const m=new THREE.Mesh(new THREE.BoxGeometry(L,.06,.06),P3.mat('#9aa0a6'));m.position.set((x0+x1)/2,y+hh,(z0+z1)/2);m.rotation.y=ry;g.add(m)}
+ if(!gap)addWallCollider((x0+x1)/2,(z0+z1)/2,Math.abs(x1-x0)+.6,Math.abs(z1-z0)+.6,y+2,y)}
+const placeAll=(arr,f)=>arr.forEach(a=>f(...a));
+// ====================== 1. SECRET AIRPORT ======================
+safe('airport',()=>{
+ const AY=5.6,g=P3.group(-80,-300,230,540),asp='#33363a',conc='#8e9193',wh='#ecece6',RZ=-326;
+ P3.box(g,330,.3,18,asp,-80,AY-.04,RZ,{col:false,ns:true});
+ inst(g,BOXG,wh,Array.from({length:17},(_,i)=>[-225+i*18,AY+.12,RZ,8,.05,.5]));
+ inst(g,BOXG,wh,Array.from({length:10},(_,i)=>[-237+(i<5?0:1)*0,AY+.12,RZ-7.2+i*1.6,9,.05,.7]));
+ const lights=[];for(let x=-240;x<=80;x+=16){lights.push([x,AY+.25,RZ-9.5],[x,AY+.25,RZ+9.5])}for(let i=0;i<8;i++)lights.push([-252-i*8,AY+.25,RZ]);
+ const lm=new THREE.InstancedMesh(SPH,new THREE.MeshBasicMaterial({color:0xfff0a8}),lights.length),d=new THREE.Object3D();lights.forEach((a,i)=>{d.position.set(a[0],a[1],a[2]);d.updateMatrix();lm.setMatrixAt(i,d.matrix)});lm.frustumCulled=false;g.add(lm);
+ flick.push({g,fn:now=>{lm.material.color.setHex(Math.floor(now/600)%2?0xfff0a8:0xffe27a)}});
+ P3.box(g,10,.3,34,asp,-40,AY-.04,-300,{col:false,ns:true});P3.box(g,130,.35,26,conc,-60,AY-.04,-284,{col:false,ns:true});P3.box(g,38,.35,22,conc,55,AY-.04,-282,{col:false,ns:true});
+ // hangar (open front facing the apron)
+ const hx=-150,hz=-268,hm=P3.mat('#7d8790'),hr=P3.mat('#59626a');
+ P3.box(g,44,11,1,hm,hx,AY,hz-9.5);P3.box(g,1,11,19,hm,hx-22,AY,hz);P3.box(g,1,11,19,hm,hx+22,AY,hz);P3.box(g,46,1,21,hr,hx,AY+11,hz,{col:false});
+ for(let i=0;i<5;i++)P3.box(g,.5,10.4,.5,hr,hx-20+i*10,AY,hz+9.3,{col:false});
+ plane(g,hx,AY,hz-1,Math.PI/2,'#c9c2a4');P3.box(g,4,1.2,2,'#a04030',hx+14,AY,hz-5);P3.box(g,2,2.2,2,'#37506b',hx-15,AY,hz-6);
+ P3.sign(g,'HANGAR 2',6,1.4,hx,AY+9,hz+9.2,Math.PI,{bg:'#1f262b',fg:'#ffd23f'});
+ // terminal
+ const tx=-60,tz=-266;P3.box(g,38,6.5,15,'#b9b4a6',tx,AY,tz);P3.box(g,40,.7,17,'#4a4f55',tx,AY+6.5,tz,{col:false});
+ for(let i=0;i<8;i++)P3.box(g,3.2,2.6,.2,'#4d7a96',tx-15+i*4.3,AY+1.6,tz+7.7,{col:false});
+ P3.box(g,6,.5,5,'#bbb',tx,AY+4.5,tz+10,{col:false});P3.sign(g,'TERMINAL B — RAHASIA',8,1.1,tx,AY+5.3,tz+7.7,Math.PI,{bg:'#14202a',fg:'#9fe4ff'});
+ // control tower
+ const wx=22,wz=-262;P3.box(g,6,10,6,'#a9a69d',wx,AY,wz);const cab=P3.box(g,9,3.2,9,'#4a7f99',wx,AY+10,wz,{col:false});cab.material=new THREE.MeshLambertMaterial({color:0x5b93ad,transparent:true,opacity:.62});
+ P3.box(g,10,.6,10,'#3d4349',wx,AY+13.2,wz,{col:false});P3.cyl(g,.12,.12,6,'#999',wx,AY+13.8,wz,5,false);
+ const bc=new THREE.Mesh(new THREE.SphereGeometry(.45,8,6),new THREE.MeshBasicMaterial({color:0xff2a2a}));bc.position.set(wx,AY+20,wz);g.add(bc);flick.push({g,fn:now=>{bc.visible=Math.floor(now/500)%2===0}});
+ P3.note(wx,wz+4.5,'Log Menara Kontrol','"Pukul 03.12 — pesawat tak dikenal mendarat tanpa izin. Radar mati. Semua kru menghilang sebelum fajar."',{r:3.6});
+ // parked planes + vehicles
+ plane(g,-100,AY,-292,0,'#d8d8d0');plane(g,-60,AY,-296,0,'#3f6fa0');plane(g,-18,AY,-290,.12,'#c98d2f');plane(g,70,AY,-284,-Math.PI/2,'#d8d8d0');
+ vehicle(g,50,AY,-262,0,'car','#3f4a58');vehicle(g,62,AY,-258,.1,'car','#8b2d2d');vehicle(g,74,AY,-262,0,'truck','#c9b02e');vehicle(g,86,AY,-258,0,'car','#2f6b4f');
+ for(let i=0;i<4;i++){P3.box(g,.18,.9,5,'#e8e8e8',44+i*13,AY+.02,-250,{col:false,ns:true})}
+ // fence with gate
+ fence(g,-252,-349,95,-349,AY);fence(g,95,-349,95,-250,AY);fence(g,-252,-349,-252,-250,AY);fence(g,-252,-250,-90,-250,AY);fence(g,-30,-250,95,-250,AY);
+ P3.sign(g,'AREA TERLARANG\nBANDARA PRIBADI',7,2.2,-60,AY+3,-249.5,0,{bg:'#4a1010',fg:'#ffe6e6'});
+ // fuel tanks + windsock
+ for(let i=0;i<3;i++)P3.cyl(g,2.2,2.2,4.5,'#b8b8ac',-205+i*6,AY,-262,12);P3.cyl(g,.1,.1,7,'#aaa',90,AY,-262,5,false);const ws=new THREE.Mesh(new THREE.ConeGeometry(.6,3,8),P3.mat('#ff7a1a'));ws.rotation.z=-Math.PI/2;ws.position.set(91.5,AY+7,-262);g.add(ws);
+ flick.push({g,fn:now=>{ws.rotation.y=Math.sin(now*.0012)*.6}});
+ P3.spot({id:'airport-plane',x:-60,z:-290,r:7,label:'Periksa pesawat biru',fn:()=>P3.reward('airport-plane',350000,'Di dalam laci kokpit ada amplop berisi uang tunai.')});
+ P3.defPOI({id:'airport',n:'Bandara Rahasia',e:'✈️',x:-80,z:-300,r:105,secret:true,msg:'Landasan panjang tersembunyi di balik hutan'});
+});
+// ====================== 2. DESERT MILITARY ZONE ======================
+safe('military',()=>{
+ const cx=815,cz=-300,Y0=4.3,g=P3.group(cx,cz,200,520),sand='#b79d6a',olive='#5f6b3f',dk='#2e3326';
+ const sb=(x,z,len,ry)=>{P3.box(g,len,1.2,.9,'#a9915c',x,Y(x,z),z,{ry:ry})};
+ // compound walls of sandbags / barriers
+ for(let i=0;i<9;i++){sb(cx-55+i*13,cz+58,11,0);sb(cx-55+i*13,cz-58,11,0)}for(let i=0;i<8;i++){sb(cx+68,cz-50+i*13,11,Math.PI/2);if(i<2||i>4)sb(cx-70,cz-50+i*13,11,Math.PI/2)}
+ // barracks
+ for(let i=0;i<3;i++){const bx=cx-10+i*0,bz=cz-34+i*24;P3.box(g,26,.4,10,'#60593f',bx,Y0,bz,{col:false});P3.box(g,.8,4,10,olive,bx-13,Y0,bz);P3.box(g,.8,4,10,olive,bx+13,Y0,bz);P3.box(g,26,4,.8,olive,bx,Y0,bz-5);P3.box(g,9,4,.8,olive,bx-8.5,Y0,bz+5);P3.box(g,9,4,.8,olive,bx+8.5,Y0,bz+5);P3.box(g,28,.6,12,dk,bx,Y0+4,bz,{col:false});
+  for(let k=0;k<4;k++)P3.box(g,1,.5,2.6,'#40452f',bx-9+k*4.5,Y0+.4,bz-2,{col:false})}
+ // tents
+ for(const[dx,dz]of[[-48,-30],[-48,-8],[-48,14],[40,-40],[48,-12]]){const t=new THREE.Mesh(new THREE.ConeGeometry(3.4,3,4),P3.mat('#7a7048'));t.position.set(cx+dx,Y(cx+dx,cz+dz)+1.5,cz+dz);t.rotation.y=.78;g.add(t);addWallCollider(cx+dx,cz+dz,4.6,4.6,Y0+3,Y0)}
+ // watchtowers
+ for(const[dx,dz]of[[-66,-54],[64,-54],[64,54],[-66,54]]){const x=cx+dx,z=cz+dz,y=Y(x,z);for(const a of[-1,1])for(const b of[-1,1])P3.cyl(g,.18,.22,8,'#4d4b3e',x+a*1.5,y,z+b*1.5,6,false);P3.box(g,4.4,.3,4.4,'#5b5a47',x,y+8,z,{col:false});P3.box(g,4.8,.3,4.8,dk,x,y+10.4,z,{col:false});addWallCollider(x,z,4.2,4.2,y+8,y)}
+ // radar + fuel + crates + flag
+ const rd=P3.cyl(g,.4,.5,5,'#7b7d78',cx+45,Y0,cz+30,8);const dish=new THREE.Mesh(new THREE.SphereGeometry(3,12,8,0,6.283,0,1.2),P3.mat('#a8aaa4'));dish.position.set(cx+45,Y0+6,cz+30);dish.rotation.x=-.5;g.add(dish);flick.push({g,fn:now=>{dish.rotation.y=now*.0006}});
+ for(let i=0;i<3;i++)P3.cyl(g,1.7,1.7,3.6,'#6d7048',cx+28,Y0,cz+40-i*5,10);for(let i=0;i<6;i++)P3.box(g,1.4,1.1,1.4,'#6b5e3a',cx-30+(i%3)*1.7,Y0,cz+40-Math.floor(i/3)*1.7,{ry:i*.3});
+ P3.cyl(g,.12,.12,10,'#ccc',cx-60,Y0,cz,5,false);P3.box(g,2.6,1.6,.05,'#7b2222',cx-61.4,Y0+8.2,cz,{col:false});
+ // vehicles: intact + wrecks
+ vehicle(g,cx-30,Y0,cz+20,.3,'truck',olive);vehicle(g,cx-20,Y0,cz+30,-.2,'car',olive);vehicle(g,cx+10,Y0,cz+48,0,'tank','#6a6f45');vehicle(g,cx+22,Y0,cz-44,2.4,'tank','#6a6f45',true);vehicle(g,cx-45,Y0,cz+44,1,'truck','#4b4d3a',true);
+ // training ground
+ const tx=735,tz=-195,TY=4;const tg=P3.group(tx,tz,80,500);
+ for(let i=0;i<6;i++)P3.box(tg,5,1.2+(i%3)*.6,.7,'#8c7d58',tx-40+i*13,TY,tz-12+((i*7)%4)*6);for(let i=0;i<7;i++){P3.cyl(tg,.35,.35,2.2,'#7b2a2a',tx-42+i*13,TY,tz+22,8,false);const tgt=new THREE.Mesh(new THREE.CircleGeometry(1,16),P3.mat('#e8e0d0'));tgt.position.set(tx-42+i*13,TY+2.4,tz+22);tgt.rotation.y=Math.PI;tg.add(tgt)}
+ const hp=new THREE.Mesh(new THREE.CircleGeometry(8,24),new THREE.MeshLambertMaterial({color:0x6a6a66}));hp.rotation.x=-Math.PI/2;hp.position.set(tx+34,TY+.06,tz-10);tg.add(hp);P3.sign(tg,'H',5,5,tx+34,TY+.12,tz-10,0,{bg:'#6a6a66',fg:'#ffd23f',font:200}).rotation.x=-Math.PI/2;
+ for(let i=0;i<10;i++)P3.cyl(tg,.8,.8,.5,'#222',tx+8+(i%5)*1.7,TY+(i<5?0:.5),tz+6+Math.floor(i/5)*1.7,10,false);
+ // old battle site
+ const bx=905,bz=-225,bg=P3.group(bx,bz,90,500);
+ for(let i=0;i<9;i++){const x=bx+(Math.random()-.5)*60,z=bz+(Math.random()-.5)*50,c=new THREE.Mesh(new THREE.CircleGeometry(2.5+Math.random()*3,14),new THREE.MeshLambertMaterial({color:0x2c2822}));c.rotation.x=-Math.PI/2;c.position.set(x,Y(x,z)+.08,z);bg.add(c)}
+ vehicle(bg,bx-8,Y(bx-8,bz),bz,.6,'tank','#3a3a32',true);vehicle(bg,bx+14,Y(bx+14,bz+10),bz+10,2.2,'truck','#3a3a32',true);vehicle(bg,bx+4,Y(bx+4,bz-16),bz-16,-1,'car','#3a3a32',true);
+ for(let i=0;i<5;i++){const x=bx-24+i*7,z=bz+22;P3.box(bg,6,.9,1,'#9c8756',x,Y(x,z),z,{ry:.2*i})}
+ // notes / rewards
+ P3.note(cx-10,cz-12,'Papan Briefing','"Zona 7 ditutup. Jangan dekati reruntuhan barat laut. Sinyal aneh terdeteksi dari seberang lautan."',{r:3.8});
+ P3.spot({id:'mil-crate',x:cx-28,z:cz+40,r:4,label:'Buka peti perbekalan',fn:()=>P3.reward('mil-crate',400000,'Peti militer berisi uang tunai dan peta usang.')});
+ P3.spot({id:'mil-battle',x:bx,z:bz,r:6,label:'Periksa bekas pertempuran',fn:()=>P3.reward('mil-battle',250000,'Di antara bangkai tank kamu menemukan dompet tentara.')});
+ P3.defPOI({id:'military',n:'Zona Militer Gurun',e:'🪖',x:cx,z:cz,r:110,secret:true,msg:'Pangkalan militer ditinggalkan di tengah gurun'});
+ P3.defPOI({id:'desert',n:'Gurun Timur',e:'🏜️',x:880,z:-400,r:0,secret:false});
+});
+// ====================== 3. SECRET MINING AREA ======================
+safe('mine',()=>{
+ const PT=P3.PIT,bx=345,bz=-395,BY=Y(bx,bz),floor=Y(PT.x,PT.z),g=P3.group(PT.x+30,PT.z+20,150,500);
+ // processing plant on the pad
+ P3.box(g,16,.3,22,'#6b6760',bx,BY,bz,{col:false});const hop=new THREE.Mesh(new THREE.CylinderGeometry(3,1.2,3,6),P3.mat('#a06a2c'));hop.position.set(bx-6,BY+6.5,bz-6);g.add(hop);
+ P3.box(g,6,5,6,'#8c8a82',bx-6,BY,bz-6);const cv=P3.box(g,2,.8,18,'#444',bx+2,BY+3,bz-1,{col:false,ry:.0});cv.rotation.x=-.18;
+ for(let i=0;i<2;i++)P3.cyl(g,2.4,2.4,10,'#b4b1a6',bx+8+i*6,BY,bz+4,12);
+ P3.box(g,10,3.6,5,'#d8c27a',bx-12,BY,bz+9);P3.box(g,10.6,.4,5.6,'#444',bx-12,BY+3.6,bz+9,{col:false});P3.sign(g,'KANTOR TAMBANG',4.6,.8,bx-12,BY+2.4,bz+11.6,0,{bg:'#3b2f14',fg:'#ffe09a'});
+ P3.box(g,18,.3,8,'#5a6064',bx+14,BY+4.5,bz-14,{col:false});for(const x of[-8,8])for(const z of[-3,3])P3.cyl(g,.2,.2,4.5,'#555',bx+14+x,BY,bz-14+z,6,false);
+ for(let i=0;i<7;i++){const x=bx+22+Math.random()*10,z=bz-10+Math.random()*16,m=new THREE.Mesh(new THREE.ConeGeometry(2+Math.random()*2.4,2.6+Math.random()*2,7),P3.mat(i%3?'#6c5a46':'#4f6a5a'));m.position.set(x,Y(x,z)+1.4,z);m.scale.x=1.3;g.add(m);addWallCollider(x,z,3.4,3.4,Y(x,z)+2.4,Y(x,z))}
+ vehicle(g,bx-8,BY,bz-20,.2,'truck','#d4a017');vehicle(g,bx+4,BY,bz+14,1.6,'truck','#d4a017');
+ // rim lamps + warning signs
+ const lamps=[];for(let a=0;a<12;a++){const an=a/12*6.283,r=PT.R*1.08,x=PT.x+Math.cos(an)*r,z=PT.z+Math.sin(an)*r;if(Math.abs(P3.adf(an,PT.ramp))<.5)continue;const y=Y(x,z);P3.cyl(g,.1,.12,3.4,'#4a4a4a',x,y,z,5,false);lamps.push([x,y+3.5,z])}
+ const lm=new THREE.InstancedMesh(new THREE.SphereGeometry(.38,8,6),new THREE.MeshBasicMaterial({color:0xffcf6a}),lamps.length),d=new THREE.Object3D();lamps.forEach((a,i)=>{d.position.set(a[0],a[1],a[2]);d.updateMatrix();lm.setMatrixAt(i,d.matrix)});lm.frustumCulled=false;g.add(lm);
+ // rails: from pad down the ramp, then a loop on the pit floor
+ const rails=[],ties=[];const seg=(x0,z0,x1,z1)=>{const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/2);for(let i=0;i<n;i++){const t=i/n,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;ties.push([x,Y(x,z)+.14,z,.4,.1,2.1,-Math.atan2(z1-z0,x1-x0)+Math.PI/2])}};
+ const ramp=[[bx-6,bz+2],[318,-411],[292,-420],[PT.x+30,PT.z+4],[PT.x+16,PT.z+6]];for(let i=0;i<ramp.length-1;i++)seg(...ramp[i],...ramp[i+1]);for(let a=0;a<16;a++){const a0=a/16*6.283,a1=(a+1)/16*6.283;seg(PT.x+Math.cos(a0)*14,PT.z+Math.sin(a0)*14,PT.x+Math.cos(a1)*14,PT.z+Math.sin(a1)*14)}
+ inst(g,BOXG,'#4a3a28',ties);
+ // pit floor: excavator, trucks, ore, minecart
+ const fx=PT.x+4,fz=PT.z-6,ex=new THREE.Group();const yl=P3.mat('#e0a419'),dk=P3.mat('#2a2a2a');
+ const trk=new THREE.Mesh(new THREE.BoxGeometry(5,1,3.6),dk);trk.position.y=.55;ex.add(trk);const bd=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.4,3),yl);bd.position.set(-.4,1.7,0);ex.add(bd);const cb=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.6,1.7),P3.mat('#5b8aa3'));cb.position.set(.7,3,.6);ex.add(cb);
+ const bm=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,5),yl);bm.position.set(2.2,3,0);bm.rotation.set(0,Math.PI/2,0);bm.rotation.z=.5;ex.add(bm);const bk=new THREE.Mesh(new THREE.BoxGeometry(1.4,1,1.8),dk);bk.position.set(5,1.4,0);ex.add(bk);
+ ex.position.set(fx,floor,fz);ex.rotation.y=.8;ex.traverse(o=>{o.castShadow=true});g.add(ex);addWallCollider(fx,fz,6,6,floor+4,floor);
+ vehicle(g,PT.x-6,floor,PT.z+8,2.2,'truck','#d4a017');vehicle(g,PT.x+9,floor,PT.z+10,-.6,'truck','#c28b10');
+ for(let i=0;i<6;i++){const a=i*1.05,x=PT.x+Math.cos(a)*10,z=PT.z+Math.sin(a)*10,m=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random(),0),P3.mat(i%2?'#5f8a73':'#8c6b3e'));m.position.set(x,floor+.8,z);g.add(m)}
+ P3.box(g,2,1,1.3,'#6f4e2b',PT.x+13,floor+.18,PT.z+4,{ry:.3});
+ // tunnel entrance (west wall of the pit) -> interior mine gallery
+ const tex=PT.x-PT.R*.27,tez=PT.z;P3.box(g,.7,4.2,.7,'#5b4128',tex,floor,tez-2.2,{col:false});P3.box(g,.7,4.2,.7,'#5b4128',tex,floor,tez+2.2,{col:false});P3.box(g,.7,.7,5.6,'#5b4128',tex,floor+4.2,tez,{col:false});
+ const dkm=new THREE.Mesh(new THREE.PlaneGeometry(4.2,4),new THREE.MeshBasicMaterial({color:0x030303,side:THREE.DoubleSide}));dkm.rotation.y=Math.PI/2;dkm.position.set(tex-.3,floor+2,tez);g.add(dkm);
+ P3.sign(g,'⚠ TEROWONGAN 3',3.2,.7,tex+.1,floor+4.9,tez,Math.PI/2,{bg:'#4a3300',fg:'#ffd23f'});
+ const R=P3.makeRoom({id:'mine',theme:'mine',w:14,d:46,h:5});R.title='TEROWONGAN TAMBANG';R.sub='Lampu kuning bergoyang. Terdengar tetesan air.';R.exit={x:tex+3,z:tez};
+ for(let i=0;i<6;i++)R.lamp(R.cx,R.cz-18+i*7.4,R.y0+4.2,0xffbf6a,.9,16);
+ for(let i=0;i<22;i++)P3.box(R.g,.5,.14,3.2,'#4a3a28',R.cx,R.y0+.07,R.cz-20+i*2,{col:false});for(const s of[-.8,.8])P3.box(R.g,.12,.2,44,'#666',R.cx+s,R.y0+.1,R.cz,{col:false});
+ for(let i=0;i<10;i++){P3.box(R.g,.5,5,.5,'#5b4128',R.cx-6.2,R.y0,R.cz-21+i*4.6,{col:false});P3.box(R.g,.5,5,.5,'#5b4128',R.cx+6.2,R.y0,R.cz-21+i*4.6,{col:false});P3.box(R.g,12.8,.5,.5,'#5b4128',R.cx,R.y0+4.5,R.cz-21+i*4.6,{col:false})}
+ for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.OctahedronGeometry(.5+Math.random()*.4,0),new THREE.MeshBasicMaterial({color:i%2?0xffd34a:0x56e0a8}));m.position.set(R.cx+(i%2?-6:6)*.93,R.y0+1.2+Math.random()*2,R.cz-18+i*4.4);R.g.add(m)}
+ P3.box(R.g,2,1,1.3,'#7a5230',R.cx+2.5,R.y0+.2,R.cz-6);P3.box(R.g,4,1.6,1.6,'#3e2f20',R.cx,R.y0,R.cz-21);
+ P3.note(R.cx,R.cz-18,'Catatan Mandor','"Lorong C ditutup beton. Para pekerja bilang ada pintu besi di bawahnya... menuju bunker di hutan barat."',{y:R.y0,r:4.6});
+ P3.spot({id:'mine-gold',x:R.cx+2.5,z:R.cz-6,r:3.4,y:R.y0,label:'Periksa gerobak bijih',fn:()=>P3.reward('mine-gold',600000,'Gerobak penuh bijih emas mentah.')});
+ P3.spot({id:'mine-in',x:tex-2.4,z:tez,r:4.4,label:'Masuk terowongan',fn:()=>P3.enter('mine',{x:tex+4,z:tez,ang:Math.PI/2})});
+ P3.note(bx-12,bz+13,'Papan Pengumuman','Tambang Terbuka Blok A. Dilarang masuk tanpa helm. Shift malam dihentikan sejak lampu aneh terlihat di gunung.',{r:3.6});
+ P3.defPOI({id:'mine',n:'Tambang Rahasia',e:'⛏️',x:PT.x,z:PT.z,r:100,secret:true,msg:'Lubang tambang terbuka dan terowongan bawah tanah'});
+});
+// ====================== 4. EXTRA HIDDEN GEMS ======================
+// --- bunker ---
+safe('bunker',()=>{const bx=-40,bz=-520,y=Y(bx,bz),g=P3.group(bx,bz,50);
+ P3.box(g,9,.5,9,'#6e716b',bx,y,bz);P3.box(g,2.4,.35,2.4,'#3d4a3e',bx,y+.5,bz,{col:false});P3.cyl(g,.3,.3,1.2,'#555',bx+3,y+.5,bz-3,6,false);P3.cyl(g,.3,.3,1.2,'#555',bx-3,y+.5,bz+3,6,false);
+ for(let i=0;i<8;i++){const a=i/8*6.283;P3.box(g,2.4,.7,1,'#8a7f5e',bx+Math.cos(a)*8,y,bz+Math.sin(a)*8,{ry:-a+Math.PI/2})}
+ const R=P3.makeRoom({id:'bunker',theme:'bunker',w:30,d:14,h:4});R.title='BUNKER BAWAH TANAH';R.sub='Bau beton lembap. Radio berdesis.';R.exit={x:bx+3.5,z:bz};
+ for(let i=0;i<4;i++)R.lamp(R.cx-11+i*7.3,R.cz,R.y0+3.3,0xffe2a0,.8,15);
+ for(let i=0;i<6;i++)P3.box(R.g,2.2,.7,.9,'#51604d',R.cx-12+i*2.8,R.y0,R.cz-5.5);P3.box(R.g,4,.9,2,'#3a4a3a',R.cx+8,R.y0,R.cz-3);P3.box(R.g,1.2,.8,.5,'#222',R.cx+8,R.y0+.9,R.cz-3.2,{col:false});
+ P3.sign(R.g,'PETA OPERASI',5.6,2.8,R.cx-1,R.y0+2.3,R.cz-6.7,0,{bg:'#1b2a1f',fg:'#a6e8b0',font:44});
+ P3.note(R.cx+8,R.cz-1,'Radio Darurat','"...kami menutup gerbangnya dari sisi kita. Jangan buka portal di pulau berkabut. Ulangi: JANGAN buka portal..."',{y:R.y0,r:4});
+ P3.spot({id:'bunker-safe',x:R.cx-12,z:R.cz-5,r:3.4,y:R.y0,label:'Buka lemari besi',fn:()=>P3.reward('bunker-safe',500000,'Brankas tua berisi uang darurat.')});
+ P3.spot({id:'bunker-in',x:bx,z:bz,r:3.6,label:'Buka palka masuk bunker',fn:()=>P3.enter('bunker',{x:bx+5,z:bz+4,ang:0})});
+ P3.defPOI({id:'bunker',n:'Bunker Bawah Tanah',e:'🛡️',x:bx,z:bz,r:36,secret:true,msg:'Palka baja terkubur di tengah hutan'})});
+// --- secret lab ---
+safe('lab',()=>{const lx=560,lz=-480,y=Y(lx,lz),g=P3.group(lx,lz,60);
+ P3.box(g,22,5.4,14,'#d9dee0',lx,y,lz);P3.box(g,23,.5,15,'#8b979c',lx,y+5.4,lz,{col:false});P3.box(g,4,3.2,.3,'#4f8fb0',lx,y,lz+7.1,{col:false});for(const x of[-7,7])P3.box(g,3,1.6,.3,'#4f8fb0',lx+x,y+1.8,lz+7.1,{col:false});
+ P3.cyl(g,.1,.1,8,'#aaa',lx+8,y+5.4,lz-3,5,false);const dsh=new THREE.Mesh(new THREE.SphereGeometry(1.6,10,6,0,6.283,0,1.3),P3.mat('#e8e8e8'));dsh.position.set(lx-6,y+6,lz-3);dsh.rotation.x=-.6;g.add(dsh);
+ fence(g,lx-20,lz-16,lx+20,lz-16,y);fence(g,lx+20,lz-16,lx+20,lz+16,y);fence(g,lx-20,lz-16,lx-20,lz+16,y);fence(g,lx-20,lz+16,lx+20,lz+16,y,[lx,4,lz+16]);
+ P3.sign(g,'FASILITAS RISET K-9\nAKSES TERBATAS',8,2.4,lx,y+4.2,lz+7.3,0,{bg:'#0e1c24',fg:'#8fe4ff'});
+ const R=P3.makeRoom({id:'lab',theme:'lab',w:26,d:18,h:4.4});R.title='LABORATORIUM K-9';R.sub='Dengung mesin pendingin. Tabung hijau berpendar.';R.exit={x:lx,z:lz+10};
+ for(let i=0;i<4;i++)R.lamp(R.cx-9+i*6,R.cz,R.y0+3.7,0xcfeaff,.9,14);
+ for(let i=0;i<5;i++){const tx=R.cx-10+i*5,t=new THREE.Mesh(new THREE.CylinderGeometry(1,1,3.2,12,1,true),new THREE.MeshBasicMaterial({color:0x44ff88,transparent:true,opacity:.45,side:THREE.DoubleSide}));t.position.set(tx,R.y0+1.8,R.cz-6.6);R.g.add(t);P3.cyl(R.g,1.15,1.15,.5,'#444',tx,R.y0,R.cz-6.6,12,false);addWallCollider(tx,R.cz-6.6,2.3,2.3,R.y0+3.4,R.y0)}
+ for(let i=0;i<3;i++){P3.box(R.g,5,.95,1.8,'#9aa6ab',R.cx-7+i*7,R.y0,R.cz+1);P3.box(R.g,1.2,.8,.12,'#6fe6ff',R.cx-7+i*7,R.y0+1.1,R.cz+.5,{col:false})}
+ P3.sign(R.g,'SUBJEK: NAGA\nSTATUS: DIPINDAHKAN\nKE DIMENSI MERAH',7,2.8,R.cx,R.y0+2.5,R.cz-8.8,0,{bg:'#2a0e0e',fg:'#ff9a7a',font:38});
+ P3.note(R.cx+7,R.cz+1,'Terminal Peneliti','"Portal bukan buatan kami. Kami hanya menemukannya. Suhu di seberang: di atas 900°C. Makhluk itu menjaga gerbangnya."',{y:R.y0,r:4});
+ P3.spot({id:'lab-drawer',x:R.cx-7,z:R.cz+3,r:3.4,y:R.y0,label:'Geledah laci riset',fn:()=>P3.reward('lab-drawer',700000,'Dana riset tersembunyi di laci meja.')});
+ P3.spot({id:'lab-in',x:lx,z:lz+8.5,r:3.4,label:'Masuk laboratorium',fn:()=>P3.enter('lab',{x:lx,z:lz+11,ang:0})});
+ P3.defPOI({id:'lab',n:'Laboratorium Rahasia',e:'🧪',x:lx,z:lz,r:55,secret:true,msg:'Fasilitas riset tersembunyi di lembah'})});
+// --- hidden cave ---
+safe('wildcave',()=>{const cx=130,cz=-455,y=Y(cx,cz),g=P3.group(cx,cz,40);const rk='#58585f';
+ P3.box(g,3,6,3,rk,cx,y,cz-3.4);P3.box(g,3,6,3,rk,cx,y,cz+3.4);P3.box(g,3.4,2,10,rk,cx,y+6,cz,{col:false});for(let i=0;i<5;i++){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(1.6+Math.random()*1.4,0),P3.mat(rk));m.position.set(cx+Math.random()*5-2,y+.8,cz+(Math.random()-.5)*10);g.add(m)}
+ const dm=new THREE.Mesh(new THREE.PlaneGeometry(4,5.6),new THREE.MeshBasicMaterial({color:0x020203,side:THREE.DoubleSide}));dm.rotation.y=Math.PI/2;dm.position.set(cx+.4,y+2.8,cz);g.add(dm);
+ const R=P3.makeRoom({id:'wildcave',theme:'cave',w:30,d:30,h:10});R.title='GUA TERSEMBUNYI';R.sub='Kristal ungu memantulkan cahaya.';R.exit={x:cx-5,z:cz};
+ for(let i=0;i<18;i++){const a=i/18*6.283,r=9+Math.random()*4,c=new THREE.Mesh(new THREE.ConeGeometry(.5+Math.random()*.6,2+Math.random()*3,5),new THREE.MeshBasicMaterial({color:i%2?0xb07bff:0x62d6ff}));c.position.set(R.cx+Math.cos(a)*r,R.y0+1+Math.random(),R.cz+Math.sin(a)*r);R.g.add(c)}
+ R.lamp(R.cx,R.cz,R.y0+5,0xb07bff,1.3,34);P3.cyl(R.g,3,3.4,.6,'#2a4a5a',R.cx,R.y0,R.cz-4,16,false);P3.box(R.g,2,1.1,1.2,'#6b4a2a',R.cx,R.y0,R.cz-12);
+ P3.spot({id:'cave-chest',x:R.cx,z:R.cz-10.6,r:3.2,y:R.y0,label:'Buka peti kuno',fn:()=>P3.reward('cave-chest',450000,'Peti penyelundup berisi koin emas.')});
+ P3.spot({id:'wildcave-in',x:cx+3,z:cz,r:4,label:'Masuk gua',fn:()=>P3.enter('wildcave',{x:cx+6,z:cz,ang:Math.PI/2})});
+ P3.defPOI({id:'wildcave',n:'Gua Tersembunyi',e:'🕳️',x:cx,z:cz,r:38,secret:true,msg:'Mulut gua di kaki bukit'})});
+// --- abandoned farmhouse ---
+safe('farm',()=>{const fx=30,fz=-200,y=Y(fx,fz),g=P3.group(fx,fz,50),wd='#7b6a58',ws='#5e5144';
+ P3.box(g,14,.3,10,'#5a4b3c',fx,y,fz,{col:false});P3.box(g,.5,6,10,wd,fx-7,y,fz);P3.box(g,.5,3.6,10,ws,fx+7,y,fz);P3.box(g,14,6,.5,wd,fx,y,fz-5);P3.box(g,5,6,.5,wd,fx-4.5,y,fz+5);P3.box(g,5,2,.5,ws,fx+4.5,y,fz+5);
+ const rf=P3.box(g,8,.3,11,'#4a3f36',fx-3,y+6,fz,{col:false});rf.rotation.z=.18;P3.box(g,4,.3,10,'#3a322b',fx+2,y+3.7,fz,{col:false});
+ for(let i=0;i<7;i++)P3.box(g,.4+Math.random()*.5,.3,2+Math.random()*2,'#4d4036',fx-5+Math.random()*10,y+.15,fz-3+Math.random()*7,{ry:Math.random()*3,col:false});
+ P3.box(g,8,.4,5,'#6a5a46',fx+13,y,fz-3);P3.cyl(g,1.2,1.2,3,'#7a5a3a',fx-12,y,fz+8,10);P3.box(g,1.6,1,2.4,'#2d3e2d',fx+9,y,fz+9,{ry:.3});
+ P3.sign(g,'JANGAN MASUK',3.2,.8,fx-4.5,y+3.2,fz+5.3,Math.PI,{bg:'#3a1010',fg:'#ffb0b0'});
+ P3.note(fx,fz,'Surat di Meja','"Kami pindah ke kota. Jangan cari kami. Kalau mendengar suara kapal malam hari, tutup jendela."',{r:4});
+ P3.spot({id:'farm-box',x:fx+13,z:fz-3,r:3.6,label:'Periksa kotak kayu',fn:()=>P3.reward('farm-box',200000,'Toples uang tabungan petani.')});
+ P3.defPOI({id:'farm',n:'Gedung Terbengkalai',e:'🏚️',x:fx,z:fz,r:34,secret:true,msg:'Rumah petani yang ditinggalkan'})});
+// --- mountain observation post ---
+safe('obs',()=>{const ox=322,oz=-725,y=Y(ox,oz),g=P3.group(ox,oz,40,600);
+ for(const a of[-1,1])for(const b of[-1,1])P3.cyl(g,.22,.28,7,'#6a5a46',ox+a*2,y,oz+b*2,6,false);P3.box(g,5.6,.3,5.6,'#7a6a52',ox,y+7,oz);P3.box(g,6.4,.3,6.4,'#4a3f36',ox,y+10.2,oz,{col:false});for(const a of[-1,1])for(const b of[-1,1])P3.cyl(g,.1,.1,3.2,'#6a5a46',ox+a*2.7,y+7,oz+b*2.7,4,false);
+ P3.box(g,.3,7,1.2,'#6a5a46',ox+2.6,y,oz,{col:false});for(let i=0;i<7;i++)P3.box(g,1.2,.12,.5,'#8a7a62',ox+2.6,y+.9*i+.4,oz,{col:false});
+ const ts=P3.cyl(g,.18,.18,1.8,'#2a2f35',ox-.8,y+7.3,oz,8,false);ts.rotation.z=.7;P3.cyl(g,.05,.05,1.3,'#888',ox-.8,y+7.3,oz,4,false);
+ P3.spot({id:'obs-tele',x:ox,z:oz,r:4.5,y:y+7,label:'Gunakan teleskop',fn:()=>{P3.flags.sawFog=true;P3.saveFlags();P3.say('TELESKOP','Di barat daya, jauh di tengah laut, pulau diselimuti kabut yang tak pernah hilang.',6200);P3.reward('obs-tele',150000,'Binokular lama menyimpan beberapa lembar uang.')}});
+ P3.note(ox+2,oz+3,'Buku Pengamat','"Tiap malam ada kilatan merah dari arah laut barat daya. Bukan petir."',{r:4.2,y:y+7});
+ P3.defPOI({id:'obs',n:'Pos Pengamatan Gunung',e:'🔭',x:ox,z:oz,r:30,secret:true,msg:'Menara pengamat di puncak tertinggi'})});
+// --- plane wreck ---
+safe('planewreck',()=>{const wx=-120,wz=-560,y=Y(wx,wz),g=P3.group(wx,wz,50);const f=plane(g,wx,y+.4,wz,.5,'#a8a49a');f.rotation.z=.18;f.rotation.x=.12;
+ const w=new THREE.Mesh(new THREE.BoxGeometry(2.3,.16,6),P3.mat('#a8a49a'));w.position.set(wx+10,y+.7,wz+6);w.rotation.set(.3,.8,.2);g.add(w);addWallCollider(wx+10,wz+6,5,5,y+1.4,y);
+ for(let i=0;i<10;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.5+Math.random(),.15,.5+Math.random()),P3.mat('#6d6a62'));m.position.set(wx+(Math.random()-.5)*26,y+.1,wz+(Math.random()-.5)*20);m.rotation.y=Math.random()*3;g.add(m)}
+ P3.note(wx+3,wz+4,'Kotak Hitam','Rekaman terakhir: "…kabut menelan instrumen. Kami melihat pulau yang tidak ada di peta…"',{r:4});
+ P3.spot({id:'wreck-case',x:wx-4,z:wz-3,r:4,label:'Periksa koper penumpang',fn:()=>P3.reward('wreck-case',300000,'Koper berisi uang tunai dan arloji.')});
+ P3.defPOI({id:'planewreck',n:'Bangkai Pesawat',e:'🛩️',x:wx,z:wz,r:34,secret:true,msg:'Pesawat jatuh di antara pepohonan'})});
+// --- ship wreck on the north beach ---
+safe('shipwreck',()=>{const c=P3.findCoast(330,-600,0,-1,500)||P3.findCoast(300,-500,0,-1,600);if(!c)return;const sx=c.x,sz=c.z+9,y=Y(sx,sz),g=P3.group(sx,sz,60);const hull=P3.mat('#4a3626');
+ const h=new THREE.Mesh(new THREE.BoxGeometry(5,3,16),hull);h.position.set(sx,y+1.2,sz);h.rotation.set(.15,.5,.25);g.add(h);addWallCollider(sx,sz,12,12,y+3.2,y);
+ const bw=new THREE.Mesh(new THREE.ConeGeometry(2.5,4,4),hull);bw.rotation.set(Math.PI/2,0,.5);bw.position.set(sx+5,y+1.1,sz-6);g.add(bw);
+ P3.cyl(g,.25,.3,9,'#5a4a38',sx-2,y+1,sz+3,6,false).rotation.z=1.2;for(let i=0;i<6;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.2,.15,2+Math.random()*2),hull);m.position.set(sx+(Math.random()-.5)*14,y+.2,sz+(Math.random()-.5)*12);m.rotation.y=Math.random()*3;g.add(m)}
+ const ch=P3.box(g,1.5,.9,1,'#6b4128',sx+5,y,sz+7,{ry:.4});
+ P3.spot({id:'ship-chest',x:sx+5,z:sz+7,r:3.4,label:'Buka peti bajak laut',fn:()=>P3.reward('ship-chest',500000,'Peti karam berisi koin emas.')});
+ P3.defPOI({id:'shipwreck',n:'Bangkai Kapal',e:'⚓',x:sx,z:sz,r:40,secret:true,msg:'Lambung kapal terdampar di pantai utara'})});
+// --- mysterious research area ---
+safe('research',()=>{const rx=700,rz=-640,y=Y(rx,rz),g=P3.group(rx,rz,60),orbs=[];
+ for(let i=0;i<8;i++){const a=i/8*6.283,x=rx+Math.cos(a)*16,z=rz+Math.sin(a)*16;P3.box(g,2,7+(i%3)*1.4,2,'#1d2026',x,y,z,{ry:a});const c=document.createElement('canvas');c.width=c.height=64;const t=c.getContext('2d');t.fillStyle='#0a0d12';t.fillRect(0,0,64,64);t.fillStyle='#6fe6ff';t.font='bold 46px serif';t.textAlign='center';t.textBaseline='middle';t.fillText('ᛟᚠᛉᚱᛊᛏᛒᛗ'[i],32,34);
+  const s=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));s.position.set(x-Math.cos(a)*1.02,y+4,z-Math.sin(a)*1.02);s.rotation.y=-a-Math.PI/2;g.add(s)}
+ P3.cyl(g,.4,.6,14,'#8b9096',rx,y,rz,6);for(let i=0;i<3;i++)P3.box(g,6-i*1.4,.2,.2,'#aab0b6',rx,y+8+i*2,rz,{col:false,ry:i});
+ for(let i=0;i<5;i++){const o=new THREE.Mesh(new THREE.SphereGeometry(.45,10,8),new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:.8}));g.add(o);orbs.push({o,a:i*1.26})}
+ flick.push({g,fn:now=>{for(const b of orbs){const t=now*.0006+b.a;b.o.position.set(rx+Math.cos(t)*7,y+4+Math.sin(t*2.3)*1.6,rz+Math.sin(t)*7)}}});
+ P3.box(g,4,.9,2.4,'#32363c',rx+6,y,rz+7);
+ P3.note(rx+6,rz+5,'Log Penelitian','Frekuensi 7,83 Hz berubah menjadi denyut merah tiap tengah malam. Sumbernya: barat daya, di balik kabut. Antena kami terbakar.',{r:4});
+ P3.spot({id:'research-stash',x:rx,z:rz+3,r:3.6,label:'Periksa panel kontrol',fn:()=>P3.reward('research-stash',400000,'Panel menyimpan dana operasional.')});
+ P3.defPOI({id:'research',n:'Area Penelitian Misterius',e:'📡',x:rx,z:rz,r:45,secret:true,msg:'Monolit dan antena berdengung di dataran tinggi'})});
+// --- remote village ---
+safe('village',()=>{const vx=470,vz=-150,g=P3.group(vx,vz,50);
+ for(const[dx,dz,ry]of[[-16,-8,.3],[8,-14,-.4],[-4,10,1.1],[20,6,-.2],[-22,12,.8]]){const x=vx+dx,z=vz+dz,y=Y(x,z);P3.box(g,6,3,5,'#9a7b55',x,y,z,{ry});const r=new THREE.Mesh(new THREE.ConeGeometry(4.6,2.2,4),P3.mat('#6b3e2a'));r.position.set(x,y+4.1,z);r.rotation.y=ry+.78;g.add(r)}
+ P3.cyl(g,1.2,1.3,1,'#7a7a72',vx,Y(vx,vz),vz,10);P3.defPOI({id:'village',n:'Desa Terpencil',e:'🏘️',x:vx,z:vz,r:0,secret:false})});
+// ---------- visible region symbols ----------
+P3.defPOI({id:'mountains',n:'Pegunungan Utara',e:'⛰️',x:322,z:-650,r:0,secret:false,lo:[0,-26]});
+P3.defPOI({id:'forest',n:'Hutan Lebat Utara',e:'🌲',x:-60,z:-430,r:0,secret:false});
+P3.defPOI({id:'lake',n:'Danau Utara',e:'🏞️',x:300,z:-190,r:0,secret:false});
+P3.defPOI({id:'meadow',n:'Padang Rumput',e:'🌾',x:150,z:-90,r:0,secret:false});
+console.log('[P3] gems loaded',Object.keys(P3.ok).filter(k=>!P3.ok[k]));
+})();
+
+/* =====================================================================
+   MYTOWN — PHASE 3 MAP  (peta organik: garis pantai, kontur, jalan tanah, bangunan bervariasi, simbol khusus)
+   Dipasang sebagai pembungkus drawBase() — dipakai minimap, peta besar (M) dan peta FPS.
+   ===================================================================== */
+(function(){
+'use strict';
+const P3=window.P3,{W,FOG,LAKE,safe,sst}=P3;
+function bake(G,seaTint){const cv=document.createElement('canvas');cv.width=G.nx;cv.height=G.nz;const c=cv.getContext('2d'),im=c.createImageData(G.nx,G.nz),d=im.data;
+ for(let j=0;j<G.nz;j++)for(let i=0;i<G.nx;i++){const k=j*G.nx+i,h=G.H[k],M=G.M[k],o=k*4,i0=Math.max(0,i-1),i1=Math.min(G.nx-1,i+1),j0=Math.max(0,j-1),j1=Math.min(G.nz-1,j+1);
+  const inland=M>.12;
+  if(h<-.75&&!inland){const dp=Math.max(0,Math.min(1,(h+3.6)/2.9));d[o]=92;d[o+1]=196;d[o+2]=206;d[o+3]=h>-3.6?Math.round(150*dp):0;continue}
+  const gx=(G.H[j*G.nx+i1]-G.H[j*G.nx+i0]),gz=(G.H[j1*G.nx+i]-G.H[j0*G.nx+i]),sh=Math.max(.72,Math.min(1.25,1+(-gx*.55-gz*.4)/(G.cs*1.6)*.9));
+  let r=G.col[k*3],g=G.col[k*3+1],b=G.col[k*3+2];
+  if(!G.FOGGY){const x=G.x0+i*G.cs,z=G.z0+j*G.cs,dx=(x-LAKE.x)/LAKE.rx,dz=(z-LAKE.z)/LAKE.rz;if(dx*dx+dz*dz<1.5&&h<LAKE.y+.3){r=58;g=140;b=178}}
+  d[o]=Math.min(255,r*sh);d[o+1]=Math.min(255,g*sh);d[o+2]=Math.min(255,b*sh);d[o+3]=255}
+ c.putImageData(im,0,0);return cv}
+let wCv=null,fCv=null,cityCv=null;
+safe('map-bake',()=>{wCv=bake(W);fCv=bake(FOG)});
+const CITY={x0:-60,span:730,px:1024};
+safe('map-city',()=>{const cv=document.createElement('canvas');cv.width=cv.height=CITY.px;const c=cv.getContext('2d'),k=CITY.px/CITY.span;c.scale(k,k);c.translate(-CITY.x0,-CITY.x0);
+ // soften the road grid: shave the outer edges of every road band back to the ground colour
+ c.fillStyle='#cbbf9c';for(let i=0;i<=N;i++){const v=i*P;c.fillRect(v-8,-8,4.2,SZ+16);c.fillRect(v+3.8,-8,4.2,SZ+16);c.fillRect(-8,v-8,SZ+16,4.2);c.fillRect(-8,v+3.8,SZ+16,4.2)}
+ const pal=['#b9987c','#a8a8b0','#c4b49a','#9aa7b5','#d0b7a0','#8f9a8c','#c79a8f','#b5a27e'];
+ for(const b of B){const w=b.x1-b.x0,d=b.z1-b.z0;if(w<7||d<7||b.h<3.5||b.y0>1||b.x0<-10||b.x1>620||b.z0<-10||b.z1>620)continue;
+  let h=((Math.round(b.x0*73)*73856093)^(Math.round(b.z0*71)*19349663))>>>0;const rnd=()=>{h=(Math.imul(h,1664525)+1013904223)>>>0;return h/4294967296};
+  const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2,hw=w/2-.6,hd=d/2-.6,r=[1,2,3,4].map(()=>rnd()*Math.min(hw,hd)*.7);
+  c.fillStyle=pal[(rnd()*pal.length)|0];c.strokeStyle='#00000040';c.lineWidth=.5;c.beginPath();
+  c.moveTo(cx-hw+r[0],cz-hd);c.lineTo(cx+hw-r[1],cz-hd);c.quadraticCurveTo(cx+hw,cz-hd,cx+hw,cz-hd+r[1]);c.lineTo(cx+hw,cz+hd-r[2]);c.quadraticCurveTo(cx+hw,cz+hd,cx+hw-r[2],cz+hd);c.lineTo(cx-hw+r[3],cz+hd);c.quadraticCurveTo(cx-hw,cz+hd,cx-hw,cz+hd-r[3]);c.lineTo(cx-hw,cz-hd+r[0]);c.quadraticCurveTo(cx-hw,cz-hd,cx-hw+r[0],cz-hd);c.closePath();c.fill();c.stroke();
+  if(rnd()<.35){c.fillStyle='#ffffff30';c.fillRect(cx-hw*.4,cz-hd*.4,hw*.8,hd*.5)}}
+ cityCv=cv});
+function overlay(x,S){const q=v=>(v-ME0)*S/MES,sc=S/MES;x.save();x.imageSmoothingEnabled=true;
+ // organic island rim (wavy beach band)
+ x.strokeStyle='rgba(236,214,152,.75)';x.lineWidth=6*sc;x.lineJoin='round';x.beginPath();const a0=-46,a1=SZ+46,per=[],n=120;
+ for(let t=0;t<n*4;t++){const s=t/n,side=Math.floor(s),u=s-side;let px,pz;if(side===0){px=a0+(a1-a0)*u;pz=a0}else if(side===1){px=a1;pz=a0+(a1-a0)*u}else if(side===2){px=a1-(a1-a0)*u;pz=a1}else{px=a0;pz=a1-(a1-a0)*u}
+  const off=3+7*P3.fbm(px*.03,pz*.03,2);const ox=side===1?off:side===3?-off:0,oz=side===0?-off:side===2?off:0;if(side===0&&px>-40&&px<650){per.push(null);continue}per.push([px+ox,pz+oz])}
+ let pen=false;for(const p of per){if(!p){pen=false;continue}if(!pen){x.moveTo(q(p[0]),q(p[1]));pen=true}else x.lineTo(q(p[0]),q(p[1]))}x.stroke();
+ if(cityCv)x.drawImage(cityCv,q(CITY.x0),q(CITY.x0),CITY.span*sc,CITY.span*sc);
+ if(wCv)x.drawImage(wCv,q(W.x0),q(W.z0),(W.x1-W.x0)*sc,(W.z1-W.z0)*sc);
+ // treasure island (small island symbol)
+ const ti=TREASURE_ISLAND;x.fillStyle='#e8cf96';x.beginPath();x.arc(q(ti.x),q(ti.z),(ti.radius+3)*sc,0,6.3);x.fill();x.fillStyle='#5aa65a';x.beginPath();x.arc(q(ti.x),q(ti.z),(ti.radius*.55)*sc,0,6.3);x.fill();
+ if((P3.vis.fogSeen||P3.disc.has('fogisland'))&&fCv)x.drawImage(fCv,q(FOG.x0),q(FOG.z0),(FOG.x1-FOG.x0)*sc,(FOG.z1-FOG.z0)*sc);
+ // dirt roads / gravel / trails that follow the terrain
+ x.lineCap='round';x.lineJoin='round';for(const r of P3.ROADS){const hid=false;x.strokeStyle=r.t==='dirt'?'#8a6a47':r.t==='gravel'?'#9a968c':'#7a6a4c';x.lineWidth=Math.max(r.t==='trail'?1.4:2.6,r.w*.55)*sc;if(r.t==='trail')x.setLineDash([6*sc,5*sc]);else x.setLineDash([]);x.beginPath();r.s.forEach((p,i)=>i?x.lineTo(q(p[0]),q(p[1])):x.moveTo(q(p[0]),q(p[1])));x.stroke()}
+ x.setLineDash([]);
+ x.restore()}
+{const _db=drawBase;drawBase=function(x,S){_db(x,S);try{overlay(x,S)}catch(e){if(!overlay._e){overlay._e=1;console.error('[P3] map overlay',e)}}}}
+// big-map extras: legend of discovered / total secrets
+P3.mapStats=()=>({found:P3.pois.filter(p=>p.secret&&P3.disc.has(p.id)).length,total:P3.pois.filter(p=>p.secret).length});
+// refresh the cached big map, re-register the lights created by this phase with the mobile light budget
+safe('map-final',()=>{P3.redrawMap();if(typeof LB!=='undefined'&&typeof lightBudgetInit==='function'){LB.L.length=0;lightBudgetInit();lightBudget(1e9)}});
+console.log('[P3] map loaded',P3.mapStats());
+})();
+
 </script>
 </body>
 </html>
