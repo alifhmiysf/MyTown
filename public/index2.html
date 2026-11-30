@@ -33,17 +33,19 @@ html.touch .tb{display:block}
 #bJump{right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 #bAct{right:calc(98px + env(safe-area-inset-right,0px));bottom:calc(52px + env(safe-area-inset-bottom,0px))}
 #bRun{right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(44px + env(safe-area-inset-bottom,0px));width:52px;height:52px;font-size:16px}
+#bHorse{right:calc(98px + env(safe-area-inset-right,0px));bottom:calc(122px + env(safe-area-inset-bottom,0px))}
+.tb.off{display:none!important}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas><canvas id="gl"></canvas><div id="vig"></div>
-<div class="hud" id="hudL"><div id="hpBar"><div id="hp"></div></div><div class="t" id="crys">🔥 Kristal Api 0/5</div><div class="t" id="dragonInfo"></div></div>
+<div class="hud" id="hudL"><div id="hpBar"><div id="hp"></div></div><div class="t" id="crys">🔥 Kristal Api 0/5</div><div class="t" id="horseInfo">🐎 Kuda Api: terkunci</div><div class="t" id="dragonInfo"></div></div>
 <div class="hud" id="hudR"><div id="clock">08:00</div><div id="money">Rp 0</div></div>
 <div id="ban"></div><div id="prompt"></div>
 <button id="exitBtn">↩ Keluar ke MyTown</button>
-<div id="joy"><div id="knob"></div></div><button class="tb" id="bJump">⇧</button><button class="tb" id="bAct">✋</button><button class="tb" id="bRun">LARI</button>
+<div id="joy"><div id="knob"></div></div><button class="tb" id="bJump">⇧</button><button class="tb" id="bAct">✋</button><button class="tb" id="bRun">LARI</button><button class="tb off" id="bHorse">🐎</button>
 <div id="load"><b style="font:bold 22px sans-serif;color:#ff9a5a">Membangun Dimensi Neraka…</b><p id="loadMsg">Menyusun terrain dan lava</p></div>
-<div id="start"><h1>DIMENSI NERAKA</h1><p id="startMsg"></p><button id="startBtn">MASUK</button><p style="font-size:13px;opacity:.8">WASD / joystick: bergerak · Shift: lari · Spasi: lompat · E: interaksi · Mouse / geser layar: kamera</p></div>
+<div id="start"><h1>DIMENSI NERAKA</h1><p id="startMsg"></p><button id="startBtn">MASUK</button><p style="font-size:13px;opacity:.8">WASD / joystick: bergerak · Shift: lari · Spasi: lompat · E: interaksi · H: panggil Kuda Api · Mouse / geser layar: kamera</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
@@ -58,6 +60,7 @@ if(!T){try{const h=location.hash;if(h.indexOf('#xfer=')===0)T=JSON.parse(decodeU
 const standalone=!T||T.v!==1;if(standalone)T={v:1,name:'Pemain',gender:'m',shirt:'#3fa7ff',money:0,inventory:[],pos:{x:304,z:326,ang:0},worldMin:480,worldDay:0,eggs:[],flags:{}};
 let HELL={visits:0,glitchDone:false,crystals:[],dragonRoars:0};try{Object.assign(HELL,JSON.parse(localStorage.getItem(HKEY)||'{}'))}catch(e){}
 if(T.flags&&T.flags.hell&&Array.isArray(T.flags.hell.crystals)&&!HELL.crystals.length)Object.assign(HELL,T.flags.hell);
+HELL.crystals=[...new Set((Array.isArray(HELL.crystals)?HELL.crystals:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<5))];
 const G={money:Math.max(0,+T.money||0),hp:100,worldMin:+T.worldMin||480,worldDay:+T.worldDay||0,dead:0};
 let soundOn=true;try{soundOn=localStorage.getItem('myTownSound')!=='0'}catch(e){}
 $('money').textContent='Rp '+Math.round(G.money).toLocaleString('id-ID');
@@ -81,7 +84,7 @@ const VOL=[{x:-420,z:-380,r:270,h:190},{x:470,z:-300,r:230,h:160},{x:70,z:560,r:
 const RIV=[[[-330,-250],[-210,-130],[-70,-70],[90,-30],[210,50],[340,40],[470,110]],[[-390,300],[-260,230],[-120,270],[-30,390],[120,440]],[[450,-200],[340,-290],[190,-340],[50,-400],[-90,-470]]];
 const LKS=[{x:210,z:170,rx:95,rz:62},{x:-310,z:190,rx:115,rz:80},{x:-90,z:-390,rx:70,rz:95}];
 const SPAWN={x:0,z:120,r:38,h:14},LAIR={x:-130,z:-300};
-const FLATS=[{x:SPAWN.x,z:SPAWN.z,r:SPAWN.r,h:SPAWN.h,f:.9},{x:-200,z:-180,r:62,h:null,f:.7},{x:LAIR.x,z:LAIR.z,r:75,h:null,f:.7}];
+const FLATS=[{x:SPAWN.x,z:SPAWN.z,r:SPAWN.r,h:SPAWN.h,f:.9},{x:-200,z:-180,r:62,h:null,f:.7},{x:LAIR.x,z:LAIR.z,r:75,h:null,f:.7},{x:-255,z:5,r:36,h:null,f:.9}];
 function segDist(px,pz,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz,t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/l2,0,1);return Math.hypot(px-(a[0]+dx*t),pz-(a[1]+dz*t))}
 const _o={glow:0};
 function hellH(x,z,noFlat){
@@ -92,6 +95,14 @@ function hellH(x,z,noFlat){
  for(const k of LKS){const dd=Math.hypot((x-k.x)/k.rx,(z-k.z)/k.rz);if(dd<1.3)h=lerp(h,LAVA-7,sst(1.2,.55,dd))}
  if(!noFlat)for(const f of FLATS){const d=Math.hypot(x-f.x,z-f.z)/f.r;if(d<1+f.f){const w=1-sst(1,1+f.f,d);h=lerp(h,f.h,w)}}
  h+=sst(630,760,r)*150;return h}
+for(const f of FLATS)if(f.h===null)f.h=Math.max(LAVA+6,hellH(f.x,f.z,true));
+// reruntuhan: cari tanah paling rata & kering di dekat titik awal, lalu ratakan teras di bawahnya supaya objek tidak menembus lereng/lava
+const RUIN_SPOTS=[[-200,-180,1.6],[150,-120,1],[300,260,1],[-300,100,1],[120,330,1],[-100,420,1],[400,-260,1],[-380,-100,1],[-20,-40,.8],[220,420,.8],[-470,260,.8],[40,-560,.8]],CRYS_RUIN=[0,7,6,4,5];
+function siteRange(x,z,rad){const h=hellH(x,z);let mn=h,mx=h;for(let a=0;a<8;a++)for(let k=1;k<=2;k++){const q=hellH(x+Math.cos(a*.7854)*rad*k/2,z+Math.sin(a*.7854)*rad*k/2);if(q<mn)mn=q;if(q>mx)mx=q}return[mn,mx]}
+const RUINS=RUIN_SPOTS.map(([sx,sz,sc])=>{const rad=22*sc,h0=Math.max(LAVA+6,hellH(sx,sz));let best=null;
+ for(let d=0;d<=96;d+=8){const na=d?Math.max(6,Math.round(d*.5)):1;for(let k=0;k<na;k++){const a=k/na*6.2832+d,x=sx+Math.cos(a)*d,z=sz+Math.sin(a)*d;if(Math.hypot(x,z)>RMAX-70)continue;const r=siteRange(x,z,rad);if(r[0]<LAVA+6||r[1]>110)continue;const s=(r[1]-r[0])+d*.1+Math.abs((r[0]+r[1])/2-h0)*.35;if(!best||s<best.s)best={x,z,s}}}
+ return best?{x:best.x,z:best.z,sc}:{x:sx,z:sz,sc}});
+RUINS.forEach((r,i)=>{if(i>0)FLATS.push({x:r.x,z:r.z,r:Math.round(20*r.sc),h:null,f:.9})});
 for(const f of FLATS)if(f.h===null)f.h=Math.max(LAVA+6,hellH(f.x,f.z,true));
 let HG=null;
 function buildTerrain(){
@@ -114,8 +125,10 @@ function buildTerrain(){
  m.onBeforeCompile=sh=>{sh.uniforms.uT=U.t;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float glow;varying float vGlow;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGlow=glow;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vGlow;uniform float uT;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.32,.06)*vGlow*(.75+.25*sin(uT*2.+vGlow*20.));')};
  const me=new THREE.Mesh(g,m);me.receiveShadow=true;me.frustumCulled=false;S.add(me)}
-function groundH(x,z){const fx=(x+HALFW)/CS,fz=(z+HALFW)/CS;if(fx<0||fz<0||fx>=NG-1||fz>=NG-1)return 200;const i=fx|0,j=fz|0,u=fx-i,v=fz-j,k=j*NG+i;return(HG[k]*(1-u)+HG[k+1]*u)*(1-v)+(HG[k+NG]*(1-u)+HG[k+NG+1]*u)*v}
-const inLava=(x,z)=>groundH(x,z)<LAVA+.15;
+function groundH(x,z){const fx=(x+HALFW)/CS,fz=(z+HALFW)/CS;if(fx<0||fz<0||fx>=NG-1||fz>=NG-1)return 200;const i=fx|0,j=fz|0,u=fx-i,v=fz-j,k=j*NG+i,ha=HG[k],hb=HG[k+1],hc=HG[k+NG],hd=HG[k+NG+1];return u+v<=1?ha+u*(hb-ha)+v*(hc-ha):hd+(1-u)*(hc-hd)+(1-v)*(hb-hd)}
+// permukaan lava: bidang lava utama (LAVA) atau kolam kawah gunung (c.y) bila x,z berada di dalam kawah
+function lavaY(x,z){const cr=P.craters;if(cr)for(const c of cr)if((x-c.x)*(x-c.x)+(z-c.z)*(z-c.z)<c.r*c.r)return c.y;return LAVA}
+const inLava=(x,z)=>groundH(x,z)<lavaY(x,z)+.15;
 function landNear(x,z,minH){minH=minH==null?LAVA+3:minH;for(let k=0;k<80;k++){const a=k*2.4,d=k*3,px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(groundH(px,pz)>minH&&Math.hypot(px,pz)<RMAX-30)return{x:px,z:pz}}return{x,z}}
 // ------------------------------------------------------------------ lava (animated shader), sky, particles
 const lavaMat=new THREE.ShaderMaterial({uniforms:{t:U.t,fogC:{value:new THREE.Color(FOGC)},fogR:{value:new THREE.Vector2(70,880)}},fog:false,
@@ -138,7 +151,7 @@ function buildParticles(){
  P.embers=pointsSys(isMobile?160:300,1.4,0,true);P.embV=new Float32Array(P.embers.n*3);for(let i=0;i<P.embers.n;i++)P.embers.pos[i*3+1]=-999;
  P.smoke=pointsSys(isMobile?90:170,34,0,false);P.smA=new Float32Array(P.smoke.n);for(let i=0;i<P.smoke.n;i++){P.smA[i]=rnd();P.smoke.pos[i*3+1]=-999}
  P.fount=pointsSys(isMobile?90:180,3.2,0,true);P.fnV=new Float32Array(P.fount.n*3);P.fnL=new Float32Array(P.fount.n);
- P.fire=pointsSys(260,5.5,0,true);P.fiV=new Float32Array(P.fire.n*3);P.fiL=new Float32Array(P.fire.n);P.fiI=0;for(let i=0;i<P.fire.n;i++)P.fire.pos[i*3+1]=-999}
+ P.fire=pointsSys(isMobile?420:640,8,0,true);P.fiV=new Float32Array(P.fire.n*3);P.fiL=new Float32Array(P.fire.n);P.fiI=0;for(let i=0;i<P.fire.n;i++)P.fire.pos[i*3+1]=-999}
 function updateParticles(dt,t){
  const e=P.embers,cx=C.position.x,cy=C.position.y,cz=C.position.z;
  for(let i=0;i<e.n;i++){const k=i*3;if(e.pos[k+1]<-900||e.pos[k+1]>cy+60||Math.hypot(e.pos[k]-cx,e.pos[k+2]-cz)>90){e.pos[k]=cx+rr(-80,80);e.pos[k+1]=cy+rr(-20,40);e.pos[k+2]=cz+rr(-80,80);P.embV[k]=rr(-1,2);P.embV[k+1]=rr(2,6);P.embV[k+2]=rr(-1,1)}
@@ -150,28 +163,39 @@ function updateParticles(dt,t){
  f.g.attributes.position.needsUpdate=f.g.attributes.color.needsUpdate=true;
  const fi=P.fire;for(let i=0;i<fi.n;i++){const k=i*3;if(P.fiL[i]>0){P.fiL[i]-=dt;fi.pos[k]+=P.fiV[k]*dt;fi.pos[k+1]+=P.fiV[k+1]*dt;fi.pos[k+2]+=P.fiV[k+2]*dt;P.fiV[k+1]+=4*dt;const l=clamp(P.fiL[i]/1.1,0,1);fi.col[k]=l+.1;fi.col[k+1]=l*l*.6;fi.col[k+2]=l*l*l*.1;if(P.fiL[i]<=0)fi.pos[k+1]=-999}}
  fi.g.attributes.position.needsUpdate=fi.g.attributes.color.needsUpdate=true}
-function emitFire(x,y,z,dx,dy,dz,spd,n){const fi=P.fire;for(let q=0;q<n;q++){const i=P.fiI=(P.fiI+1)%fi.n,k=i*3;fi.pos[k]=x;fi.pos[k+1]=y;fi.pos[k+2]=z;const sp=spd*rr(.7,1.15);P.fiV[k]=dx*sp+rr(-3,3);P.fiV[k+1]=dy*sp+rr(-2,3);P.fiV[k+2]=dz*sp+rr(-3,3);P.fiL[i]=rr(.8,1.35)}}
+function emitFire(x,y,z,dx,dy,dz,spd,n,jit){const J=jit||3;const fi=P.fire;for(let q=0;q<n;q++){const i=P.fiI=(P.fiI+1)%fi.n,k=i*3;fi.pos[k]=x;fi.pos[k+1]=y;fi.pos[k+2]=z;const sp=spd*rr(.7,1.15);P.fiV[k]=dx*sp+rr(-J,J);P.fiV[k+1]=dy*sp+rr(-J*.6,J);P.fiV[k+2]=dz*sp+rr(-J,J);P.fiL[i]=rr(.8,1.35)}}
 // ------------------------------------------------------------------ obstacles (ruins, spires) with simple spatial hash
 const OB=new Map(),ok=(cx,cz)=>(cx+200)*1024+(cz+200);
 function addOB(o){const a=Math.floor((o.x0-1)/16),b=Math.floor((o.x1+1)/16),c=Math.floor((o.z0-1)/16),d=Math.floor((o.z1+1)/16);for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const k=ok(i,j);let l=OB.get(k);if(!l)OB.set(k,l=[]);l.push(o)}}
 function pushOut(o,r){let hit=false;const cx=Math.floor(o.x/16),cz=Math.floor(o.z/16);for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){const l=OB.get(ok(i,j));if(!l)continue;for(const b of l){if(o.y>b.y1)continue;const px=clamp(o.x,b.x0,b.x1),pz=clamp(o.z,b.z0,b.z1),dx=o.x-px,dz=o.z-pz,d2=dx*dx+dz*dz;if(d2<r*r){hit=true;if(d2>1e-6){const d=Math.sqrt(d2);o.x=px+dx/d*r;o.z=pz+dz/d*r}else{const m=Math.min(o.x-b.x0,b.x1-o.x,o.z-b.z0,b.z1-o.z);if(m===o.x-b.x0)o.x=b.x0-r;else if(m===b.x1-o.x)o.x=b.x1+r;else if(m===o.z-b.z0)o.z=b.z0-r;else o.z=b.z1+r}}}}return hit}
 const stoneM=new THREE.MeshLambertMaterial({color:0x2c2624}),stone2=new THREE.MeshLambertMaterial({color:0x3a302c}),obsid=new THREE.MeshLambertMaterial({color:0x120d12});
 function wallBox(g,w,h,d,m,x,y,z,ry,solid){const me=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);me.position.set(x,y+h/2,z);me.rotation.y=ry||0;me.castShadow=me.receiveShadow=true;g.add(me);if(solid!==false){const c=Math.abs(Math.cos(ry||0)),s=Math.abs(Math.sin(ry||0)),hw=(w*c+d*s)/2,hd=(w*s+d*c)/2;addOB({x0:x-hw,x1:x+hw,z0:z-hd,z1:z+hd,y1:y+h})}return me}
+function gspan(x,z,r){const g0=groundH(x,z);let mn=g0,mx=g0;for(let a=0;a<4;a++){const q=groundH(x+Math.cos(a*1.5708+.785)*r,z+Math.sin(a*1.5708+.785)*r);if(q<mn)mn=q;if(q>mx)mx=q}return{mn,mx}}
+function groundedBox(g,w,h,d,m,x,z,ry,solid){const c=Math.abs(Math.cos(ry||0)),s=Math.abs(Math.sin(ry||0)),hw=(w*c+d*s)/2,hd=(w*s+d*c)/2,sp=gspan(x,z,Math.max(hw,hd)*.9),base=sp.mn-.45,H=h+(sp.mx-sp.mn)+.45,me=new THREE.Mesh(new THREE.BoxGeometry(w,H,d),m);me.position.set(x,base+H/2,z);me.rotation.y=ry||0;me.castShadow=me.receiveShadow=true;g.add(me);if(solid!==false)addOB({x0:x-hw,x1:x+hw,z0:z-hd,z1:z+hd,y1:base+H});return{base,top:base+H}}
 function buildRuins(){
- const spots=[[-200,-180,1.6],[150,-120,1],[300,260,1],[-300,100,1],[120,330,1],[-100,420,1],[400,-260,1],[-380,-100,1],[-20,-40,.8],[220,420,.8],[-470,260,.8],[40,-560,.8]];
- spots.forEach(([sx,sz,sc],si)=>{const p=landNear(sx,sz,LAVA+5),g=new THREE.Group();S.add(g);const y=groundH(p.x,p.z);
-  const n=Math.round(6+sc*6);for(let i=0;i<n;i++){const a=i/n*6.283,r=(10+rnd()*7)*sc,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,gy=groundH(x,z),h=rr(3,11)*sc;if(gy<LAVA+1)continue;const c=new THREE.Mesh(new THREE.CylinderGeometry(.9*sc,1.1*sc,h,7),i%2?stoneM:stone2);c.position.set(x,gy+h/2-.3,z);c.castShadow=c.receiveShadow=true;g.add(c);addOB({x0:x-1.1*sc,x1:x+1.1*sc,z0:z-1.1*sc,z1:z+1.1*sc,y1:gy+h})}
-  for(let i=0;i<Math.round(4*sc);i++){const a=rnd()*6.28,r=rr(4,20)*sc,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,gy=groundH(x,z);if(gy<LAVA+1)continue;wallBox(g,rr(5,10)*sc,rr(1.5,5)*sc,1.4*sc,i%2?stoneM:stone2,x,gy-.2,z,rnd()*3.1)}
-  if(sc>=1){const ax=p.x,az=p.z,gy=groundH(ax,az);wallBox(g,2.4,10,2.4,stoneM,ax-6,gy-.2,az,0);wallBox(g,2.4,10,2.4,stoneM,ax+6,gy-.2,az,0);wallBox(g,15,2.2,2.6,stone2,ax,gy+9.6,az,0,false)}
-  for(let i=0;i<9;i++){const x=p.x+rr(-14,14)*sc,z=p.z+rr(-14,14)*sc,gy=groundH(x,z);if(gy<LAVA+1)continue;const m=new THREE.Mesh(new THREE.DodecahedronGeometry(rr(.5,1.5),0),stone2);m.position.set(x,gy+.3,z);m.rotation.set(rnd()*3,rnd()*3,0);g.add(m)}
+ P.ruinPos=[];
+ RUINS.forEach((ru,si)=>{const sc=ru.sc,p={x:ru.x,z:ru.z},g=new THREE.Group();S.add(g);const y=groundH(p.x,p.z),placed=[[p.x,p.z,1.6]];
+  const free=(x,z,r)=>{for(const q of placed)if((x-q[0])*(x-q[0])+(z-q[1])*(z-q[1])<(r+q[2])*(r+q[2]))return false;return true};
+  if(sc>=1)placed.push([p.x-6,p.z,2.2],[p.x+6,p.z,2.2]);
+  const ci=CRYS_RUIN.indexOf(si);if(ci>=0){(P.crysSite=P.crysSite||[])[ci]={x:p.x,z:p.z+7};placed.push([p.x,p.z+7,3.4])}
+  const n=Math.round(6+sc*6);
+  for(let i=0;i<n;i++){const a=i/n*6.283,r=(10+rnd()*7)*sc,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,h=rr(3,11)*sc,rad=1.1*sc;if(!free(x,z,rad))continue;const sp=gspan(x,z,rad);if(sp.mn<LAVA+1)continue;const base=sp.mn-.6,H=h+(sp.mx-sp.mn)+.6,c=new THREE.Mesh(new THREE.CylinderGeometry(.9*sc,1.1*sc,H,7),i%2?stoneM:stone2);c.position.set(x,base+H/2,z);c.castShadow=c.receiveShadow=true;g.add(c);placed.push([x,z,rad]);addOB({x0:x-rad,x1:x+rad,z0:z-rad,z1:z+rad,y1:base+H})}
+  for(let i=0,tr=0;i<Math.round(4*sc)&&tr<60;tr++){const a=rnd()*6.28,r=rr(9,19)*sc,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,w=rr(5,10)*sc,h=rr(1.5,5)*sc,ry=rnd()*3.1,dd=1.4*sc,rc=dd*.5+.4,cnt=Math.max(2,Math.ceil(w/dd)),pts=[];
+   for(let k=0;k<cnt;k++){const off=(k/(cnt-1)-.5)*(w-dd);pts.push([x+Math.cos(ry)*off,z-Math.sin(ry)*off])}
+   if(!pts.every(q=>free(q[0],q[1],rc)&&groundH(q[0],q[1])>LAVA+1))continue;
+   groundedBox(g,w,h,dd,i%2?stoneM:stone2,x,z,ry);for(const q of pts)placed.push([q[0],q[1],rc]);i++}
+  if(sc>=1){const a1=groundedBox(g,2.4,10,2.4,stoneM,p.x-6,p.z,0),a2=groundedBox(g,2.4,10,2.4,stoneM,p.x+6,p.z,0),lin=new THREE.Mesh(new THREE.BoxGeometry(15,2.2,2.6),stone2);lin.position.set(p.x,Math.min(a1.top,a2.top)+.9,p.z);lin.castShadow=lin.receiveShadow=true;g.add(lin)}
+  for(let i=0;i<9;i++){const x=p.x+rr(-14,14)*sc,z=p.z+rr(-14,14)*sc,gy=groundH(x,z),rk=rr(.5,1.5);if(gy<LAVA+1||!free(x,z,rk*1.1))continue;const m=new THREE.Mesh(new THREE.DodecahedronGeometry(rk,0),stone2);m.position.set(x,gy+rk*.25,z);m.rotation.set(rnd()*3,rnd()*3,0);g.add(m);placed.push([x,z,rk*1.1])}
   // glowing brazier in each ruin
-  const bz=new THREE.Mesh(new THREE.ConeGeometry(.8,1.6,6),new THREE.MeshBasicMaterial({color:0xff6a1a}));bz.position.set(p.x,y+1.2,p.z);bz.userData.fl=true;g.add(bz);(P.braz=P.braz||[]).push(bz);
-  P.ruinPos=P.ruinPos||[];P.ruinPos.push(p)})}
-function buildSpires(){const n=isMobile?420:800,items=[];for(let i=0;i<n*3&&items.length<n;i++){const x=rr(-RMAX,RMAX),z=rr(-RMAX,RMAX),h=groundH(x,z);if(h<LAVA+2.5||Math.hypot(x-SPAWN.x,z-SPAWN.z)<46)continue;items.push({x,z,h,s:rr(.6,2.6),r:rnd()*6})}
+  const bz=new THREE.Mesh(new THREE.ConeGeometry(.8,1.6,6),new THREE.MeshBasicMaterial({color:0xff6a1a}));bz.position.set(p.x,y+.85,p.z);bz.userData.fl=true;g.add(bz);(P.braz=P.braz||[]).push(bz);
+  P.ruinPos.push(p)})}
+function buildSpires(){const n=isMobile?420:800,items=[],avoid=RUINS.map(r=>[r.x,r.z,26*r.sc+8]);avoid.push([CAVE.x,CAVE.z,48],[LAIR.x,LAIR.z,48]);for(let i=0;i<n*3&&items.length<n;i++){const x=rr(-RMAX,RMAX),z=rr(-RMAX,RMAX),h=groundH(x,z);if(h<lavaY(x,z)+2.5||Math.hypot(x-SPAWN.x,z-SPAWN.z)<46)continue;if(avoid.some(a=>Math.hypot(x-a[0],z-a[1])<a[2]))continue;items.push({x,z,h,s:rr(.6,2.6),r:rnd()*6})}
  const geo=new THREE.ConeGeometry(1.1,1,5);geo.translate(0,.5,0);const im=new THREE.InstancedMesh(geo,obsid,items.length),d=new THREE.Object3D();
- items.forEach((t,i)=>{const ht=t.s*rr(3,9);d.position.set(t.x,t.h-.3,t.z);d.rotation.set(rr(-.12,.12),t.r,rr(-.12,.12));d.scale.set(t.s,ht,t.s);d.updateMatrix();im.setMatrixAt(i,d.matrix);if(ht>3.2)addOB({x0:t.x-t.s*.7,x1:t.x+t.s*.7,z0:t.z-t.s*.7,z1:t.z+t.s*.7,y1:t.h+ht*.6})});im.castShadow=true;im.frustumCulled=false;S.add(im)}
-function buildCrystals(){P.crystals=[];const sites=[[-200,-180],[-380,-100],[400,-260],[120,330],[-100,420]];sites.forEach((s,i)=>{const p=landNear(s[0]+9,s[1]+9,LAVA+5),y=groundH(p.x,p.z),g=new THREE.Group(),cm=new THREE.MeshBasicMaterial({color:0xffa13a});
+ items.forEach((t,i)=>{const ht=t.s*rr(3,9),rb=t.s*.95;let mn=t.h;for(let a=0;a<4;a++){const q=groundH(t.x+Math.cos(a*1.5708)*rb,t.z+Math.sin(a*1.5708)*rb);if(q<mn)mn=q}const base=mn-.4,tot=ht+(t.h-mn)+.4;d.position.set(t.x,base,t.z);d.rotation.set(rr(-.12,.12),t.r,rr(-.12,.12));d.scale.set(t.s,tot,t.s);d.updateMatrix();im.setMatrixAt(i,d.matrix);if(ht>3.2)addOB({x0:t.x-t.s*.7,x1:t.x+t.s*.7,z0:t.z-t.s*.7,z1:t.z+t.s*.7,y1:t.h+ht*.6})});im.castShadow=true;im.frustumCulled=false;S.add(im)}
+function buildCrystals(){P.crystals=[];const sites=[[-200,-180],[-380,-100],[400,-260],[120,330],[-100,420]];sites.forEach((s,i)=>{const p=(P.crysSite&&P.crysSite[i])||landNear(s[0]+9,s[1]+9,LAVA+5),y=groundH(p.x,p.z),g=new THREE.Group(),cm=new THREE.MeshBasicMaterial({color:0xffa13a});
  for(let k=0;k<4;k++){const c=new THREE.Mesh(new THREE.ConeGeometry(.45,1.8+k*.5,5),cm);c.position.set(Math.cos(k*1.6)*.5,.9+k*.2,Math.sin(k*1.6)*.5);c.rotation.z=(k-1.5)*.18;g.add(c)}
+ const bm=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.4,46,10,1,true),new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}));bm.position.y=23;g.add(bm);
+ const rg=new THREE.Mesh(new THREE.RingGeometry(1.8,2.4,24),new THREE.MeshBasicMaterial({color:0xffc060,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.position.y=.15;g.add(rg);
  g.position.set(p.x,y,p.z);S.add(g);P.crystals.push({g,x:p.x,z:p.z,id:i,got:HELL.crystals.includes(i)});if(HELL.crystals.includes(i))g.visible=false})}
 // return portal (stone ring, blue) at the spawn plateau
 function buildReturnPortal(){const g=new THREE.Group(),y=SPAWN.h,px=SPAWN.x,pz=SPAWN.z;
@@ -191,16 +215,26 @@ const K={},tv={x:0,y:0};let yaw=0,pitch=.3,camDist=7.5,shake=0;
 // ------------------------------------------------------------------ audio
 let AC=null,AUD={};
 function audioStart(){if(!soundOn||AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);let b=0;for(let i=0;i<len;i++){b=(b+.02*(Math.random()*2-1))/1.02;d[i]=b*3.5}AUD.buf=buf;
- const src=()=>{const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.start();return s};
- const lg=AC.createGain();lg.gain.value=.5;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=180;src().connect(lp);lp.connect(lg);lg.connect(AC.destination);AUD.lava=lg;
- const wg=AC.createGain();wg.gain.value=.05;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=500;bp.Q.value=.6;const lf=AC.createOscillator(),lfg=AC.createGain();lf.frequency.value=.11;lfg.gain.value=260;lf.connect(lfg);lfg.connect(bp.frequency);lf.start();src().connect(bp);bp.connect(wg);wg.connect(AC.destination);
- const dg=AC.createGain();dg.gain.value=.05;const dl=AC.createBiquadFilter();dl.type='lowpass';dl.frequency.value=200;for(const f of[41,61.5,82]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=Math.random()*10-5;o.connect(dl);o.start()}dl.connect(dg);dg.connect(AC.destination);
- const hg=AC.createGain();hg.gain.value=0;AUD.hum=hg;const hl=AC.createBiquadFilter();hl.type='lowpass';hl.frequency.value=700;for(const f of[110,165.4]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=Math.random()*14-7;o.connect(hl);o.start()}hl.connect(hg);hg.connect(AC.destination)}catch(e){console.warn('audio',e);AC=null}}
+ // Dengung/drone sintetis kontinu (lava, angin, drone, hum portal) DIHAPUS — musik pulau neraka kini hell.mp3. AC hanya untuk efek sesaat (raungan, api, glitch).
+}catch(e){console.warn('audio',e);AC=null}}
 function noiseBurst(dur,f0,f1,vol,type){if(!AC||!AUD.buf)return;const s=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter();s.buffer=AUD.buf;f.type=type||'bandpass';f.Q.value=1.2;const t=AC.currentTime;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+dur*.2);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+dur+.1)}
 function roarSound(vol){if(!AC)return;noiseBurst(2.6,900,120,.5*vol,'bandpass');const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime,tr=AC.createOscillator(),tg=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(38,t+2.4);tr.frequency.value=22;tg.gain.value=.35;tr.connect(tg);tg.connect(g.gain);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.32*vol,t+.35);g.gain.exponentialRampToValueAtTime(.0001,t+2.6);o.connect(g);g.connect(AC.destination);o.start(t);tr.start(t);o.stop(t+2.7);tr.stop(t+2.7)}
 function fireSound(vol){noiseBurst(2.2,2600,500,.28*vol,'lowpass')}
 function glitchSound(){if(!AC)return;const t=AC.currentTime,sh=AC.createWaveShaper(),cu=new Float32Array(256);for(let i=0;i<256;i++){const x=i/128-1;cu[i]=Math.sign(x)*Math.pow(Math.abs(x),.25)}sh.curve=cu;const g=AC.createGain();g.gain.value=.12;sh.connect(g);g.connect(AC.destination);
  const o=AC.createOscillator();o.type='square';o.frequency.setValueAtTime(rr(80,900),t);for(let i=1;i<10;i++)o.frequency.setValueAtTime(rr(60,2400),t+i*.07);o.connect(sh);o.start(t);o.stop(t+.7);noiseBurst(.6,rr(500,5000),rr(100,900),.25,'highpass')}
+// ===== MUSIK PULAU NERAKA: hanya sounds/hell.mp3 (loop) =====
+// (masukhell.mp3 diputar di index.html saat memasuki pulau portal, bukan di sini.)
+const HSND_DIRS=['sounds/','/sounds/','public/sounds/','/public/sounds/','../sounds/'];
+const HELLM={el:null,v:0,retry:0,on:false};
+function hellInit(){if(HELLM.el)return;const el=new Audio();el.loop=true;el.preload='auto';let i=0;
+ el.addEventListener('error',()=>{i++;if(i<HSND_DIRS.length){el.src=HSND_DIRS[i]+'hell.mp3';el.load()}else console.warn('[hell] hell.mp3 tidak ditemukan (dicoba: '+HSND_DIRS.join(', ')+')')});
+ el.addEventListener('playing',()=>console.info('[hell] memutar '+el.currentSrc),{once:true});el.src=HSND_DIRS[0]+'hell.mp3';el.volume=0;HELLM.el=el}
+function hellPlay(){if(!soundOn)return;hellInit();HELLM.on=true;try{const p=HELLM.el.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+// tiap frame: fade-in ke 0.7, coba putar ulang tiap 1 dtk bila browser menahan autoplay
+function hellTick(dt){if(!HELLM.el||!HELLM.on)return;HELLM.v+=(.7-HELLM.v)*Math.min(1,dt*.9);HELLM.el.volume=Math.max(0,Math.min(1,HELLM.v));
+ HELLM.retry-=dt;if(HELLM.el.paused&&!document.hidden&&HELLM.retry<=0){HELLM.retry=1;try{const p=HELLM.el.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}}
+document.addEventListener('visibilitychange',()=>{if(HELLM.el&&document.hidden)HELLM.el.pause()});
+if(soundOn)hellPlay(); // coba langsung saat halaman dibuka; bila ditolak browser, mulai saat tombol MASUK ditekan
 // ------------------------------------------------------------------ DRAGON
 const D={};
 function buildDragon(){
@@ -209,13 +243,16 @@ function buildDragon(){
  const SPH=new THREE.SphereGeometry(1,14,10),CONE=new THREE.ConeGeometry(1,1,6);
  const body=add(g,SPH,skin,0,7.2,0,4.4,3.6,9);add(g,SPH,belly,0,6.2,.8,3.2,2.2,7);
  for(let i=0;i<9;i++)add(g,CONE,dark,0,10.3-Math.abs(i-4)*.12,-7+i*1.9,.5,1.4+(i%2)*.4,.7).rotation.x=-.2;
- // neck chain (5 segments) + head
- const neck=[];let par=g;for(let i=0;i<5;i++){const s=new THREE.Group();s.position.set(0,i===0?8.2:.35,i===0?7.6:2.5);par.add(s);add(s,SPH,skin2,0,0,0,2-i*.17,1.9-i*.15,2.2);const sp=add(s,CONE,dark,0,1.6-i*.1,-.2,.35,1,.5);neck.push(s);par=s}
- const head=new THREE.Group();head.position.set(0,.3,2.6);par.add(head);add(head,SPH,skin,0,0,.8,1.5,1.25,2.4);add(head,SPH,skin2,0,-.15,2.8,1.05,.8,1.6);
- for(const s of[-1,1]){add(head,SPH,eye,s*.95,.55,1.5,.28,.28,.28);const h1=add(head,CONE,bone,s*.8,1.3,.1,.34,2.6,.34);h1.rotation.set(-.9,0,s*.35);const h2=add(head,CONE,bone,s*1.35,.5,.7,.22,1.7,.22);h2.rotation.set(-.4,0,s*1.0)}
- const jaw=new THREE.Group();jaw.position.set(0,-.55,.9);head.add(jaw);add(jaw,SPH,skin,0,-.1,1.7,.95,.5,1.7);for(let i=0;i<5;i++)for(const s of[-1,1])add(jaw,CONE,bone,s*.55,.32,.8+i*.5,.07,.34,.07);
- for(let i=0;i<5;i++)for(const s of[-1,1])add(head,CONE,bone,s*.6,-.5,2+i*.35,.07,.34,.07).rotation.x=Math.PI;
- const mouth=new THREE.Object3D();mouth.position.set(0,-.3,4.2);head.add(mouth);
+ // tiga leher + tiga kepala
+ let par=g;const heads=[];
+ for(const side of[0,-1,1]){const nk=[];par=g;
+  for(let i=0;i<5;i++){const s=new THREE.Group();s.position.set(i===0?side*1.9:0,i===0?8.2:.35,i===0?7.6:2.5);s.userData.sp=side*(i===0?.3:.06);s.rotation.y=s.userData.sp;par.add(s);add(s,SPH,skin2,0,0,0,2-i*.17-(side?.25:0),1.9-i*.15-(side?.2:0),2.2);add(s,CONE,dark,0,1.6-i*.1,-.2,.35,1,.5);nk.push(s);par=s}
+  const hd=new THREE.Group();hd.position.set(0,.3,2.6);par.add(hd);add(hd,SPH,skin,0,0,.8,1.5,1.25,2.4);add(hd,SPH,skin2,0,-.15,2.8,1.05,.8,1.6);
+  for(const s of[-1,1]){add(hd,SPH,eye,s*.95,.55,1.5,.28,.28,.28);const h1=add(hd,CONE,bone,s*.8,1.3,.1,.34,2.6,.34);h1.rotation.set(-.9,0,s*.35);const h2=add(hd,CONE,bone,s*1.35,.5,.7,.22,1.7,.22);h2.rotation.set(-.4,0,s*1.0)}
+  const jw=new THREE.Group();jw.position.set(0,-.55,.9);hd.add(jw);add(jw,SPH,skin,0,-.1,1.7,.95,.5,1.7);for(let i=0;i<5;i++)for(const s of[-1,1])add(jw,CONE,bone,s*.55,.32,.8+i*.5,.07,.34,.07);
+  for(let i=0;i<5;i++)for(const s of[-1,1])add(hd,CONE,bone,s*.6,-.5,2+i*.35,.07,.34,.07).rotation.x=Math.PI;
+  const mo=new THREE.Object3D();mo.position.set(0,-.3,4.2);hd.add(mo);heads.push({neck:nk,head:hd,jaw:jw,mouth:mo,side,ph:side*1.7+1})}
+ const neck=heads[0].neck,head=heads[0].head,jaw=heads[0].jaw,mouth=heads[0].mouth;
  // tail chain (10 segments)
  const tail=[];par=g;for(let i=0;i<10;i++){const s=new THREE.Group();s.position.set(0,i===0?6.6:0,i===0?-8:-3.1);par.add(s);const k=1-i*.085;add(s,SPH,skin,0,0,-1.2,1.5*k,1.4*k,2.4);if(i%2===0)add(s,CONE,dark,0,1.2*k,-1,.35*k,1.1*k,.5*k);tail.push(s);par=s}
  add(par,CONE,bone,0,0,-4,.7,3.2,.5).rotation.x=-Math.PI/2;
@@ -229,10 +266,88 @@ function buildDragon(){
   wings.push({sho,elb,side})}
  // legs
  const legs=[];for(const[lx,lz]of[[2.9,3.8],[-2.9,3.8],[2.7,-3.8],[-2.7,-3.8]]){const hip=new THREE.Group();hip.position.set(lx,5.4,lz);g.add(hip);add(hip,SPH,skin,0,-.6,0,1.1,1.8,1.2);const kn=new THREE.Group();kn.position.set(0,-2.4,.2);hip.add(kn);add(kn,SPH,skin2,0,-1.2,.2,.8,1.6,.9);const ft=add(kn,new THREE.BoxGeometry(1.5,.5,2.4),skin2,0,-2.7,.9);for(const c of[-.5,0,.5])add(kn,CONE,bone,c,-2.8,2.2,.14,.7,.14).rotation.x=Math.PI/2;legs.push({hip,kn})}
- g.scale.setScalar(1);S.add(g);Object.assign(D,{g,neck,head,jaw,tail,wings,legs,mouth,body});
+ g.scale.setScalar(1.6);S.add(g);Object.assign(D,{g,heads,neck,head,jaw,tail,wings,legs,mouth,body});
  const l=new THREE.PointLight(0xff7a2a,0,60);mouth.add(l);D.light=l;
  D.x=LAIR.x;D.z=LAIR.z;D.y=groundH(D.x,D.z);D.heading=0.6;D.state='patrol';D.st=0;D.timer=rr(18,30);D.wp=null;D.alt=0;D.spread=0;D.flap=0;D.cd=0;D.noticed=false;D.pitchT=0;D.roar=0;D.fireT=0;D.vis=1;D.bank=0;D.sp=0}
 const dTmp=new THREE.Vector3(),dTmp2=new THREE.Vector3();
+
+// ------------------------------------------------------------------ KUDA API
+const RIDE={on:false,h:null,x:0,z:0,y:0,ang:0,ph:0,sp:0,fl:[],fb:[],ft:0,unlocked:false,placed:false,jt:'',air:false,lt:0,li:null,chk:1};
+// tes tabrakan lingkaran (x,z,r) terhadap semua rintangan (pilar, dinding, spire, cincin goa)
+function blockedAt(x,z,r,y){const cx=Math.floor(x/16),cz=Math.floor(z/16);for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){const l=OB.get(ok(i,j));if(!l)continue;for(const b of l){if(y!==undefined&&y>b.y1)continue;const px=clamp(x,b.x0,b.x1),pz=clamp(z,b.z0,b.z1);if((x-px)*(x-px)+(z-pz)*(z-pz)<r*r)return true}}return false}
+// titik kamera berada di dalam tanah / di bawah lava / di dalam objek padat?
+function camBlocked(x,y,z){if(y<groundH(x,z)+.55||y<lavaY(x,z)+1)return true;const cx=Math.floor(x/16),cz=Math.floor(z/16);for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){const l=OB.get(ok(i,j));if(!l)continue;for(const b of l)if(y<b.y1+.3&&x>b.x0-.4&&x<b.x1+.4&&z>b.z0-.4&&z<b.z1+.4)return true}return false}
+// permukaan aman: kering, cukup rata, tidak di dalam rintangan, di dalam batas pulau
+function safeGround(x,z,r){if(Math.hypot(x,z)>RMAX-30)return false;const g=groundH(x,z);if(g<lavaY(x,z)+2.5)return false;let mn=g,mx=g;for(let a=0;a<6;a++){const qx=x+Math.cos(a*1.0472)*r,qz=z+Math.sin(a*1.0472)*r,q=groundH(qx,qz);if(q<lavaY(qx,qz)+1.2)return false;if(q<mn)mn=q;if(q>mx)mx=q}return mx-mn<1.8&&!blockedAt(x,z,r+.5)}
+function findHorseSpot(px,pz,dir){const offs=[0,.55,-.55,1.1,-1.1,1.7,-1.7,2.4,-2.4,Math.PI];
+ for(const d of[5,7,9.5,13,18,25])for(const o of offs){const a=dir+o,x=px+Math.sin(a)*d,z=pz+Math.cos(a)*d;if(safeGround(x,z,1.7))return{x,z}}
+ const ls=PL.lastSafe;if(safeGround(ls.x,ls.z,1.2))return{x:ls.x,z:ls.z};
+ return{x:SPAWN.x+9,z:SPAWN.z+12}}
+function buildHorse(){if(RIDE.h)return;const g=new THREE.Group();g.rotation.order='YXZ';const bm=new THREE.MeshLambertMaterial({color:0x1c0b08,emissive:0x5a1204}),fm=new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}),fm2=new THREE.MeshBasicMaterial({color:0xffd060,transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}),SPH=new THREE.SphereGeometry(1,10,8),CONE=new THREE.ConeGeometry(1,1,6);
+ const add=(p,geo,m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=m===bm;p.add(o);return o};
+ add(g,SPH,bm,0,1.75,0,.62,.62,1.45);add(g,SPH,bm,0,1.8,-.95,.6,.62,.7);
+ const neck=new THREE.Group();neck.position.set(0,2.1,1.05);neck.rotation.x=.75;g.add(neck);add(neck,SPH,bm,0,.55,0,.3,.7,.35);
+ const head=new THREE.Group();head.position.set(0,1.2,.1);head.rotation.x=-.15;neck.add(head);add(head,SPH,bm,0,0,.3,.24,.26,.6);for(const s of[-1,1]){add(head,SPH,fm2,s*.16,.1,.1,.06,.06,.06);add(head,CONE,bm,s*.12,.3,-.1,.07,.3,.07)}
+ for(let i=0;i<6;i++){const f=add(neck,CONE,i%2?fm:fm2,0,.2+i*.2,-.28,.16,.55+(i%3)*.15,.16);f.rotation.x=-.5;RIDE.fl.push(f)}
+ for(let i=0;i<4;i++){const f=add(g,CONE,i%2?fm:fm2,0,1.9-i*.1,-1.45-i*.35,.22-i*.03,.9+i*.2,.22-i*.03);f.rotation.x=-1.9;RIDE.fl.push(f)}
+ RIDE.fb=RIDE.fl.map(f=>f.scale.y);
+ const legs=[];for(const[lx,lz]of[[.32,.85],[-.32,.85],[.32,-.85],[-.32,-.85]]){const hp=new THREE.Group();hp.position.set(lx,1.45,lz);g.add(hp);add(hp,new THREE.CylinderGeometry(.13,.09,1.45,6),bm,0,-.72,0,1,1,1);add(hp,SPH,fm,0,-1.45,.04,.15,.1,.18);legs.push(hp)}
+ const li=new THREE.PointLight(0xff6a20,0,22);S.add(li);RIDE.li=li;g.visible=false;S.add(g);RIDE.h=g;RIDE.legs=legs;RIDE.neck=neck}
+function placeHorse(x,z){RIDE.x=x;RIDE.z=z;RIDE.y=groundH(x,z);RIDE.ang=Math.atan2(PL.x-x,PL.z-z);RIDE.sp=0;RIDE.placed=true;RIDE.air=false;if(RIDE.h)RIDE.h.visible=RIDE.unlocked;emitFire(x,RIDE.y+.6,z,0,1,0,6,26,4);if(AC)noiseBurst(.4,1800,500,.1,'lowpass')}
+function unlockHorse(announce){RIDE.unlocked=true;buildHorse();if(!RIDE.placed){const s=findHorseSpot(PL.x,PL.z,yaw);placeHorse(s.x,s.z)}RIDE.h.visible=true;updHorse();if(announce)banner('KUDA API TERBUKA','Kuda muncul di dekatmu · E: naik · H: panggil',4600)}
+// panggil / respawn kuda di dekat pemain (tombol H atau tombol 🐎 di layar sentuh)
+function callHorse(){if(glitch.active||G.dead||exiting||!started)return;if(!RIDE.unlocked){banner('KUDA API TERKUNCI','Kumpulkan minimal 3 Kristal Api ('+HELL.crystals.length+'/5)',2600);return}if(RIDE.on){banner('KUDA API','Kamu sedang menunggang · E: turun',1800);return}const s=findHorseSpot(PL.x,PL.z,yaw);placeHorse(s.x,s.z);updHorse();banner('KUDA API DIPANGGIL','Dekati kuda lalu tekan E untuk naik',2200)}
+function mountHorse(){if(RIDE.on||!RIDE.unlocked||!RIDE.h)return;RIDE.on=true;PL.x=RIDE.x;PL.z=RIDE.z;PL.y=RIDE.y;PL.vy=0;PL.ang=RIDE.ang;RIDE.sp=0;RIDE.jt='';RIDE.air=false;banner('KUDA API','Shift: berlari · Spasi: lompat (lari + lompat = lompat jauh) · E: turun',3000);updHorse()}
+function dismount(){if(!RIDE.on)return;let hx=PL.x,hz=PL.z;if(!safeGround(hx,hz,1.2)){const s=findHorseSpot(PL.x,PL.z,PL.ang);hx=s.x;hz=s.z}
+ RIDE.on=false;RIDE.x=hx;RIDE.z=hz;RIDE.y=groundH(hx,hz);RIDE.ang=PL.ang;RIDE.sp=0;RIDE.jt='';RIDE.air=false;
+ const fx=Math.sin(RIDE.ang),fz=Math.cos(RIDE.ang),rx=-fz,rz=fx,cand=[[rx,rz,2.3],[-rx,-rz,2.3],[-fx,-fz,2.8],[fx,fz,2.8],[rx,rz,3.6],[-rx,-rz,3.6]];let px=hx,pz=hz;
+ for(const q of cand){const x=hx+q[0]*q[2],z=hz+q[1]*q[2];if(groundH(x,z)>lavaY(x,z)+1&&!blockedAt(x,z,.7)){px=x;pz=z;break}}
+ PL.x=px;PL.z=pz;PL.y=groundH(px,pz);PL.vy=0;updHorse()}
+// kuda yang tidak ditunggangi bertindak sebagai rintangan kecil (dua lingkaran sepanjang badan)
+function horseBlock(o){if(RIDE.on||!RIDE.unlocked||!RIDE.h||!RIDE.h.visible||o.y>RIDE.y+2.6)return;const fx=Math.sin(RIDE.ang),fz=Math.cos(RIDE.ang);for(const k of[-.85,.85]){const cx=RIDE.x+fx*k,cz=RIDE.z+fz*k,dx=o.x-cx,dz=o.z-cz,d=Math.hypot(dx,dz),R=1.2;if(d<R&&d>1e-4){o.x=cx+dx/d*R;o.z=cz+dz/d*R}}}
+function updHorse(){const e=$('horseInfo'),n=HELL.crystals.length;let t;if(!RIDE.unlocked)t='🐎 Kuda Api: terkunci · butuh '+Math.max(0,3-n)+' kristal lagi';else if(RIDE.on)t='🐎 Menunggang Kuda Api · E: turun';else t='🐎 Kuda Api siap · '+Math.round(Math.hypot(PL.x-RIDE.x,PL.z-RIDE.z))+' m · H / tombol 🐎: panggil';if(e&&e.textContent!==t)e.textContent=t;const b=$('bHorse');if(b)b.classList.toggle('off',!RIDE.unlocked)}
+function horseUpdate(dt,t){if(!RIDE.h)return;const H=RIDE.h,on=RIDE.on;
+ if(on){RIDE.sp=lerp(RIDE.sp,Math.hypot(PL.x-RIDE.x,PL.z-RIDE.z)/Math.max(dt,1e-3),Math.min(1,dt*8));RIDE.x=PL.x;RIDE.z=PL.z;RIDE.y=PL.y;RIDE.ang=PL.ang}
+ else{RIDE.sp=lerp(RIDE.sp,0,Math.min(1,dt*8));RIDE.y=groundH(RIDE.x,RIDE.z)}
+ if(!RIDE.unlocked){H.visible=false;if(RIDE.li)RIDE.li.intensity=0;return}
+ H.visible=true;
+ const gnd=Math.max(groundH(PL.x,PL.z),lavaY(PL.x,PL.z)+.15),air=on&&PL.y>gnd+.35;
+ if(on&&RIDE.air&&!air){RIDE.lt=.24;shake=Math.max(shake,.1);for(let k=0;k<4;k++)emitFire(PL.x+rr(-.8,.8),PL.y+.2,PL.z+rr(-.8,.8),0,1,0,3.5,3,1.6)}
+ RIDE.air=air;RIDE.lt=Math.max(0,RIDE.lt-dt);if(on&&!air&&PL.vy<=0)RIDE.jt='';
+ const far=RIDE.jt==='far',sp=Math.min(RIDE.sp,40),gal=sp>13,A=Math.min(.95,sp*.05);RIDE.ph+=dt*sp*(gal?1.05:1.7);
+ const bob=air||sp<1?0:Math.abs(Math.sin(RIDE.ph*(gal?.5:1)))*.08*Math.min(1,sp/8),dip=RIDE.lt>0?Math.sin(RIDE.lt/.24*Math.PI)*.16:0;
+ H.position.set(RIDE.x,RIDE.y+bob-dip,RIDE.z);H.rotation.y=RIDE.ang;
+ const pit=air?clamp(-PL.vy*(far?.009:.014),-.26,.26):(gal?Math.sin(RIDE.ph)*.04:0);H.rotation.x=lerp(H.rotation.x,pit,Math.min(1,dt*12));
+ RIDE.legs.forEach((l,i)=>{const fr=i<2;let tg;if(air)tg=far?(fr?-1.15:1):(fr?-.7:.45);else tg=Math.sin(RIDE.ph+(fr?0:(gal?.9:Math.PI))+(i%2?(gal?.4:Math.PI):0))*A;l.rotation.x=lerp(l.rotation.x,tg,Math.min(1,dt*(air?16:30)))});
+ RIDE.neck.rotation.x=.75+Math.sin(t*1.3)*.03+(air?-.2:0)+(gal&&!air?Math.sin(RIDE.ph)*.05:0);
+ RIDE.fl.forEach((f,i)=>{f.scale.y=RIDE.fb[i]*(.8+.4*Math.sin(t*14+i*1.7)+Math.min(.5,sp*.02))});
+ if(RIDE.li){RIDE.li.position.set(RIDE.x,RIDE.y+2,RIDE.z);RIDE.li.intensity=1.1+Math.sin(t*9)*.25}
+ if(on){const lean=air?.05:((gal||far)?.14:0);hm.g.position.y=PL.y+1.28+bob-dip;hm.g.rotation.x=lerp(hm.g.rotation.x,lean+pit*.4,Math.min(1,dt*8));
+  hm.legL.rotation.x=hm.legR.rotation.x=-.5;hm.legL.rotation.z=-.5;hm.legR.rotation.z=.5;hm.armL.rotation.x=hm.armR.rotation.x=-.95;hm.armL.rotation.z=.12;hm.armR.rotation.z=-.12;
+  RIDE.ft-=dt;if(sp>3&&!air&&RIDE.ft<=0){RIDE.ft=gal?.04:.07;RIDE.legs[(Math.random()*4)|0].getWorldPosition(dTmp);emitFire(dTmp.x,RIDE.y+.25,dTmp.z,0,1,0,3,1,1.2)}}}
+// ------------------------------------------------------------------ GOA API (Hell Island)
+const CAVE={x:-255,z:5,r:20,wh:7,gap:.24,y:undefined,fl:[],li:[],seen:false};
+function buildCave(){const y=CAVE.y=FLATS[3].h,r=CAVE.r,ent=Math.atan2(SPAWN.z-CAVE.z,SPAWN.x-CAVE.x),thE=Math.PI/2-ent,g=new THREE.Group();g.position.set(CAVE.x,y,CAVE.z);S.add(g);CAVE.ent=ent;
+ const rock=new THREE.MeshLambertMaterial({color:0x3a2e2a,flatShading:true,side:THREE.DoubleSide}),rock2=new THREE.MeshLambertMaterial({color:0x241a18,flatShading:true}),flm=new THREE.MeshBasicMaterial({color:0xffa030,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}),pole=new THREE.MeshLambertMaterial({color:0x4a3220}),glow=new THREE.SpriteMaterial({map:SOFT,color:0xff9a40,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.8});
+ const noisy=(geo,k)=>{const p=geo.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),yy=p.getY(i),z=p.getZ(i),f=1+k*fbm(x*.25+CAVE.x*.1,z*.25+yy*.2,2);p.setX(i,x*f);p.setZ(i,z*f)}geo.computeVertexNormals();return geo};
+ const wall=noisy(new THREE.CylinderGeometry(r,r,CAVE.wh,36,3,true,thE+CAVE.gap,Math.PI*2-CAVE.gap*2),.14);const wm=new THREE.Mesh(wall,rock);wm.position.y=CAVE.wh/2;wm.receiveShadow=true;g.add(wm);
+ const Rs=r*1.3,dome=noisy(new THREE.SphereGeometry(Rs,28,10,0,Math.PI*2,0,1.0),.1),dm=new THREE.Mesh(dome,rock);dm.position.y=CAVE.wh-Rs*Math.cos(1.0);g.add(dm);
+ const floor=new THREE.Mesh(new THREE.CircleGeometry(r*.97,28),new THREE.MeshLambertMaterial({color:0x2a201c}));floor.rotation.x=-Math.PI/2;floor.position.y=.08;floor.receiveShadow=true;g.add(floor);
+ const yc=CAVE.wh-Rs*Math.cos(1.0),hAt=ro=>yc+Math.sqrt(Math.max(0,Rs*Rs-ro*ro));
+ for(let i=0;i<14;i++){const a=i*2.4,ro=rr(3,r*.85),x=Math.cos(a)*ro,z=Math.sin(a)*ro,up=i%2;const c=new THREE.Mesh(new THREE.ConeGeometry(rr(.4,.9),rr(1.6,3.2),5),rock2);if(up){c.position.set(x,1,z)}else{c.position.set(x,hAt(ro)-1.4,z);c.rotation.x=Math.PI}g.add(c)}
+ const torch=(x,z,big)=>{const t=new THREE.Group();t.position.set(x,0,z);const p=new THREE.Mesh(new THREE.CylinderGeometry(.08,.11,1.9,6),pole);p.position.y=.95;t.add(p);const f=new THREE.Mesh(new THREE.ConeGeometry(.28*(big?1.5:1),.9*(big?1.5:1),6),flm);f.position.y=2.2;f.userData.by=f.scale.y;t.add(f);CAVE.fl.push(f);const s=new THREE.Sprite(glow);s.position.y=2.3;s.scale.setScalar(big?6:4);t.add(s);g.add(t)};
+ for(let k=0;k<7;k++){const a=ent+Math.PI+(k-3)*.75;torch(Math.cos(a)*(r-1.2),Math.sin(a)*(r-1.2))}
+ for(const sd of[-1,1]){const a=ent+sd*(CAVE.gap+.09),px=Math.cos(a)*(r+.4),pz=Math.sin(a)*(r+.4);const pl2=new THREE.Mesh(new THREE.CylinderGeometry(1.3,2,9,7),rock2);pl2.position.set(px,4.5,pz);g.add(pl2);torch(Math.cos(a)*(r+2.6),Math.sin(a)*(r+2.6),true)}
+ for(const [lx,lz] of[[0,0],[Math.cos(ent+Math.PI)*8,Math.sin(ent+Math.PI)*8]]){const l=new THREE.PointLight(0xff9a50,1.5,34);l.position.set(lx,5,lz);g.add(l);CAVE.li.push(l)}
+ // peti harta di ujung goa
+ const ca=ent+Math.PI,cx=Math.cos(ca)*(r-3.5),cz=Math.sin(ca)*(r-3.5),chest=new THREE.Mesh(new THREE.BoxGeometry(1.6,1,1),new THREE.MeshLambertMaterial({color:0x5a3a1c}));chest.position.set(cx,.55,cz);chest.rotation.y=-ca+Math.PI/2;g.add(chest);
+ const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.45,0),new THREE.MeshBasicMaterial({color:0xff4a2a}));gem.position.set(cx,2,cz);gem.visible=!HELL.cave;g.add(gem);CAVE.gem=gem;CAVE.chx=CAVE.x+cx;CAVE.chz=CAVE.z+cz;
+ // collision: cincin kotak kecil di luar dinding, celah pintu dibiarkan terbuka
+ for(let k=0;k<40;k++){const th=k/40*Math.PI*2;if(Math.abs(adf(th-thE))<CAVE.gap+.05)continue;const x=CAVE.x+Math.sin(th)*(r+1),z=CAVE.z+Math.cos(th)*(r+1);addOB({x0:x-1.6,x1:x+1.6,z0:z-1.6,z1:z+1.6,y1:y+9})}
+ CAVE.g=g}
+function caveUpdate(t){if(CAVE.y===undefined)return;for(const f of CAVE.fl)f.scale.y=f.userData.by*(.8+.4*Math.sin(t*13+f.position.x*3));CAVE.li.forEach((l,i)=>l.intensity=1.5+Math.sin(t*9+i*2)*.25);
+ if(!CAVE.seen&&Math.hypot(PL.x-CAVE.x,PL.z-CAVE.z)<45){CAVE.seen=true;banner('GOA API','Cahaya obor menyala dari dalam goa…',3000)}}
+function lootChest(){if(HELL.cave)return;HELL.cave=1;G.money+=500000;$('money').textContent='Rp '+Math.round(G.money).toLocaleString('id-ID');if(CAVE.gem)CAVE.gem.visible=false;banner('HARTA GOA API','Peti kuno berisi Rp 500.000',3400);persist();if(AC)noiseBurst(.5,2000,6000,.12,'highpass')}
 function dragonPickWp(){for(let k=0;k<40;k++){const a=rnd()*6.28,r=rr(40,190),x=LAIR.x+Math.cos(a)*r,z=LAIR.z+Math.sin(a)*r;if(groundH(x,z)>LAVA+4&&Math.hypot(x,z)<RMAX-60)return{x,z}}return{x:LAIR.x,z:LAIR.z}}
 function setState(s,t){D.state=s;D.st=0;if(t!=null)D.timer=t}
 function dragonStartRoar(){if(D.state==='roar')return;D.prev=D.state;setState('roar',2.6);D.roarFired=false}
@@ -252,12 +367,11 @@ function dragonUpdate(dt,t){
  case 'roar':{D.roar=Math.min(1,D.st*3);if(!D.roarFired&&D.st>.5){D.roarFired=true;const v=clamp(1.2-dist/500,.15,1.2);roarSound(v);shake=Math.max(shake,clamp(1-dist/320,0,1)*1.1);banner('GRAUUUUUR!','Sang naga mengaum…',1800)}
   turn(Math.atan2(dxp,dzp),.7);if(D.st>2.6){D.roar=0;setState(D.prev==='fly'?'fly':'patrol',D.prev==='fly'?12:rr(10,20));D.cd=4}break}
  case 'fire':{turn(Math.atan2(dxp,dzp),.8);D.roar=.7;if(D.st<.4){D.fireStart=false}
-  if(D.st>.5&&D.st<3.1){if(!D.fireStart){D.fireStart=true;fireSound(clamp(1.2-dist/500,.2,1))}D.mouth.getWorldPosition(dTmp);D.head.getWorldDirection(dTmp2);emitFire(dTmp.x,dTmp.y,dTmp.z,dTmp2.x,dTmp2.y-.08,dTmp2.z,42,6);D.light.intensity=2.4+Math.random();
-   // cone damage on the player
-   const vx=px-dTmp.x,vz=pz-dTmp.z,vy=PL.y+1-dTmp.y,L=Math.hypot(vx,vy,vz);if(L<70&&L>1){const dot=(vx*dTmp2.x+vy*dTmp2.y+vz*dTmp2.z)/L;if(dot>.93)damage(30*dt,'api')}}else D.light.intensity=0;
+  if(D.st>.5&&D.st<3.1){if(!D.fireStart){D.fireStart=true;fireSound(clamp(1.2-dist/500,.2,1))}let hit=0;for(const H of D.heads){H.mouth.getWorldPosition(dTmp);H.head.getWorldDirection(dTmp2);emitFire(dTmp.x,dTmp.y,dTmp.z,dTmp2.x,dTmp2.y-.1,dTmp2.z,58,3,5);const vx=px-dTmp.x,vz=pz-dTmp.z,vy=PL.y+1-dTmp.y,L=Math.hypot(vx,vy,vz);if(L<95&&L>1&&(vx*dTmp2.x+vy*dTmp2.y+vz*dTmp2.z)/L>.9)hit=1}D.light.intensity=2.4+Math.random();if(hit)damage(30*dt,'api')}else D.light.intensity=0;
   if(D.st>3.6){D.light.intensity=0;D.roar=0;D.cd=7;setState(dist<150?'chase':'patrol',12)}break}
- case 'takeoff':{wantSpread=1;flapAmp=.9;flapRate=7;rise=1;D.alt=Math.min(70,D.alt+dt*26);speed=D.alt>20?14:3;D.flyTo=D.flyTo||(()=>{const a=rnd()*6.28,r=rr(260,520);return{x:Math.cos(a)*r,z:Math.sin(a)*r}})();turn(Math.atan2(D.flyTo.x-D.x,D.flyTo.z-D.z),.5);if(D.alt>=69){setState('fly',rr(14,22))}break}
+ case 'takeoff':{D.circle=undefined;wantSpread=1;flapAmp=.9;flapRate=7;rise=1;D.alt=Math.min(70,D.alt+dt*26);speed=D.alt>20?14:3;D.flyTo=D.flyTo||(()=>{const a=rnd()*6.28,r=rr(260,520);return{x:Math.cos(a)*r,z:Math.sin(a)*r}})();turn(Math.atan2(D.flyTo.x-D.x,D.flyTo.z-D.z),.5);if(D.alt>=69){setState('fly',rr(14,22))}break}
  case 'fly':{wantSpread=1;flapAmp=.55+.35*Math.max(0,Math.sin(t*.9));flapRate=4.5;D.alt=lerp(D.alt,68+Math.sin(t*.3)*8,dt*.6);speed=30;D.timer-=dt;
+  if(D.circle===undefined)D.circle=Math.random()<.65;if(D.circle){D.orb=(D.orb||0)+dt*.2;D.flyTo={x:px+Math.cos(D.orb)*150,z:pz+Math.sin(D.orb)*150};if(D.st>7&&D.cd<=0&&Math.random()<dt*.07){D.circle=false;D.flyTo={x:px+(px-D.x)*.5,z:pz+(pz-D.z)*.5}}}else if(!D.circle&&D.st>12&&dist<400&&Math.random()<dt*.15)D.circle=true;
   const tg=D.flyTo||{x:0,z:0};if(Math.hypot(tg.x-D.x,tg.z-D.z)<60||D.timer<0){D.flyTo=null;if(D.timer<0||D.st>8){setState('land',5)}else{const a=rnd()*6.28,r=rr(200,500);D.flyTo={x:Math.cos(a)*r,z:Math.sin(a)*r}}}
   turn(Math.atan2((D.flyTo||tg).x-D.x,(D.flyTo||tg).z-D.z),.45);
   if(dist<95&&D.cd<=0&&!G.dead&&D.st>2){D.cd=14;if(Math.random()<.5)dragonStartRoar();else{setState('fire',3.6)}}break}
@@ -274,17 +388,16 @@ function dragonUpdate(dt,t){
  for(const w of D.wings){const s=w.side,fl=Math.sin(D.flap),ex=lerp(.2,1,D.spread);w.sho.scale.set(ex,1,ex);w.sho.rotation.z=s*(lerp(-.55,0,D.spread)+fl*flapAmp);w.sho.rotation.y=s*lerp(.75,0,D.spread);w.elb.rotation.z=s*(Math.sin(D.flap-.9)*flapAmp*.55-.2*(1-D.spread))}
  const wlk=D.sp>1&&!flying?D.sp/6:0,bob=Math.sin(t*2.6)*.12*Math.min(1,wlk);D.body.position.y=7.2+bob;
  D.legs.forEach((l,i)=>{const ph=t*2.6*(wlk||0)+(i%2?Math.PI:0)+(i>1?Math.PI*.5:0);l.hip.rotation.x=flying?-.9:Math.sin(ph)*.45*Math.min(1,wlk);l.kn.rotation.x=flying?1.1:Math.max(0,Math.cos(ph))*.5*Math.min(1,wlk)});
- const look=clamp(adf(Math.atan2(dxp,dzp)-D.heading),-1.1,1.1)*(dist<260?1:.2);D.neck.forEach((n,i)=>{n.rotation.y=lerp(n.rotation.y,look/5+Math.sin(t*.7+i)*.04,dt*3);n.rotation.x=lerp(n.rotation.x,-.12-D.roar*.12+(D.state==='roar'?-.06:0)+Math.sin(t*1.1+i*.6)*.03,dt*3)});
- D.jaw.rotation.x=lerp(D.jaw.rotation.x,D.roar*.75,dt*8);
+ const look=clamp(adf(Math.atan2(dxp,dzp)-D.heading),-1.1,1.1)*(dist<260?1:.2);D.heads.forEach((H,hi)=>{H.neck.forEach((n,i)=>{n.rotation.y=lerp(n.rotation.y,n.userData.sp+look/5*(hi?.6:1)+Math.sin(t*.7+i+H.ph)*.05*(hi?2:1),dt*3);n.rotation.x=lerp(n.rotation.x,-.12-D.roar*.12+(D.state==='roar'?-.06:0)+Math.sin(t*1.1+i*.6+H.ph)*.04*(hi?1.8:1),dt*3)});H.jaw.rotation.x=lerp(H.jaw.rotation.x,hi?Math.max(D.roar*.75,Math.max(0,Math.sin(t*.8+H.ph*2)-.7)*1.8):D.roar*.75,dt*8)});
  D.tail.forEach((s,i)=>{s.rotation.y=Math.sin(t*(1.3+D.sp*.05)-i*.55)*(.1+Math.min(.12,D.sp*.01))+(-D.bank*.25)});
  D.head.visible=true;
  // collide body with the player (ground only)
- if(!flying&&D.alt<3){const o={x:PL.x,z:PL.z,y:PL.y},dx=o.x-D.x,dz=o.z-D.z,d=Math.hypot(dx,dz);if(d<8.5&&d>.01){PL.x=D.x+dx/d*8.5;PL.z=D.z+dz/d*8.5}}
+ if(!flying&&D.alt<3){const o={x:PL.x,z:PL.z,y:PL.y},dx=o.x-D.x,dz=o.z-D.z,d=Math.hypot(dx,dz);const RB=8.5*D.g.scale.x;if(d<RB&&d>.01){PL.x=D.x+dx/d*RB;PL.z=D.z+dz/d*RB}}
  D.dist=dist}
 // ------------------------------------------------------------------ HUD helpers / player damage / respawn
 let banT=0;function banner(h,s,d){const b=$('ban');b.innerHTML=h+(s?'<small>'+s+'</small>':'');b.style.opacity=1;clearTimeout(banT);banT=setTimeout(()=>b.style.opacity=0,d||2600)}
 function damage(n,src){if(G.dead||glitch.active)return;G.hp=Math.max(0,G.hp-n);$('vig').style.opacity=Math.min(1,.4+n*2);clearTimeout(damage.t);damage.t=setTimeout(()=>$('vig').style.opacity=0,160);if(G.hp<=0){G.dead=3;banner(src==='lava'?'TERBAKAR LAVA':'TERBAKAR API NAGA','Kamu bangkit kembali di portal…',2800)}}
-function respawn(){G.hp=100;G.dead=0;PL.x=SPAWN.x;PL.z=SPAWN.z+14;PL.y=SPAWN.h;PL.vy=0;PL.ang=Math.PI;yaw=0;D.cd=8;D.noticed=false;if(D.state==='fire'||D.state==='chase')setState('patrol',15)}
+function respawn(){if(RIDE.on)dismount();G.hp=100;G.dead=0;PL.x=SPAWN.x;PL.z=SPAWN.z+14;PL.y=SPAWN.h;PL.vy=0;PL.ang=Math.PI;yaw=0;D.cd=8;D.noticed=false;if(D.state==='fire'||D.state==='chase')setState('patrol',15)}
 // ------------------------------------------------------------------ interaction + exit
 let nearAct=null;
 function ret(){const out=Object.assign({},T,{v:1,t:Date.now(),from:'index2.html',money:Math.round(G.money),worldMin:G.worldMin,worldDay:G.worldDay,hell:{visits:HELL.visits,glitchDone:HELL.glitchDone,crystals:HELL.crystals,dragonRoars:HELL.dragonRoars}});out.flags=Object.assign({},T.flags||{},{hell:out.hell});return out}
@@ -295,20 +408,29 @@ function exitWorld(){if(exiting)return;exiting=true;persist(true);banner('PORTAL
  setTimeout(()=>{try{localStorage.removeItem(TKEY)}catch(e){}location.href='index.html'+hash},950)}
 let exiting=false;
 function act(){if(glitch.active||G.dead||exiting)return;if(nearAct){nearAct.fn();return}}
-$('exitBtn').onclick=()=>{if(confirm('Kembali ke MyTown? Progresmu (uang, inventori, posisi) akan disimpan.'))exitWorld()};
+$('exitBtn').onclick=()=>{if(RIDE.on)dismount();if(confirm('Kembali ke MyTown? Progresmu (uang, inventori, posisi) akan disimpan.'))exitWorld()};
 $('prompt').addEventListener('pointerdown',e=>{e.preventDefault();act()});
 function updateInteract(){nearAct=null;if(G.dead||glitch.active)return;
- if(Math.hypot(PL.x-P.portal.x,PL.z-P.portal.z)<6.5)nearAct={t:'Kembali ke MyTown (portal)',fn:exitWorld};
- for(const c of P.crystals)if(!c.got&&Math.hypot(PL.x-c.x,PL.z-c.z)<3.2)nearAct={t:'Ambil Kristal Api',fn:()=>{c.got=true;c.g.visible=false;HELL.crystals.push(c.id);G.money+=1000000;$('money').textContent='Rp '+Math.round(G.money).toLocaleString('id-ID');updCrys();banner('KRISTAL API','+Rp 1.000.000',2400);persist();if(AC)noiseBurst(.5,2000,6000,.12,'highpass')}};
+ if(RIDE.on)nearAct={t:'Turun dari Kuda Api',fn:dismount};else if(Math.hypot(PL.x-P.portal.x,PL.z-P.portal.z)<6.5)nearAct={t:'Kembali ke MyTown (portal)',fn:exitWorld};
+ for(const c of P.crystals)if(!c.got&&Math.hypot(PL.x-c.x,PL.z-c.z)<3.6)nearAct={t:'Ambil Kristal Api',fn:()=>collectCrystal(c)};
+ if(!nearAct&&RIDE.unlocked&&!RIDE.on&&RIDE.h&&Math.hypot(PL.x-RIDE.x,PL.z-RIDE.z)<4.2)nearAct={t:'Naiki Kuda Api',fn:mountHorse};if(!nearAct&&!HELL.cave&&CAVE.chx!==undefined&&Math.hypot(PL.x-CAVE.chx,PL.z-CAVE.chz)<3.4)nearAct={t:'Buka peti kuno',fn:lootChest};
  const p=$('prompt');if(nearAct){p.textContent='['+(isMobile?'✋':'E')+']  '+nearAct.t;p.style.display='block'}else p.style.display='none'}
-const updCrys=()=>$('crys').textContent='🔥 Kristal Api '+HELL.crystals.length+'/5';
+const ARR=['↑','↗','→','↘','↓','↙','←','↖'];
+const updCrys=()=>{const n=HELL.crystals.length;let t='🔥 Kristal Api '+n+'/5';if(n>=5)t+=' · SELESAI';else{let b=1e9,bc=null;for(const c of P.crystals||[])if(!c.got){const d=Math.hypot(PL.x-c.x,PL.z-c.z);if(d<b){b=d;bc=c}}if(bc){const rel=adf(Math.atan2(bc.x-PL.x,bc.z-PL.z)-yaw);t+=' · terdekat '+Math.round(b)+' m '+ARR[((Math.round(-rel/(Math.PI/4))%8)+8)%8]}}$('crys').textContent=t};
+function collectCrystal(c){if(c.got||HELL.crystals.includes(c.id))return;c.got=true;c.g.visible=false;HELL.crystals.push(c.id);G.money+=1000000;$('money').textContent='Rp '+Math.round(G.money).toLocaleString('id-ID');
+ const n=HELL.crystals.length,just=n>=3&&!RIDE.unlocked;emitFire(c.x,groundH(c.x,c.z)+1.2,c.z,0,1,0,9,28,5);if(just)unlockHorse(false);updCrys();updHorse();
+ if(n>=5)banner('SELESAI','Kelima Kristal Api terkumpul · +Rp 1.000.000'+(just?' · Kuda Api terbuka':''),4600);
+ else if(just)banner('KUDA API TERBUKA','Kristal '+n+'/5 · Kuda muncul di dekatmu · E: naik · H: panggil',4800);
+ else banner('KRISTAL API '+n+'/5','+Rp 1.000.000',2400);
+ persist();if(AC)noiseBurst(.5,2000,6000,.12,'highpass')}
 // ------------------------------------------------------------------ input
-addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();if(e.repeat)return;K[e.code]=true;if(e.code==='KeyE')act();if(e.code==='Space')jump()});
-addEventListener('keyup',e=>{K[e.code]=false});
+addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();K.ShiftAny=e.shiftKey;if(e.repeat)return;K[e.code]=true;if(e.code==='KeyE')act();if(e.code==='KeyH')callHorse();if(e.code==='Space')jump()});
+addEventListener('keyup',e=>{K[e.code]=false;K.ShiftAny=e.shiftKey});
+const clearKeys=()=>{for(const k in K)K[k]=false;tv.x=tv.y=0};addEventListener('blur',clearKeys);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys()});
 function look(dx,dy){yaw-=dx*.0042;pitch=clamp(pitch+dy*.0042,-.35,1.2)}
 let dragging=false,lx=0,ly=0;
 cv.addEventListener('click',()=>{if(!isMobile&&!glitch.active&&document.pointerLockElement!==cv)cv.requestPointerLock&&cv.requestPointerLock()});
-document.addEventListener('mousemove',e=>{if(glitch.active)return;if(document.pointerLockElement===cv)look(e.movementX*.6,e.movementY*.6)});
+document.addEventListener('mousemove',e=>{K.ShiftAny=e.shiftKey;if(glitch.active)return;if(document.pointerLockElement===cv)look(e.movementX*.6,e.movementY*.6)});
 cv.addEventListener('wheel',e=>{camDist=clamp(camDist+e.deltaY*.01,3,14)},{passive:true});
 let joyId=null,lookId=null;const jb=$('joy'),kn=$('knob');
 addEventListener('touchstart',e=>{for(const t of e.changedTouches){const r=jb.getBoundingClientRect();if(joyId===null&&t.clientX>=r.left-30&&t.clientX<=r.right+30&&t.clientY>=r.top-30&&t.clientY<=r.bottom+30&&t.target.id!=='bJump'&&t.target.id!=='bAct'){joyId=t.identifier;mv(t)}else if(lookId===null&&t.clientX>innerWidth*.35&&!(t.target.id&&t.target.id.startsWith('b'))&&t.target.id!=='exitBtn'&&t.target.id!=='prompt'){lookId=t.identifier;lx=t.clientX;ly=t.clientY}}},{passive:true});
@@ -316,8 +438,9 @@ function mv(t){const r=jb.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r
 addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier===joyId)mv(t);else if(t.identifier===lookId&&!glitch.active){look((t.clientX-lx)*1.1,(t.clientY-ly)*1.1);lx=t.clientX;ly=t.clientY}}},{passive:true});
 const tend=e=>{for(const t of e.changedTouches){if(t.identifier===joyId){joyId=null;tv.x=tv.y=0;kn.style.transform=''}if(t.identifier===lookId)lookId=null}};addEventListener('touchend',tend);addEventListener('touchcancel',tend);
 const press=(id,fn)=>{const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn(true)});el.addEventListener('pointerup',e=>fn(false));el.addEventListener('pointerleave',e=>fn(false))};
-press('bJump',d=>{if(d)jump()});press('bAct',d=>{if(d)act()});press('bRun',d=>{K.run=d});
-function jump(){if(glitch.active||G.dead||exiting)return;if(PL.y<=groundH(PL.x,PL.z)+.15)PL.vy=8.2}
+press('bJump',d=>{if(d)jump()});press('bAct',d=>{if(d)act()});press('bRun',d=>{K.run=d});press('bHorse',d=>{if(d)callHorse()});
+function jump(){if(glitch.active||G.dead||exiting)return;const gnd=Math.max(groundH(PL.x,PL.z),RIDE.on?lavaY(PL.x,PL.z)+.15:-1e9);if(PL.y>gnd+.25)return;
+ if(RIDE.on){if(PL.run){RIDE.jt='far';PL.vy=13}else{RIDE.jt='high';PL.vy=16.2}}else PL.vy=8.2}
 // ------------------------------------------------------------------ glitch (visual-only "world crash") — never stops the page or the loop
 const glitch={active:false,t:0,dur:5.6,full:true},gl=$('gl'),gx=gl.getContext('2d');
 function startGlitch(full){glitch.active=true;glitch.t=0;glitch.full=full;glitch.dur=full?5.6:1.4;gl.style.display='block';glitch.nextSnd=0}
@@ -334,7 +457,7 @@ function glitchFrame(dt){glitch.t+=dt;const t=glitch.t,k=t/glitch.dur,w=gl.width
  shake=Math.max(shake,I*.9);glitch.nextSnd-=dt;if(I>.15&&glitch.nextSnd<=0){glitch.nextSnd=.12+Math.random()*.2;glitchSound()}
  if(t>=glitch.dur){glitch.active=false;gl.style.display='none';gx.clearRect(0,0,w,h);cs.filter='';cs.transform='';if(glitch.full){HELL.glitchDone=true;persist();banner('DIMENSI NERAKA','Dunia ini stabil… untuk sekarang.',3400);setTimeout(()=>{D.cd=0},0)}}}
 // ------------------------------------------------------------------ main loop
-let last=0,tAcc=0,saveT=0,started=false,introDragon=false,camP=new THREE.Vector3();
+let last=0,tAcc=0,saveT=0,started=false,introDragon=false,camP=new THREE.Vector3(),camK=1;
 function frame(now){requestAnimationFrame(frame);if(!started)return;const dt=Math.max(0,Math.min(.05,(now-last)/1000||0));last=now;tAcc+=dt;U.t.value=tAcc;
  // world clock continues (same speed as MyTown: 1440 real seconds per game day)
  const pm=G.worldMin;G.worldMin=(G.worldMin+dt*1440/1440)%1440;if(G.worldMin<pm)G.worldDay++;const h=Math.floor(G.worldMin/60),m=Math.floor(G.worldMin%60),ck=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');if($('clock').textContent!==ck)$('clock').textContent=ck;
@@ -342,20 +465,32 @@ function frame(now){requestAnimationFrame(frame);if(!started)return;const dt=Mat
  if(G.dead>0){G.dead-=dt;if(G.dead<=0)respawn()}
  // movement (identical convention to MyTown: forward = (sin yaw, cos yaw))
  if(!locked&&!G.dead&&!exiting){const fw=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-tv.y,rt=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+tv.x;
-  const mx=fw*Math.sin(yaw)-rt*Math.cos(yaw),mz=fw*Math.cos(yaw)+rt*Math.sin(yaw),l=Math.hypot(mx,mz),moving=l>.05,wantRun=!!(K.ShiftLeft||K.ShiftRight||K.run||Math.hypot(tv.x,tv.y)>.92);
-  PL.run=wantRun&&moving&&PL.stam>.02;PL.stam=clamp(PL.stam+(PL.run?-dt/8:dt/4),0,1);const sp=PL.run?9.5:4.3;
-  if(moving){const n=Math.min(1,l)/l;PL.x+=mx*n*sp*dt;PL.z+=mz*n*sp*dt;PL.ang+=adf(Math.atan2(mx,mz)-PL.ang)*Math.min(1,dt*12);PL.t+=dt*sp*(PL.run?1.7:2.6);PL.amp=Math.min(1,PL.amp+dt*6)}else PL.amp=Math.max(0,PL.amp-dt*6)}
- const o={x:PL.x,z:PL.z,y:PL.y};pushOut(o,.45);PL.x=o.x;PL.z=o.z;const rr2=Math.hypot(PL.x,PL.z);if(rr2>RMAX){PL.x*=RMAX/rr2;PL.z*=RMAX/rr2}
- const gy=groundH(PL.x,PL.z);PL.vy-=22*dt;PL.y+=PL.vy*dt;if(PL.y<gy){PL.y=gy;PL.vy=0}
- if(PL.y<=gy+.2&&gy<LAVA+.15&&!G.dead){damage(45*dt,'lava');if(PL.vy===0)PL.vy=5}
- else if(gy>LAVA+.6&&PL.y<=gy+.2&&!G.dead){PL.lastSafe.x=PL.x;PL.lastSafe.z=PL.z}
+  const mx=fw*Math.sin(yaw)-rt*Math.cos(yaw),mz=fw*Math.cos(yaw)+rt*Math.sin(yaw),l=Math.hypot(mx,mz),moving=l>.05,wantRun=!!(K.ShiftLeft||K.ShiftRight||K.ShiftAny||K.run||Math.hypot(tv.x,tv.y)>.92);
+  PL.run=wantRun&&moving;const gnd0=Math.max(groundH(PL.x,PL.z),RIDE.on?lavaY(PL.x,PL.z)+.15:-1e9),inAir=PL.y>gnd0+.4;
+  let sp=RIDE.on?(PL.run?24:11):(PL.run?9.5:4.3);if(RIDE.on&&inAir&&RIDE.jt==='far')sp=36;
+  if(moving){const n=Math.min(1,l)/l;PL.x+=mx*n*sp*dt;PL.z+=mz*n*sp*dt;PL.ang+=adf(Math.atan2(mx,mz)-PL.ang)*Math.min(1,dt*(RIDE.on?7:12));PL.t+=dt*sp*(PL.run?1.75:2.6);PL.amp=Math.min(1,PL.amp+dt*6)}else PL.amp=Math.max(0,PL.amp-dt*6)}
+ else{PL.run=false;PL.amp=Math.max(0,PL.amp-dt*6)}
+ const o={x:PL.x,z:PL.z,y:PL.y};pushOut(o,RIDE.on?1.4:.45);horseBlock(o);PL.x=o.x;PL.z=o.z;const rr2=Math.hypot(PL.x,PL.z);if(rr2>RMAX){PL.x*=RMAX/rr2;PL.z*=RMAX/rr2}
+ let gy=groundH(PL.x,PL.z);const lvY=lavaY(PL.x,PL.z);if(RIDE.on&&gy<lvY+.15)gy=lvY+.15;PL.vy-=22*dt;PL.y+=PL.vy*dt;if(PL.y<gy||(PL.vy<=0&&PL.y-gy<.6)){PL.y=gy;PL.vy=0}
+ if(PL.y<=gy+.2&&gy<lvY+.15&&!G.dead){damage(45*dt,'lava');if(PL.vy===0)PL.vy=5}
+ else if(gy>lvY+.6&&PL.y<=gy+.2&&!G.dead){PL.lastSafe.x=PL.x;PL.lastSafe.z=PL.z}
  G.hp=Math.min(100,G.hp+(G.dead?0:dt*1.2));$('hp').style.width=G.hp+'%';
- hm.g.position.set(PL.x,PL.y,PL.z);hm.g.rotation.y=PL.ang;const sw=Math.sin(PL.t)*.8*PL.amp,air=PL.y>gy+.3;hm.legL.rotation.x=air?.5:sw;hm.legR.rotation.x=air?-.3:-sw;hm.armL.rotation.x=air?-1.2:-sw*.9;hm.armR.rotation.x=air?-1.2:sw*.9;hm.g.rotation.z=G.dead>0?1.4:0;
+ PL.rb=lerp(PL.rb||0,PL.run&&PL.amp>.3?1:0,Math.min(1,dt*9));const rb=PL.rb,air=PL.y>gy+.3,sw=Math.sin(PL.t)*PL.amp*lerp(.8,1.2,rb);
+ hm.g.position.set(PL.x,PL.y+(air?0:Math.abs(Math.sin(PL.t))*.1*rb*PL.amp),PL.z);hm.g.rotation.y=PL.ang;if(!RIDE.on)hm.g.rotation.x=lerp(hm.g.rotation.x,air?.08:.2*rb,Math.min(1,dt*10));
+ hm.legL.rotation.x=air?.5:sw;hm.legR.rotation.x=air?-.3:-sw;hm.armL.rotation.x=air?-1.2:-sw*.9-.55*rb;hm.armR.rotation.x=air?-1.2:sw*.9-.55*rb;hm.legL.rotation.z=hm.legR.rotation.z=hm.armL.rotation.z=hm.armR.rotation.z=0;hm.g.rotation.z=G.dead>0?1.4:0;
+ horseUpdate(dt,tAcc);caveUpdate(tAcc);if((RIDE.chk-=dt)<=0){RIDE.chk=2;if(RIDE.unlocked&&!RIDE.on&&RIDE.h&&(groundH(RIDE.x,RIDE.z)<lavaY(RIDE.x,RIDE.z)+2||blockedAt(RIDE.x,RIDE.z,.7))){const s=findHorseSpot(PL.x,PL.z,yaw);placeHorse(s.x,s.z)}}
+ if((updCrys.t=(updCrys.t||0)-dt)<=0){updCrys.t=.2;updCrys();updHorse()}
  // dragon
  dragonUpdate(dt,tAcc);const dd=Math.round(D.dist||0);$('dragonInfo').textContent=D.state==='fly'||D.state==='takeoff'?'🐉 terbang · '+dd+' m':'🐉 '+dd+' m · '+({patrol:'berpatroli',chase:'mengejar',roar:'mengaum',fire:'menyemburkan api',land:'mendarat'}[D.state]||'');
  if(!introDragon&&HELL.glitchDone&&!glitch.active&&tAcc>6){introDragon=true;if(D.state==='patrol'&&D.dist>200){D.flyTo={x:SPAWN.x+rr(-60,60),z:SPAWN.z+rr(-60,60)};setState('takeoff',3.2);D.alt=Math.max(D.alt,2)}}
  // camera (third person, with terrain clearance and shake)
- const tx=PL.x,ty=PL.y+2.1,tz=PL.z,cp=Math.cos(pitch);let cx=tx-Math.sin(yaw)*cp*camDist,cy=ty+Math.sin(pitch)*camDist,cz=tz-Math.cos(yaw)*cp*camDist;const cg=groundH(cx,cz)+1;if(cy<cg)cy=cg;
+ const cD=camDist+(RIDE.on?3.5:0),tx=PL.x,tz=PL.z,ty=Math.max(PL.y+2.1+(RIDE.on?1.1:0),lavaY(PL.x,PL.z)+2.2),cp=Math.cos(pitch),inCave=CAVE.y!==undefined&&Math.hypot(PL.x-CAVE.x,PL.z-CAVE.z)<CAVE.r-1;let cx=tx-Math.sin(yaw)*cp*cD,cy=ty+Math.sin(pitch)*cD,cz=tz-Math.cos(yaw)*cp*cD;
+ if(inCave){const dx=cx-CAVE.x,dz=cz-CAVE.z,d=Math.hypot(dx,dz),m=CAVE.r-2;if(d>m){cx=CAVE.x+dx/d*m;cz=CAVE.z+dz/d*m}cy=Math.min(cy,CAVE.y+CAVE.wh+3)}
+ cy=Math.max(cy,groundH(cx,cz)+1,lavaY(cx,cz)+1.3);
+ // kamera tidak boleh menembus tanah, permukaan lava, atau objek padat: majukan titik kamera ke arah pemain bila terhalang
+ let kk=1;if(!inCave)for(let i=1;i<=18;i++){const f=i/18;if(camBlocked(tx+(cx-tx)*f,ty+(cy-ty)*f,tz+(cz-tz)*f)){kk=Math.max(0,(i-1)/18-.03);break}}
+ camK=kk<camK?kk:Math.min(kk,camK+dt*2.2);cx=tx+(cx-tx)*camK;cy=ty+(cy-ty)*camK;cz=tz+(cz-tz)*camK;
+ const camLen=Math.hypot(cx-tx,cy-ty,cz-tz);hm.g.visible=camLen>1.7;if(RIDE.on&&RIDE.h)RIDE.h.visible=camLen>2.6;
  shake=Math.max(0,shake-dt*1.4);const sk=shake*.5;C.position.set(cx+(Math.random()-.5)*sk,cy+(Math.random()-.5)*sk,cz+(Math.random()-.5)*sk);C.lookAt(tx,ty,tz);
  sun.position.set(PL.x-160,PL.y+110,PL.z-120);sun.target.position.set(PL.x,PL.y,PL.z);
  updateParticles(dt,tAcc);updateInteract();
@@ -363,6 +498,7 @@ function frame(now){requestAnimationFrame(frame);if(!started)return;const dt=Mat
  for(const c of P.crystals)if(!c.got){c.g.rotation.y=tAcc*1.2;c.g.position.y=groundH(c.x,c.z)+Math.sin(tAcc*2+c.id)*.25}
  P.portal.ring.rotation.z=tAcc*.4;P.clouds.forEach((c,i)=>{c.position.x+=dt*(4+i%3);if(c.position.x>1200)c.position.x=-1200});
  P.sky.position.copy(C.position);
+ hellTick(dt);
  if(AUD.hum){const pd=Math.hypot(PL.x-P.portal.x,PL.z-P.portal.z);AUD.hum.gain.setTargetAtTime(.04*sst(60,6,pd),AC.currentTime,.3);AUD.lava.gain.setTargetAtTime(.35+.25*(gy<LAVA+6?1:0),AC.currentTime,.4)}
  saveT+=dt;if(saveT>4){saveT=0;persist()}
  R.render(S,C);if(glitch.active)glitchFrame(dt)}
@@ -372,17 +508,17 @@ function boot(){
  (async()=>{
   await step('Menyusun terrain dan lava…',()=>{buildTerrain();buildLava();buildSky()});
   await step('Menyalakan api dan abu…',()=>{buildParticles()});
-  await step('Membangun reruntuhan dan batu obsidian…',()=>{buildRuins();buildSpires();buildCrystals();buildReturnPortal()});
+  await step('Membangun reruntuhan dan batu obsidian…',()=>{buildRuins();buildSpires();buildCrystals();buildReturnPortal();buildCave();buildHorse();if(HELL.crystals.length>=3)unlockHorse(false)});
   await step('Membangunkan sang naga…',()=>{buildDragon()});
-  hm=makeHuman(T.shirt,T.gender);S.add(hm.g);updCrys();
+  hm=makeHuman(T.shirt,T.gender);hm.g.rotation.order='YXZ';S.add(hm.g);updCrys();updHorse();
   HELL.visits++;persist();
   $('load').style.display='none';$('startMsg').textContent=standalone?'Dibuka langsung tanpa portal — progres MyTown tidak terhubung.':'Selamat datang, '+(T.name||'Pemain')+'. Uang, inventori, dan posisimu aman.';
   $('start').style.display='flex';
-  $('startBtn').onclick=()=>{$('start').style.display='none';audioStart();if(AC&&AC.state==='suspended')AC.resume();PL.x=SPAWN.x;PL.z=SPAWN.z+14;yaw=0;started=true;last=performance.now();startGlitch(!HELL.glitchDone);const e=document.documentElement;if(!isMobile)setTimeout(()=>cv.requestPointerLock&&cv.requestPointerLock(),100)};
+  $('startBtn').onclick=()=>{$('start').style.display='none';audioStart();hellPlay();if(AC&&AC.state==='suspended')AC.resume();PL.x=SPAWN.x;PL.z=SPAWN.z+14;yaw=0;started=true;last=performance.now();startGlitch(!HELL.glitchDone);const e=document.documentElement;if(!isMobile)setTimeout(()=>cv.requestPointerLock&&cv.requestPointerLock(),100)};
   requestAnimationFrame(frame);
  })()}
 addEventListener('beforeunload',()=>{if(started)persist()});
-window.__hell={G,HELL,D,PL,groundH,hellH,T,get started(){return started}};
+window.__hell={G,HELL,D,PL,groundH,hellH,T,RIDE,CAVE,P,K,act,jump,pushOut,setState,callHorse,mountHorse,dismount,findHorseSpot,safeGround,blockedAt,OB,lavaY,camBlocked,collectCrystal,RUINS,get nearAct(){return nearAct},get started(){return started}};
 boot();
 })();
 </script>
