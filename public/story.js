@@ -47,7 +47,7 @@ if(mainMode){
   if(W3.flags.enteredPortal&&!d.prolog6){S.pending6=1;save()} // prolog6 diputar di dimensi (index2.html) agar tidak terpotong perpindahan halaman
   if(!d.end&&W3.flags.dragonEvt==='done'&&typeof HOME!=='undefined'&&pl.x>HOME.x0&&pl.x<HOME.x1&&pl.z>HOME.z0&&pl.z<HOME.z1&&!pl.car)play('end')});
 }else{ // halaman dimensi (index2.html)
- const go=()=>{if(!S.done.prolog6){play('prolog6');setInterval(()=>tick(.25),250)}};
+ const go=()=>{if(!S.done.prolog6){play('prolog6');const iv=setInterval(()=>{tick(.25);if(!cur&&!queue.length&&gapT<=0)clearInterval(iv)},250)}}; // timer berhenti sendiri setelah narasi selesai/gagal
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(go,1500));else setTimeout(go,1500);
 }
 })();

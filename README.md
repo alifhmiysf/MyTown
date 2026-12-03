@@ -8,7 +8,7 @@
    npm start
 4. Buka http://localhost:3000, isi nama, lalu MULAI.
 
-Jalankan `npm test` untuk memeriksa sintaks script game dan endpoint halaman utama.
+Jalankan `npm test` untuk menguji join room dan pemulihan presence setelah koneksi terputus.
 
 ## Bermain bersama teman
 - Satu WiFi: teman buka alamat "Satu WiFi" yang tampil di terminal (contoh http://192.168.1.5:3000).
@@ -16,6 +16,8 @@ Jalankan `npm test` untuk memeriksa sintaks script game dan endpoint halaman uta
   - Cara cepat: install ngrok, jalankan `ngrok http 3000`, kirim link https-nya ke teman.
   - Cara tetap: upload folder ini ke Render / Railway / Fly.io (jenis "Web Service Node", start command `npm start`).
 - Setiap pemain mengisi nama dan KODE ROOM YANG SAMA.
+- Server mempertahankan presence pemain yang terputus selama 90 detik agar dapat reconnect dengan identitas yang sama. Durasi dapat diubah lewat `ROOM_GRACE_MS` (milidetik).
+- Room disimpan di memori satu proses Node.js. Restart server menghapus room aktif; deployment multi-instance memerlukan shared state/sticky routing dan belum didukung oleh konfigurasi ini.
 
 ## Gameplay
 - Cari paket uang di kota dan selesaikan misi untuk mendapatkan bonus.
