@@ -48,6 +48,7 @@ html.touch .tb{display:block}
 <div id="joy"><div id="knob"></div></div><button class="tb" id="bJump">⇧</button><button class="tb" id="bAct">✋</button><button class="tb" id="bRun">LARI</button><button class="tb off" id="bHorse">🐎</button>
 <div id="load"><b style="font:bold 22px sans-serif;color:#ff9a5a">Membangun Dimensi Neraka…</b><p id="loadMsg">Menyusun terrain dan lava</p></div>
 <div id="start"><h1>DIMENSI NERAKA</h1><p id="startMsg"></p><button id="startBtn">MASUK</button><p style="font-size:13px;opacity:.8">WASD / joystick: bergerak · Shift: lari · Spasi: lompat · E: interaksi · H: panggil Kuda Api · Mouse / geser layar: kamera</p></div>
+<script src="mytown-perf.js"></script>
 <script src="mytown-secret-progress.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -55,7 +56,9 @@ html.touch .tb{display:block}
 'use strict';
 if(typeof THREE==='undefined'){document.getElementById('loadMsg').textContent='Gagal memuat three.js dari cdnjs. Periksa koneksi internet lalu muat ulang.';return}
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{let t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t)},adf=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const isMobile=matchMedia('(pointer:coarse)').matches;if(isMobile||navigator.maxTouchPoints>0)document.documentElement.classList.add('touch');
+const isMobile=matchMedia('(pointer:coarse)').matches;
+/* MyTown-PERF: tier grafis dari mytown-perf.js (0 Tinggi, 1 Sedang, 2 Rendah). PQ(tinggi, nilaiMobile, rendah) */
+const MTP=window.MT_PERF||{tier:0},PQ=(h,m,l)=>{if(MTP.tier>=2)return l;if(isMobile)return m;if(MTP.tier<1)return h;const v=h+(m-h)*.5;return Number.isInteger(h)&&Number.isInteger(m)?Math.round(v):v};if(isMobile||navigator.maxTouchPoints>0)document.documentElement.classList.add('touch');
 // ------------------------------------------------------------------ transfer data (from index.html portal)
 const TKEY='myTownP3Transfer',RKEY='myTownP3Return',HKEY='myTownHell';
 let T=null;try{T=JSON.parse(localStorage.getItem(TKEY)||'null')}catch(e){}
@@ -70,13 +73,13 @@ const G={money:Math.max(0,+T.money||0),hp:100,worldMin:+T.worldMin||480,worldDay
 let soundOn=true;try{soundOn=localStorage.getItem('myTownSound')!=='0'}catch(e){}
 $('money').textContent='Rp '+Math.round(G.money).toLocaleString('id-ID');
 // ------------------------------------------------------------------ renderer / scene
-const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:!isMobile,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio||1,isMobile?1.5:2));R.shadowMap.enabled=true;
-const S=new THREE.Scene(),FOGC=0x3a0b06;S.background=new THREE.Color(0x2a0705);S.fog=new THREE.Fog(FOGC,70,isMobile?620:880);
+const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:!isMobile&&MTP.tier<2,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio||1,isMobile?1.5:[2,1.5,1][MTP.tier]));R.shadowMap.enabled=true;
+const S=new THREE.Scene(),FOGC=0x3a0b06;S.background=new THREE.Color(0x2a0705);S.fog=new THREE.Fog(FOGC,70,PQ(880,620,500));
 const C=new THREE.PerspectiveCamera(65,1,.2,2600);S.add(C);
 function resize(){const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);R.setSize(w,h,false);C.aspect=w/h;C.fov=C.aspect<.7?78:65;C.updateProjectionMatrix();$('gl').width=w;$('gl').height=h}
 addEventListener('resize',resize);resize();
 const hemi=new THREE.HemisphereLight(0xff7a45,0x2a0a06,.85);S.add(hemi);
-const sun=new THREE.DirectionalLight(0xff8a50,1.05);sun.castShadow=true;const SM=isMobile?1024:2048;sun.shadow.mapSize.set(SM,SM);Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:520});sun.shadow.bias=-.0008;S.add(sun,sun.target);
+const sun=new THREE.DirectionalLight(0xff8a50,1.05);sun.castShadow=true;const SM=(isMobile?1024:[2048,2048,1024][MTP.tier]);sun.shadow.mapSize.set(SM,SM);Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:520});sun.shadow.bias=-.0008;S.add(sun,sun.target);
 const U={t:{value:0}};
 // ------------------------------------------------------------------ noise
 const ih=(x,y)=>{let n=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return(n>>>0)/4294967296};
@@ -84,7 +87,7 @@ const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),u=x-xi,v=y-yi,a=u*u*(3-
 const fbm=(x,y,o)=>{let a=.5,f=1,s=0,n=0;for(let i=0;i<o;i++){s+=a*vn(x*f+i*17.3,y*f-i*9.1);n+=a;a*=.5;f*=2.03}return s/n};
 let _s=90210;const rnd=()=>{_s=(Math.imul(_s,1664525)+1013904223)>>>0;return _s/4294967296},rr=(a,b)=>a+rnd()*(b-a);
 // ------------------------------------------------------------------ world layout
-const LAVA=2,HALFW=800,CS=isMobile?6:5,NG=Math.round(2*HALFW/CS)+1,RMAX=715;
+const LAVA=2,HALFW=800,CS=PQ(5,6,8),NG=Math.round(2*HALFW/CS)+1,RMAX=715;
 const VOL=[{x:-420,z:-380,r:270,h:190},{x:470,z:-300,r:230,h:160},{x:70,z:560,r:210,h:140}];
 const RIV=[[[-330,-250],[-210,-130],[-70,-70],[90,-30],[210,50],[340,40],[470,110]],[[-390,300],[-260,230],[-120,270],[-30,390],[120,440]],[[450,-200],[340,-290],[190,-340],[50,-400],[-90,-470]]];
 const LKS=[{x:210,z:170,rx:95,rz:62},{x:-310,z:190,rx:115,rz:80},{x:-90,z:-390,rx:70,rz:95}];
@@ -155,10 +158,10 @@ function pointsSys(n,size,color,blend){const g=new THREE.BufferGeometry(),pos=ne
  const m=new THREE.PointsMaterial({size,map:SOFT,vertexColors:true,transparent:true,depthWrite:false,blending:blend?THREE.AdditiveBlending:THREE.NormalBlending,sizeAttenuation:true});const p=new THREE.Points(g,m);p.frustumCulled=false;S.add(p);return{p,pos,col,n,g,m}}
 const P={};
 function buildParticles(){
- P.embers=pointsSys(isMobile?160:300,1.4,0,true);P.embV=new Float32Array(P.embers.n*3);for(let i=0;i<P.embers.n;i++)P.embers.pos[i*3+1]=-999;
- P.smoke=pointsSys(isMobile?90:170,34,0,false);P.smA=new Float32Array(P.smoke.n);for(let i=0;i<P.smoke.n;i++){P.smA[i]=rnd();P.smoke.pos[i*3+1]=-999}
- P.fount=pointsSys(isMobile?90:180,3.2,0,true);P.fnV=new Float32Array(P.fount.n*3);P.fnL=new Float32Array(P.fount.n);
- P.fire=pointsSys(isMobile?420:640,8,0,true);P.fiV=new Float32Array(P.fire.n*3);P.fiL=new Float32Array(P.fire.n);P.fiT=new Float32Array(P.fire.n);P.fiI=0;for(let i=0;i<P.fire.n;i++)P.fire.pos[i*3+1]=-999}
+ P.embers=pointsSys(PQ(300,160,100),1.4,0,true);P.embV=new Float32Array(P.embers.n*3);for(let i=0;i<P.embers.n;i++)P.embers.pos[i*3+1]=-999;
+ P.smoke=pointsSys(PQ(170,90,60),34,0,false);P.smA=new Float32Array(P.smoke.n);for(let i=0;i<P.smoke.n;i++){P.smA[i]=rnd();P.smoke.pos[i*3+1]=-999}
+ P.fount=pointsSys(PQ(180,90,60),3.2,0,true);P.fnV=new Float32Array(P.fount.n*3);P.fnL=new Float32Array(P.fount.n);
+ P.fire=pointsSys(PQ(640,420,260),8,0,true);P.fiV=new Float32Array(P.fire.n*3);P.fiL=new Float32Array(P.fire.n);P.fiT=new Float32Array(P.fire.n);P.fiI=0;for(let i=0;i<P.fire.n;i++)P.fire.pos[i*3+1]=-999}
 function updateParticles(dt,t){
  const e=P.embers,cx=C.position.x,cy=C.position.y,cz=C.position.z;
  for(let i=0;i<e.n;i++){const k=i*3;if(e.pos[k+1]<-900||e.pos[k+1]>cy+60||Math.hypot(e.pos[k]-cx,e.pos[k+2]-cz)>90){e.pos[k]=cx+rr(-80,80);e.pos[k+1]=cy+rr(-20,40);e.pos[k+2]=cz+rr(-80,80);P.embV[k]=rr(-1,2);P.embV[k+1]=rr(2,6);P.embV[k+2]=rr(-1,1)}
@@ -196,7 +199,7 @@ function buildRuins(){
   // glowing brazier in each ruin
   const bz=new THREE.Mesh(new THREE.ConeGeometry(.8,1.6,6),new THREE.MeshBasicMaterial({color:0x4fb8ff}));bz.position.set(p.x,y+.85,p.z);bz.userData.fl=true;g.add(bz);(P.braz=P.braz||[]).push(bz);
   P.ruinPos.push(p)})}
-function buildSpires(){const n=isMobile?420:800,items=[],avoid=RUINS.map(r=>[r.x,r.z,26*r.sc+8]);avoid.push([CAVE.x,CAVE.z,48],[LAIR.x,LAIR.z,48]);for(let i=0;i<n*3&&items.length<n;i++){const x=rr(-RMAX,RMAX),z=rr(-RMAX,RMAX),h=groundH(x,z);if(h<lavaY(x,z)+2.5||Math.hypot(x-SPAWN.x,z-SPAWN.z)<46)continue;if(avoid.some(a=>Math.hypot(x-a[0],z-a[1])<a[2]))continue;items.push({x,z,h,s:rr(.6,2.6),r:rnd()*6})}
+function buildSpires(){const n=PQ(800,420,300),items=[],avoid=RUINS.map(r=>[r.x,r.z,26*r.sc+8]);avoid.push([CAVE.x,CAVE.z,48],[LAIR.x,LAIR.z,48]);for(let i=0;i<n*3&&items.length<n;i++){const x=rr(-RMAX,RMAX),z=rr(-RMAX,RMAX),h=groundH(x,z);if(h<lavaY(x,z)+2.5||Math.hypot(x-SPAWN.x,z-SPAWN.z)<46)continue;if(avoid.some(a=>Math.hypot(x-a[0],z-a[1])<a[2]))continue;items.push({x,z,h,s:rr(.6,2.6),r:rnd()*6})}
  const geo=new THREE.ConeGeometry(1.1,1,5);geo.translate(0,.5,0);const im=new THREE.InstancedMesh(geo,obsid,items.length),d=new THREE.Object3D();
  items.forEach((t,i)=>{const ht=t.s*rr(3,9),rb=t.s*.95;let mn=t.h;for(let a=0;a<4;a++){const q=groundH(t.x+Math.cos(a*1.5708)*rb,t.z+Math.sin(a*1.5708)*rb);if(q<mn)mn=q}const base=mn-.4,tot=ht+(t.h-mn)+.4;d.position.set(t.x,base,t.z);d.rotation.set(rr(-.12,.12),t.r,rr(-.12,.12));d.scale.set(t.s,tot,t.s);d.updateMatrix();im.setMatrixAt(i,d.matrix);if(ht>3.2)addOB({x0:t.x-t.s*.7,x1:t.x+t.s*.7,z0:t.z-t.s*.7,z1:t.z+t.s*.7,y1:t.h+ht*.6})});im.castShadow=true;im.frustumCulled=false;S.add(im)}
 function buildCrystals(){P.crystals=[];const sites=[[-200,-180],[-380,-100],[400,-260],[120,330],[-100,420]];sites.forEach((s,i)=>{const p=(P.crysSite&&P.crysSite[i])||landNear(s[0]+9,s[1]+9,LAVA+5),y=groundH(p.x,p.z),g=new THREE.Group(),cm=new THREE.MeshBasicMaterial({color:0xffa13a});
@@ -641,7 +644,7 @@ function glitchFrame(dt){glitch.t+=dt;const t=glitch.t,k=t/glitch.dur,w=gl.width
  if(t>=glitch.dur)endGlitch()}
 // ------------------------------------------------------------------ main loop
 let last=0,tAcc=0,saveT=0,started=false,introDragon=false,camP=new THREE.Vector3(),camK=1,camB=0;
-function frame(now){requestAnimationFrame(frame);if(!started)return;const dt=Math.max(0,Math.min(.05,(now-last)/1000||0));last=now;tAcc+=dt;U.t.value=tAcc;
+function frame(now){requestAnimationFrame(frame);if(!started)return;const dt=Math.max(0,Math.min(.05,(now-last)/1000||0));last=now;MT_PERF.adapt&&MT_PERF.adapt(R,dt,resize);tAcc+=dt;U.t.value=tAcc;
  // world clock continues (same speed as MyTown: 1440 real seconds per game day)
  const pm=G.worldMin;G.worldMin=(G.worldMin+dt*1440/1440)%1440;if(G.worldMin<pm)G.worldDay++;const h=Math.floor(G.worldMin/60),m=Math.floor(G.worldMin%60),ck=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');if($('clock').textContent!==ck)$('clock').textContent=ck;
  const locked=glitch.active&&glitch.full&&glitch.t<glitch.dur*.9;
