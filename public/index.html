@@ -3,6 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+/* MyTown: gerbang perangkat. Hanya PC/laptop. Dijalankan SEBELUM unduhan bumi.glb, three.js, audio, dan multiplayer.
+   Deteksi = gabungan User-Agent (+ userAgentData) , iPadOS (UA "Macintosh" tetapi layar sentuh), dan perangkat sentuh-saja
+   (tidak ada mouse/touchpad). Ukuran layar/jendela TIDAK dipakai, jadi laptop dengan jendela kecil tidak salah terdeteksi. */
+(function(){var B=false;
+ try{var ua=navigator.userAgent||'',uad=navigator.userAgentData,tp=navigator.maxTouchPoints||0,
+  mm=function(q){try{return !!(window.matchMedia&&matchMedia(q).matches)}catch(e){return false}},
+  uaMob=/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk\/|Kindle|PlayBook|BlackBerry|BB10|webOS|IEMobile|Opera Mini|Opera Mobi|Windows Phone|CriOS|FxiOS/i.test(ua)||!!(uad&&uad.mobile===true),
+  ipadOS=(/Macintosh|MacIntel/.test(ua+' '+(navigator.platform||''))&&tp>1),
+  touchOnly=(tp>0&&mm('(any-pointer:coarse)')&&!mm('(any-pointer:fine)')&&!mm('(any-hover:hover)'));
+  B=uaMob||ipadOS||touchOnly}catch(e){B=false}
+ window.__MT_BLOCK=B;
+ if(B){try{location.replace('/err.html?r=mobile')}catch(e){location.href='/err.html?r=mobile'}}
+})();
+</script>
 <title>MyTown</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -27,7 +42,7 @@
  window.__glbBuf=function(f){if(pf[f]!==undefined)return pf[f];
   return pf[f]=getBuffer(f,f).catch(function(){return getBuffer('public/'+f,f)}).catch(function(e){window.__glbReport(f,0,0,'failed');console.warn('[GLB] gagal mengunduh '+f,e);return null})};
  window.__glbDrop=function(f){delete pf[f]};
- window.__glbBuf('bumi.glb')})();
+ if(!window.__MT_BLOCK)window.__glbBuf('bumi.glb')})();
 </script>
 <style>
 #boot{position:fixed;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:50;text-align:center;font:600 12px sans-serif;letter-spacing:.14em;color:#cfe6ff;pointer-events:none;text-shadow:0 1px 3px #000}
@@ -114,6 +129,16 @@ body.playing #chatBox{display:flex}
 #go{font-size:16px;border-color:#d6b66f;background:linear-gradient(135deg,#f3d28b,#dcae5a);color:#16130c}
 #go:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
 #go:disabled{opacity:.4;cursor:not-allowed}
+#modeIntro{font:800 11px sans-serif;letter-spacing:.3em;color:#d6b66f;text-align:center;margin:0 0 2px}
+.modeCard{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border-radius:12px;border:1px solid #d6b66f;background:linear-gradient(135deg,#f3d28b,#dcae5a);color:#16130c;cursor:pointer;font-family:sans-serif;transition:transform .15s,filter .15s,box-shadow .15s;box-shadow:0 6px 18px #0006}
+.modeCard.multi{border-color:#6fb4ff;background:linear-gradient(135deg,#1c3a63,#122644);color:#eaf4ff;box-shadow:0 6px 18px #0006,inset 0 0 0 1px #6fb4ff33}
+.modeCard:hover:not(:disabled),.modeCard:focus-visible{transform:translateY(-2px);filter:brightness(1.1);outline:none;box-shadow:0 10px 24px #000a}
+.modeCard:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.modeCard .mIco{font-size:30px;line-height:1;flex:none}
+.modeCard .mTx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.modeCard b{font:800 16px sans-serif;letter-spacing:.12em}
+.modeCard small{font:12px/1.35 sans-serif;opacity:.82}
+#newRoom{font:bold 12px sans-serif;padding:10px 11px;border-radius:8px;border:1px solid #ffffff35;background:#1a2938;color:#fff;cursor:pointer;white-space:nowrap}
 #settingsPanel,#controlsPanel{display:none;width:min(400px,90vw);max-height:72vh;overflow-y:auto;font:13px/1.55 sans-serif;color:#e4edf7;text-align:left;background:#0c1323f2;border:1px solid #ffffff30;border-radius:12px;padding:14px 16px;box-shadow:0 12px 32px #0009}
 #settingsPanel label{margin-top:8px}
 #settingsPanel input[type=checkbox]{accent-color:#d6b66f}
@@ -572,7 +597,10 @@ html:not(.touch) body.playing #hudRight > #inventoryTools{display:none!important
 <div id="title">
   <h1>MyTown</h1>
   <div class="card" id="menuActions">
-    <button id="go">PLAY</button>
+    <div id="modeIntro">PILIH MODE PERMAINAN</div>
+    <button id="modeSolo" class="modeCard" type="button"><span class="mTx"><b>SINGLEPLAYER</b><small>Main sendiri · tanpa server &amp; tanpa pemain lain</small></span></button>
+    <button id="modeMulti" class="modeCard multi" type="button"><span class="mTx"><b>MULTIPLAYER</b><small id="modeRoomHint">Room: mytown · main bersama pemain lain</small></span></button>
+    <button id="go" type="button" tabindex="-1" aria-hidden="true" style="display:none">PLAY</button>
     <button id="settingsToggle" class="menuOption" type="button" aria-expanded="false">SETTINGS</button>
     <button id="controlsToggle" class="menuOption" type="button" aria-expanded="false">CONTROLS</button>
   </div>
@@ -580,9 +608,10 @@ html:not(.touch) body.playing #hudRight > #inventoryTools{display:none!important
     <strong>Pengaturan</strong>
     <div class="settingsFields">
       <label>Nama pemain (opsional)<input id="nm" maxlength="14" placeholder="Pemain" autocomplete="off"></label>
-      <label>Kode room
+      <label>Kode room <small>(khusus Multiplayer — kode sama = bertemu di sesi yang sama)</small>
         <div class="rowRoom">
           <input id="rc" maxlength="20" value="mytown" autocomplete="off">
+          <button type="button" id="newRoom" title="Buat room baru">Baru</button>
           <button type="button" id="copyLink">Salin Link</button>
         </div>
       </label>
@@ -605,13 +634,17 @@ html:not(.touch) body.playing #hudRight > #inventoryTools{display:none!important
 </div>
 
 <div id="boot" role="status" aria-live="polite" data-intro="1">MEMUAT DUNIA…<i></i></div>
+<script>/* MyTown: shortcut browser (DevTools Ctrl+Shift+I/J/C, F12, Ctrl+U, reload, dll.) tidak boleh dicegat handler keyboard game */
+(function(){addEventListener("keydown",function(e){if(e.ctrlKey||e.metaKey||e.altKey||/^F\d{1,2}$/.test(e.code||"")){e.stopImmediatePropagation()}},true)})();</script>
 <script src="mytown-perf.js"></script>
+<script src="mytown-nav.js"></script>
 <script src="mytown-secret-progress.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js" onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js';document.head.appendChild(s)})()"></script>
 <script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_decoder.js"></script>
 <script>
 "use strict";
+if(window.__MT_BLOCK)throw new Error("MyTown: perangkat HP/tablet tidak didukung");
 (()=>{const b=document.getElementById('boot');if(!b)return;const set=t=>{b.firstChild.nodeValue=t};
  window.__setBootText=set;
  window.addEventListener('mytown-glb-progress',e=>{if(e.detail.file!=='bumi.glb')return;const p=e.detail.progress;
@@ -687,7 +720,7 @@ const WEATHER_MODES=['cerah','senja','malam','hujan','salju'];let weatherIdx=0;
 
 try{const qp=new URLSearchParams(location.search).get('room');if(qp)$('rc').value=qp.replace(/[^a-z0-9_.-]/gi,'').slice(0,20)}catch(e){}
 
-const R=new THREE.WebGLRenderer({antialias:!isMobile&&MTP.tier<2,powerPreference:'high-performance'});
+const R=new THREE.WebGLRenderer({antialias:!!MTP.aa&&!isMobile,powerPreference:'high-performance'});
 R.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.5:[2,1.5,1][MTP.tier]));R.shadowMap.enabled=true;R.shadowMap.type=MTP.tier>=2?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
 R.domElement.style.cssText='position:fixed;inset:0;width:100%;height:100%';document.body.prepend(R.domElement);
 const S=new THREE.Scene();S.background=new THREE.Color(0x8ec5f0);S.fog=new THREE.Fog(0x8ec5f0,110,470);
@@ -707,6 +740,8 @@ function snapSun(hx,hz){const tx=(sun.shadow.camera.right-sun.shadow.camera.left
  const a=hx*SUN_R.x+hz*SUN_R.z,b=hx*SUN_U.x+hz*SUN_U.z,da=Math.round(a/tx)*tx-a,db=Math.round(b/tx)*tx-b;
  const x=hx+SUN_R.x*da+SUN_U.x*db,y=SUN_R.y*da+SUN_U.y*db,z=hz+SUN_R.z*da+SUN_U.z*db;
  sun.target.position.set(x,y,z);sun.position.set(x+SUN_OFF.x,y+SUN_OFF.y,z+SUN_OFF.z)}S.add(sun,sun.target);
+/* MyTown-PERF: resolusi, bayangan, jarak pandang, dan anggaran lampu sesuai profil (bisa diganti tanpa muat ulang) */
+const PERF3=MTP.attach?MTP.attach({THREE,renderer:R,scene:S,camera:C,sun,resize:rs}):{render:()=>R.render(S,C)};
 
 const MC={};
 const mat=(c,em)=>{const k=c+'|'+(em||0);return MC[k]||(MC[k]=new THREE.MeshLambertMaterial({color:c,emissive:em||0}))};
@@ -3915,10 +3950,25 @@ function appendChat(who,text,isMe){const div=document.createElement('div');div.c
 function sendChat(txt){const clean=String(txt||'').trim().slice(0,90);if(!clean)return;const id=Date.now()+'_'+Math.random().toString(36).slice(2,6);
  seenChatIds.add(id);appendChat(myName,clean,true);if(net)net.presence({chat:{id,from:myName,text:clean}}).catch(()=>{})}
 function connect(code,peerId){
- // Klien multiplayer. Perbaikan: snapshot penuh tiap (re)connect + buang pemain basi, keepalive 2 arah supaya koneksi setengah-mati
- // (kita bisa kirim tapi tidak menerima) terdeteksi lalu otomatis tersambung ulang, kirim hemat saat diam, data sekali-pakai (chat/hadiah) kedaluwarsa.
- const mine={},others=new Map(),ONESHOT={chat:1,gift:1,rom:1},oneAt={};
- let ws=null,retryTimer=0,retryCount=0,stopped=false,lastJs='',lastAt=0,lastRx=0,kaOk=false,stale=null,staleTimer=0;
+ // Klien multiplayer (audit 4 Des 2026). Pemulihan koneksi: backoff eksponensial + jitter penuh (bukan serentak), batas percobaan lalu
+ // status "Connection Lost" (sambung manual / otomatis saat online & tab aktif lagi), resume-key (pid tidak bisa dibajak orang lain),
+ // snapshot penuh tiap (re)connect + buang pemain basi, keepalive 2 arah (deteksi koneksi setengah-mati), data sekali-pakai kedaluwarsa,
+ // penanganan kode close dari server agar tidak terjadi "badai reconnect", status koneksi ringan (titik kecil, tanpa pop-up).
+ const mine={},others=new Map(),ONESHOT={chat:1,gift:1,rom:1},oneAt={},RKEY='myTownRk:'+code+':'+peerId,MAXTRY=12;
+ let ws=null,retryTimer=0,retryCount=0,stopped=false,lastJs='',lastAt=0,lastRx=0,kaOk=false,stale=null,staleTimer=0,state='connecting',welcomeAt=0,lastK=0,rtt=0,openedAt=0,rk='',gaveUp=false;
+ const D=window.MT_NETDIAG={state:'connecting',connects:0,disconnects:0,reconnects:0,lastClose:null,rttMs:0,history:[]};
+ try{rk=localStorage.getItem(RKEY)||''}catch(e){}
+ let chip=null,dot=null,txt=null;
+ function ui(){if(chip||!document.body)return;chip=document.createElement('div');chip.id='mtNet';
+  chip.style.cssText='position:fixed;right:8px;bottom:8px;z-index:30;display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:10px;font:600 11px sans-serif;color:#fff;background:#0b1118a0;pointer-events:none;opacity:.8;transition:opacity .4s';
+  dot=document.createElement('span');dot.style.cssText='width:9px;height:9px;border-radius:50%;background:#4ade80;display:inline-block';txt=document.createElement('span');chip.append(dot,txt);document.body.appendChild(chip);
+  chip.addEventListener('click',()=>{if(gaveUp){gaveUp=false;retryCount=0;revive()}})}
+ let fadeT=0;
+ function setState(s,msg){if(state===s&&!msg)return;state=s;D.state=s;ui();if(!chip)return;clearTimeout(fadeT);
+  const col={connected:'#4ade80',reconnecting:'#fbbf24',lost:'#f87171',connecting:'#fbbf24'}[s]||'#fbbf24';dot.style.background=col;
+  txt.textContent=s==='connected'?'Connected':s==='lost'?'Connection Lost'+(gaveUp?' · ketuk untuk menyambung':''):'Reconnecting…';
+  chip.style.pointerEvents=(s==='lost'&&gaveUp)?'auto':'none';chip.style.opacity=.9;
+  if(s==='connected')fadeT=setTimeout(()=>{if(chip&&state==='connected'){txt.textContent='';chip.style.opacity=.45}},2500)}
  const send=js=>{if(ws&&ws.readyState===WebSocket.OPEN){try{ws.send(js);return true}catch(e){console.warn('[multiplayer] kirim gagal',e)}}return false};
  function flush(force){const now=performance.now();
   for(const k in oneAt)if(now-oneAt[k]>10000){delete mine[k];delete oneAt[k]}
@@ -3926,31 +3976,56 @@ function connect(code,peerId){
   if(js.length>30000){for(const k in ONESHOT)delete mine[k];delete mine.billi;js=JSON.stringify({t:'p',s:mine})}
   if(!force&&js===lastJs&&now-lastAt<1000)return; // diam: cukup 1x/detik
   if(send(js)){lastJs=js;lastAt=now}}
- const n={presence(p){Object.assign(mine,p);const now=performance.now();for(const k in ONESHOT)if(p&&k in p)oneAt[k]=now;flush(false);return Promise.resolve()},
+ const n={close(){if(stopped)return;stopped=true;try{send('{"t":"bye"}')}catch(e){}
+   clearInterval(kaTimer);clearTimeout(retryTimer);retryTimer=0;clearTimeout(staleTimer);clearTimeout(fadeT);
+   removeEventListener('online',onOnline);removeEventListener('offline',onOffline);document.removeEventListener('visibilitychange',onVis);removeEventListener('pagehide',onHide);
+   const old=ws;ws=null;if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close(1000,'bye')}catch(e){}}
+   others.clear();if(chip){chip.remove();chip=null}},
+  presence(p){if(stopped)return Promise.resolve();Object.assign(mine,p);const now=performance.now();for(const k in ONESHOT)if(p&&k in p)oneAt[k]=now;flush(false);return Promise.resolve()},
   peers(){const a=[{isMe:true,kind:'viewer',peer:'me',presence:mine}];for(const[id,s]of others)a.push({isMe:false,kind:'viewer',peer:id,presence:s});return a},
-  connected:()=>!!ws&&ws.readyState===WebSocket.OPEN};
+  connected:()=>!!ws&&ws.readyState===WebSocket.OPEN,status:()=>state};
  function dropStale(){clearTimeout(staleTimer);if(stale){for(const id of stale)others.delete(id);stale=null}}
- function schedule(){if(stopped||retryTimer)return;const delay=Math.min(500*Math.pow(2,retryCount++),8000);retryTimer=setTimeout(()=>{retryTimer=0;open()},delay)}
- function revive(){if(stopped)return;const old=ws;ws=null;if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close()}catch(e){}}clearTimeout(retryTimer);retryTimer=0;retryCount=0;open()}
+ function note(ev,extra){const o=Object.assign({ev,t:Math.round(performance.now()/1000)},extra||{});D.history.push(o);if(D.history.length>40)D.history.shift()}
+ // jeda sebelum mencoba lagi: 1s,2s,4s,… maks 30s, dikali acak 0,5–1,0 (jitter) supaya banyak klien tidak menyerbu bersamaan
+ function schedule(minDelay){if(stopped||retryTimer||gaveUp)return;
+  if(retryCount>=MAXTRY){gaveUp=true;setState('lost');console.warn('[multiplayer] berhenti mencoba otomatis; menunggu jaringan/ketukan');return}
+  const base=Math.min(30000,1000*Math.pow(2,retryCount++)),delay=Math.max(minDelay||0,base*(.5+Math.random()*.5));
+  setState(retryCount>4?'lost':'reconnecting');retryTimer=setTimeout(()=>{retryTimer=0;open()},delay)}
+ function revive(){if(stopped)return;const old=ws;ws=null;if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close()}catch(e){}}clearTimeout(retryTimer);retryTimer=0;open()}
  function open(){if(stopped)return;let sock;
   try{sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host)}
   catch(e){console.warn('[multiplayer] koneksi gagal',e);schedule();return}
   ws=sock;
-  sock.onopen=()=>{if(ws!==sock)return;retryCount=0;lastRx=performance.now();lastJs='';
+  sock.onopen=()=>{if(ws!==sock)return;openedAt=performance.now();lastRx=openedAt;lastJs='';D.connects++;if(D.connects>1)D.reconnects++;
    stale=new Set(others.keys());clearTimeout(staleTimer);staleTimer=setTimeout(dropStale,4000); // yang tidak muncul di snapshot server = sudah pergi
-   send(JSON.stringify({t:'join',room:code,pid:peerId,v:2}));if(Object.keys(mine).length)flush(true)};
+   send(JSON.stringify({t:'join',room:code,pid:peerId,v:2,rk}));if(Object.keys(mine).length)flush(true)};
   sock.onmessage=e=>{if(ws!==sock)return;lastRx=performance.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
    if(m.t==='b'&&m.p){for(const id in m.p){others.set(id,m.p[id]);if(stale)stale.delete(id)}if(m.snap)dropStale()}
    else if(m.t==='p'&&m.id){others.set(m.id,m.s);if(stale)stale.delete(m.id)}
    else if(m.t==='left'){others.delete(m.id)}
-   else if(m.t==='k'){kaOk=true}};
-  sock.onclose=e=>{if(ws!==sock)return;if(e&&e.code===4001){stopped=true;try{toast('Sesi ini dibuka di tab lain — koneksi di tab ini dihentikan.')}catch(_){}return}schedule()};
+   else if(m.t==='k'){kaOk=true;if(lastK){rtt=Math.round(performance.now()-lastK);D.rttMs=rtt;lastK=0}}
+   else if(m.t==='w'){welcomeAt=performance.now();retryCount=0;gaveUp=false;if(typeof m.rk==='string'){rk=m.rk;try{localStorage.setItem(RKEY,rk)}catch(_){}}
+    setState('connected');note('welcome',{resumed:!!m.resumed});if(m.resumed)console.info('[multiplayer] tersambung kembali — sesi dilanjutkan')}
+   else if(m.t==='seat'){try{window.__mtSeat&&window.__mtSeat(m.k,m.s)}catch(_){}}};
+  sock.onclose=e=>{if(ws!==sock)return;const code_=e&&e.code,dur=Math.round((performance.now()-openedAt)/1000);D.disconnects++;D.lastClose={code:code_,reason:(e&&e.reason)||'',durSec:dur};note('close',D.lastClose);
+   console.info('[multiplayer] putus: kode '+code_+(e&&e.reason?' ('+e.reason+')':'')+' setelah '+dur+' dtk');
+   if(performance.now()-welcomeAt>8000)retryCount=Math.min(retryCount,1); // koneksi sempat stabil → mulai backoff dari awal
+   if(code_===4001){stopped=true;setState('lost');try{toast('Sesi ini dibuka di tab lain — koneksi di tab ini dihentikan.')}catch(_){}return}
+   if(code_===4003){stopped=true;setState('lost');try{localStorage.removeItem(RKEY);localStorage.removeItem('myTownPeerToken')}catch(_){}try{toast('Sesi tidak valid — muat ulang halaman untuk bergabung lagi.')}catch(_){}return}
+   if(code_===4002){setState('lost');try{toast('Room penuh — mencoba lagi sebentar lagi.')}catch(_){}schedule(15000);return}
+   if(code_===1008||code_===1013){schedule(10000);return}
+   schedule()};
   sock.onerror=()=>{try{sock.close()}catch(e){}};
  }
- setInterval(()=>{if(stopped)return;send('{"t":"k"}');
-  if(kaOk&&ws&&ws.readyState===WebSocket.OPEN&&performance.now()-lastRx>24000){console.warn('[multiplayer] server tidak merespons, menyambung ulang');revive()}},8000);
- addEventListener('online',()=>{if(!stopped)revive()});
- addEventListener('pagehide',()=>{send('{"t":"bye"}')});
+ const kaTimer=setInterval(()=>{if(stopped)return;if(ws&&ws.readyState===WebSocket.OPEN){lastK=performance.now();send('{"t":"k"}')}
+  if(kaOk&&ws&&ws.readyState===WebSocket.OPEN&&performance.now()-lastRx>24000){console.warn('[multiplayer] server tidak merespons, menyambung ulang');note('stale-revive');revive()}},8000);
+ const onOnline=()=>{if(!stopped){gaveUp=false;retryCount=0;revive()}},onOffline=()=>{if(!stopped)setState('reconnecting')};
+ addEventListener('online',onOnline);addEventListener('offline',onOffline);
+ const onVis=()=>{if(stopped||document.hidden)return;
+  if(!ws||ws.readyState!==WebSocket.OPEN){gaveUp=false;retryCount=Math.min(retryCount,2);clearTimeout(retryTimer);retryTimer=0;open()}
+  else if(performance.now()-lastRx>15000){revive()}};
+ document.addEventListener('visibilitychange',onVis);
+ const onHide=()=>{send('{"t":"bye"}')};addEventListener('pagehide',onHide);
  open();return n
 }
 
@@ -4096,7 +4171,7 @@ const seenPays=new Set(),payOut=[],payAck=[],payPending=[];
 function payList(){return Object.values(remotes).filter(r=>r.pid&&r.name)}
 function refreshPay(){const sel=$('paySel'),cur=sel.value,list=payList();sel.innerHTML='';for(const r of list){const o=document.createElement('option');o.value=r.pid;o.textContent=r.name;sel.appendChild(o)}
  if(cur&&list.some(r=>r.pid===cur))sel.value=cur;$('payBal').textContent='Saldo kamu: Rp '+money.toLocaleString('id-ID');
- $('payInfo').textContent=list.length?'':(net?'Belum ada pemain lain yang online di room ini.':'Mode sendiri: server tidak terhubung.')}
+ $('payInfo').textContent=list.length?'':(net?'Belum ada pemain lain yang online di room ini.':'Mode Singleplayer: kirim uang hanya tersedia di Multiplayer.')}
 function openPay(){if(st!=='play'||fps.active||inventoryOpen||shopOpen)return;clearKeys();try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}refreshPay();$('payModal').style.display='flex'}
 function closePay(){$('payModal').style.display='none';try{relock()}catch(e){}}
 function sendMoney(){const to=$('paySel').value,r=payList().find(x=>x.pid===to),amt=Math.floor(Number($('payAmt').value));
@@ -4494,7 +4569,7 @@ function beginFPSRound(round){
 }
 function enterFPSArena(){
  if(money<50000){toast('💸 Tiket arena Rp 50.000 — uangmu belum cukup');beep(200,.2,'square');return}
- money-=50000;try{localStorage.setItem('mytown_arena_return',JSON.stringify({v:1,name:$('nm')?$('nm').value:'',money,inventory}))}catch(e){}toast('🔫 Memasuki GOR Arena Taktis...');setTimeout(()=>{location.href='Index4.html'},600);return;
+ money-=50000;try{localStorage.setItem('mytown_arena_return',JSON.stringify({v:1,name:$('nm')?$('nm').value:'',money,inventory}))}catch(e){}toast('🔫 Memasuki GOR Arena Taktis...');setTimeout(()=>{MT_NAV.go('arena')},600);return;
  money-=50000;fps.return={x:pl.x,z:pl.z,yaw,pitch};fps.active=true;fps.blueWins=0;fps.redWins=0;fps.weaponIndex=0;
  pl.car=null;pl.ride=null;pl.movieSeat=-1;pl.fishing=null;pl.lying=false;pl.g.visible=false;
  $('ms').style.display=$('pls').style.display=$('money').style.display=$('mini').style.display=$('topTools').style.display=$('stam').style.display='none';
@@ -5295,7 +5370,13 @@ const seatCount=idx=>{let n=0;if(pl.car&&cars.indexOf(pl.car)===idx)n++;for(cons
 const hasRemoteDriver=idx=>Object.values(remotes).some(r=>r.car&&r.car[0]===idx&&(r.car[4]|0)===0);
 // ===== Kapal berdua: kursi 0 = pengemudi (tengah dek), kursi 1 = penumpang (samping kemudi). Disinkronkan lewat presence 'bt' seperti kursi mobil. =====
 function boatSeatXZ(seat){const lx=seat===0?0:1.05,lz=seat===0?0:-.7,a=ship.rotation.y,c=Math.cos(a),sn=Math.sin(a);return{x:ship.position.x+lx*c+lz*sn,z:ship.position.z-lx*sn+lz*c}}
+const BOATX={noDrv:0};
 const hasRemoteBoatDriver=()=>Object.values(remotes).some(r=>r.bt&&(r.bt[0]|0)===0);
+function boatEject(){const sp=ship.position,toIsland=Math.hypot(sp.x-TREASURE_ISLAND.x,sp.z-TREASURE_ISLAND.z);let px,pz,ang;
+ if(toIsland<TREASURE_ISLAND.radius+60){const l=treasureLandingPosition();px=l.x;pz=l.z;ang=0}else{px=SHIP_DOCK.x;pz=639;ang=Math.PI}
+ pl.boat=false;pl.bseat=0;pl.vy=0;pl.running=false;pl.x=px;pl.z=pz;pl.ang=ang;pl.y=floorY(px,pz)+.02;pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);pl.g.rotation.y=ang;sendNow();toast('🚤 Kapal sudah penuh')}
+// server menengahi rebutan kursi: s=1 → jadi penumpang, s=-1 → kursi penuh
+window.__mtSeat=(k,sv)=>{if(k==='bt'&&pl.boat){if(sv===1)pl.bseat=1;else if(sv===-1)boatEject()}};
 const hasRemoteBoatPassenger=()=>Object.values(remotes).some(r=>r.bt&&(r.bt[0]|0)===1);
 function shipPassengerTick(){const s=boatSeatXZ(1),a=ship.rotation.y;pl.x=s.x;pl.z=s.z;pl.ang=a;pl.y=ship.position.y+1.02;pl.running=false;pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);pl.g.rotation.set(0,a,0);walk(pl.g,0,0,false)}
 function updateShipRider(dt,fw,rt){
@@ -5323,7 +5404,7 @@ function shipDisembark(){
  let bx,bz,px,pz,ang;
  if(dest==='island'){bx=TREASURE_DOCK.shipX+2.4;bz=TREASURE_DOCK.shipZ;const l=treasureLandingPosition();px=l.x;pz=l.z;ang=0}
  else{bx=SHIP_DOCK.x;bz=647;px=SHIP_DOCK.x;pz=639;ang=Math.PI}
- if(!asPassenger){ship.userData.v=0;ship.position.set(bx,-.48,bz);ship.rotation.set(0,0,0)} // penumpang turun tanpa memindahkan kapal pengemudi
+ if(!asPassenger){ship.userData.v=0;if(!hasRemoteBoatPassenger()){ship.position.set(bx,-.48,bz);ship.rotation.set(0,0,0)}} // penumpang turun tanpa memindahkan kapal pengemudi
  pl.boat=false;pl.bseat=0;pl.car=null;pl.ride=null;pl.funRide=null;pl.fishing=null;pl.lying=false;pl.running=false;pl.vy=0;
  pl.x=px;pl.z=pz;pl.ang=ang;pl.y=floorY(px,pz)+.02;
  pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);pl.g.rotation.y=pl.ang;walk(pl.g,pl.t,0,false);
@@ -5361,7 +5442,8 @@ function act(){if(st==='title'||billiardOpen||inventoryOpen||awayOpen||BF.lock>0
  if(!pl.car&&!pl.boat&&Math.hypot(pl.x-ship.position.x,pl.z-ship.position.z)<SHIP_BOARD_R){
   const rd=hasRemoteBoatDriver(),rp=hasRemoteBoatPassenger();
   if(rd&&rp){toast('🚤 Kapal sudah penuh (maksimal 2 orang)');return}
-  pl.bseat=rd?1:0;
+  pl.bseat=rd?1:0;BOATX.noDrv=0;
+  if(rd){const rb=Object.values(remotes).find(r=>r.bt&&(r.bt[0]|0)===0);if(rb){ship.position.x=+rb.bt[1]||ship.position.x;ship.position.z=+rb.bt[2]||ship.position.z;ship.rotation.y=+rb.bt[3]||0;ship.userData.v=+rb.bt[4]||0}}
   pl.boat=true;pl.car=null;pl.ride=null;pl.movieSeat=-1;pl.fishing=null;pl.lying=false;pl.vy=0;if(pl.bseat===1)shipPassengerTick();else updateShipRider(0,0,0);sendNow();toast(pl.bseat===1?'🚤 Kamu naik sebagai penumpang — E untuk turun':'🚤 Kapal siap — WASD untuk mengemudi, E untuk turun (kapal bisa dinaiki 2 orang)');return
  }
  if(pl.fishing){fishingPress();return}
@@ -5445,7 +5527,7 @@ addEventListener('mouseup',()=>drag=false);
 addEventListener('mousemove',e=>{if(billiardOpen)return;if(document.pointerLockElement||drag)look(e.movementX*.0025,e.movementY*.0025)});
 R.domElement.addEventListener('pointerdown',e=>{if(!fps.active)return;if(e.button===0){fps.trigger=true;fireFPS()}else if(e.button===2)fps.aiming=true});
 addEventListener('pointerup',e=>{if(e.button===0)fps.trigger=false;if(e.button===2)fps.aiming=false});
-R.domElement.addEventListener('contextmenu',e=>{if(fps.active||st==='play')e.preventDefault()});
+R.domElement.addEventListener('contextmenu',e=>{if((fps.active||st==='play')&&!e.ctrlKey&&!e.shiftKey)e.preventDefault()});
 {const m=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(hover:hover) and (pointer:fine)').matches);if(m)document.documentElement.classList.add('touch');
  addEventListener('touchstart',()=>{if(!document.documentElement.classList.contains('touch')){document.documentElement.classList.add('touch');syncJoy();pinChatLowerLeft()}},{once:true,passive:true})}
 let JR=50;const tch={m:null,l:null,cx:0,cy:0},joyBase=$('joyBase'),joyKnob=$('joyKnob');
@@ -5540,12 +5622,27 @@ document.querySelectorAll('#genderPick button').forEach(b=>b.classList.toggle('a
 COLS.forEach((col,i)=>{const b=document.createElement('button');b.type='button';b.className='sw'+(i?'':' active');b.style.background=col;
  b.onclick=()=>{myCar=col;document.querySelectorAll('#carSw .sw').forEach(x=>x.classList.remove('active'));b.classList.add('active');paintCar(col)};$('carSw').appendChild(b)});
 try{$('nm').value=localStorage.getItem('myTownName')||localStorage.getItem('kcName')||'';$('rc').value=localStorage.getItem('myTownRoom')||new URLSearchParams(location.search).get('room')||'mytown'}catch(e){}
-async function startGame(){const n=$('nm').value.trim()||'Pemain';if(st!=='title')return;myName=n.slice(0,14);myJt=Date.now();roomCode=cleanRoom();try{localStorage.setItem('myTownName',myName);localStorage.setItem('myTownRoom',roomCode);localStorage.removeItem('kcName')}catch(e){}
- $('go').disabled=true;$('go').textContent='MEMUAT...';
- net=connect(roomCode,myPeerToken);
+/* ===== MODE: SINGLEPLAYER / MULTIPLAYER (dipilih di menu utama; disimpan per tab agar ikut saat pindah pulau) ===== */
+const MODE_KEY='myTownMode';let playMode=null;
+const storedMode=()=>{try{const m=sessionStorage.getItem(MODE_KEY);return(m==='solo'||m==='multi')?m:null}catch(e){return null}};
+function leaveMultiplayer(){if(net){try{net.close()}catch(e){console.warn('[multiplayer] gagal menutup',e)}net=null}}
+function updateRoomHint(){const h=$('modeRoomHint');if(h)h.textContent='Room: '+cleanRoom()+' · main bersama pemain lain'}
+async function startGame(modeArg){const n=$('nm').value.trim()||'Pemain';if(st!=='title')return;
+ // mode: dari tombol menu; atau (alur kembali dari pulau lain, klik otomatis) dari sesi tab; tanpa pilihan => tidak masuk game
+ let mode=(modeArg==='solo'||modeArg==='multi')?modeArg:storedMode();
+ if(!mode&&window.P3&&(window.P3.pendingReturn||window.P3.pendingSky)||!mode&&typeof arenaRet!=='undefined'&&arenaRet)mode='solo';
+ if(!mode){toast('Pilih SINGLEPLAYER atau MULTIPLAYER dulu');return}
+ playMode=mode;window.MT_MODE=mode;try{sessionStorage.setItem(MODE_KEY,mode)}catch(e){}
+ myName=n.slice(0,14);myJt=Date.now();roomCode=cleanRoom();try{localStorage.setItem('myTownName',myName);localStorage.setItem('myTownRoom',roomCode);localStorage.removeItem('kcName')}catch(e){}
+ $('go').disabled=true;$('go').textContent='MEMUAT...';$('modeSolo').disabled=true;$('modeMulti').disabled=true;
+ leaveMultiplayer(); // pastikan tidak ada koneksi lama yang tertinggal (tidak ada karakter ganda)
+ net=mode==='multi'?connect(roomCode,myPeerToken):null; // SINGLEPLAYER: tidak membuka WebSocket sama sekali
  $('title').style.display='none';document.body.classList.add('playing');document.body.classList.remove('chatHidden');$('topTools').style.display='none';$('inventoryTools').style.display='flex';$('stam').style.display='block';st='play';initBilliardBalls();newMission();parkCarAtHome();if(!(window.P3&&window.P3.pendingReturn))spawnAtHome();beep(520,.15);
  requestGamePointerLock()}
-$('go').onclick=startGame;$('nm').onkeydown=e=>{if(e.key==='Enter')startGame()};
+$('go').onclick=()=>startGame();$('nm').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('nm').blur()}};
+$('modeSolo').onclick=()=>window.startGame('solo');$('modeMulti').onclick=()=>window.startGame('multi');
+$('rc').addEventListener('input',updateRoomHint);updateRoomHint();
+$('newRoom').onclick=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let c='kota-';for(let i=0;i<5;i++)c+=a[Math.floor(Math.random()*a.length)];$('rc').value=c;updateRoomHint();toast('Room baru: '+c+' — bagikan lewat Salin Link')};
 const settingsToggle=$('settingsToggle'),settingsPanel=$('settingsPanel'),soundToggle=$('soundToggle');
 const controlsToggle=$('controlsToggle'),controlsPanel=$('controlsPanel');
 settingsToggle.onclick=()=>{const open=settingsPanel.style.display!=='block';settingsPanel.style.display=open?'block':'none';controlsPanel.style.display='none';settingsToggle.setAttribute('aria-expanded',String(open));controlsToggle.setAttribute('aria-expanded','false')};
@@ -5656,7 +5753,7 @@ const relock=()=>{if(!awayOpen)requestGamePointerLock()};
 function toggleAwayMenu(){if(awayOpen)closeAwayMenu();else openAwayMenu()}
 function openAwayMenu(){if(st!=='play'||fps.active||mapOpen||shopOpen||inventoryOpen||billiardOpen)return;awayOpen=true;clearKeys();tv.x=tv.y=0;document.exitPointerLock?.();$('awayModal').style.display='flex'}
 function closeAwayMenu(){if(!awayOpen)return;awayOpen=false;$('awayModal').style.display='none';relock()}
-$('awayResume').onclick=closeAwayMenu;$('awayExit').onclick=()=>location.reload();
+$('awayResume').onclick=closeAwayMenu;$('awayExit').onclick=()=>{try{leaveMultiplayer()}catch(e){}try{sessionStorage.removeItem(MODE_KEY)}catch(e){}location.reload()};
 
 const openMap=()=>{if(st==='title'||mapOpen)return;mapOpen=true;document.body.classList.add('mapOpen');clearKeys();document.exitPointerLock?.();$('mapModal').style.display='flex';drawBigMap()},closeMap=()=>{if(!mapOpen)return;mapOpen=false;document.body.classList.remove('mapOpen');$('mapModal').style.display='none';if(fps.active)requestGamePointerLock();else relock()};
 {const d=document.createElement('div');d.id='mapModal';d.style.cssText='position:fixed;inset:0;background:#070b12bf;backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;z-index:13;padding:10px;font-family:sans-serif;pointer-events:auto';
@@ -5732,7 +5829,7 @@ function syncPeers(dt){const seen=new Set(),ps=net?net.peers():[];let maxLv=0;tr
   if(q.billi&&q.billi.id&&q.billi.id!==lastBilliSyncId){lastBilliSyncId=q.billi.id;
    if(q.billi.type==='reset')resetBilliard(false);else{if(!billBalls.length)initBilliardBalls();applyBallSnapshot(q.billi.balls,q.billi.score)}}
   maxLv=Math.max(maxLv,r.lv)}
- for(const k in remotes)if(!seen.has(k)){S.remove(remotes[k].g,remotes[k].em);delete remotes[k]}
+ for(const k in remotes)if(!seen.has(k)){const o=remotes[k];S.remove(o.g,o.em);if(o.tag&&o.tag.material){if(o.tag.material.map)o.tag.material.map.dispose();o.tag.material.dispose()}delete remotes[k]}
  for(const k in remotes){const r=remotes[k],f=1-Math.exp(-dt*12),ox=r.x,oz=r.z;if(r.g.parent!==S)S.add(r.g);if(!(r.x===r.x&&r.z===r.z)){r.x=r.tx||0;r.z=r.tz||0}
   if(r.fps){r.g.visible=false;r.em.visible=false;continue}
   if(r.ride){const p=rideSeatPose(r.ride[0]|0,r.ride[1]|0,r.ride[2]|0);
@@ -6043,7 +6140,8 @@ function update(dt,now){
  else if(handFollowing){pl.running=false;pl.vy=0;pl.x=handMate.x+Math.cos(handMate.a)*HAND_HOLD_OFFSET;pl.z=handMate.z-Math.sin(handMate.a)*HAND_HOLD_OFFSET;pl.ang=handMate.a;pl.y=floorY(pl.x,pl.z);pl.g.position.set(pl.x,pl.y,pl.z);pl.g.rotation.y=pl.ang;handPose(pl.g,-1)}
  else if(railPassenger>=0){pl.running=false;updateRailRider()}
  else if(balloonPassenger){pl.running=false;updateBalloonRider(dt)}
- else if(pl.boat){pl.running=false;if((pl.bseat|0)===1&&!hasRemoteBoatDriver()){pl.bseat=0;sendNow()} // pengemudi pergi: penumpang otomatis jadi pengemudi
+ else if(pl.boat){pl.running=false;
+  if((pl.bseat|0)===1){if(hasRemoteBoatDriver())BOATX.noDrv=0;else{BOATX.noDrv+=dt;if(BOATX.noDrv>5){BOATX.noDrv=0;pl.bseat=0;sendNow()}}} // pengemudi pergi >5 dtk (bukan sekadar paket/reconnect sesaat): penumpang jadi pengemudi
   if((pl.bseat|0)===1)shipPassengerTick();else updateShipRider(dt,fw,rt)}
  else if(pl.funRide){pl.running=false;updateFunRide(dt)}
  else if(pl.ride){pl.running=false;updateRiderPose()}
@@ -6323,7 +6421,7 @@ function update(dt,now){
  mapTick(dt,hx,hz,car);
 
  hudT-=dt;if(hudT<=0){hudT=.5;const names=Object.values(remotes).map(r=>r.name);
-  $('pls').textContent=!net?'Mode sendiri (server tidak terhubung)':names.length?'👥 Online: '+myName+' + '+names.join(', '):'⏳ '+myName+' (menunggu pemain masuk room "'+roomCode+'")'}
+  $('pls').textContent=!net?'🧍 Singleplayer':names.length?'👥 Online: '+myName+' + '+names.join(', '):'⏳ '+myName+' (menunggu pemain masuk room "'+roomCode+'")'}
  syncUiFlags();miniT-=dt;if(miniT<=0&&!fps.active){miniT=PQ(.05,.09,.12);drawMini(hx,hz,car)}}
 
 const mini=$('mini'),miniBuf=document.createElement('canvas'),mb=miniBuf.getContext('2d');let miniT=0;const MINI_R=95;
@@ -6361,10 +6459,8 @@ function drawMini(hx,hz,car){
  const k=W/164;mc.save();mc.translate(W/2,W/2);mc.rotate(-(car?car.rotation.y:pl.ang)+Math.PI);mc.fillStyle='#fff';mc.strokeStyle='#0a121c';mc.lineWidth=2*k;mc.beginPath();mc.moveTo(0,-9*k);mc.lineTo(6.5*k,6*k);mc.lineTo(0,3*k);mc.lineTo(-6.5*k,6*k);mc.closePath();mc.fill();mc.stroke();mc.restore();
  mc.fillStyle='#fff';mc.font='bold '+Math.round(W*.085)+'px sans-serif';mc.textAlign='center';mc.textBaseline='middle';mc.shadowColor='#000';mc.shadowBlur=3;mc.fillText('N',W/2,W*.09);if(race.active&&race.countdown<=0)mc.fillText('LAP '+race.lap+'/'+RACE_LAPS,W/2,W*.92);mc.shadowBlur=0}
 // adaptive resolution
-const DPR0=Math.min(devicePixelRatio||1,isMobile?1.5:[2,1.5,1][MTP.tier]);let dprTier=0,fpsAcc=0,fpsN=0,tierHold=0,goodWin=0;
-function adaptRes(dt){fpsAcc+=dt;fpsN++;if(fpsAcc<(MTP.tier>=2?1.2:2))return;const f=fpsN/fpsAcc;fpsAcc=fpsN=0;let t=dprTier;const now=performance.now();
- if(f<(MTP.tier>=2?46:38)&&t<3){t+=(f<24&&t<2)?2:1;tierHold=now+60000;goodWin=0}else if(f>57&&t>0&&now>tierHold){if(++goodWin>=3){t--;goodWin=0}}else goodWin=0;
- if(t!==dprTier){dprTier=t;R.setPixelRatio(Math.max(.6,DPR0*[1,.8,.65,.5][t]));rs()}}
+let dprTier=0;
+function adaptRes(dt){if(!MTP.adapt)return;MTP.adapt(R,dt,rs);dprTier=MTP.step||0}
 // cache DOM text writes
 for(const id of['tm','hc','missionMeta','money','hint']){const el=$(id),d=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');Object.defineProperty(el,'textContent',{set(v){if(this._v!==v){this._v=v;d.set.call(this,v)}},get(){return d.get.call(this)}})}
 // ===================== EASTER EGG SYSTEM (11 rahasia) =====================
@@ -6627,26 +6723,21 @@ function updateEggs(dt,now){
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;if(e.code==='KeyJ'&&st!=='title'&&!e.repeat)eggList()});
 
 if(SECRET)eggAt(1,SECRET.rx,SECRET.rz,2.6,'Rol film emas: "Layar terakhir tidak pernah ditayangkan." Kamu menemukan ruang rahasia bioskop!',()=>pl.x>SECRET.cx+10.2);
-// Mobile fix: every PointLight/SpotLight (car headlights, stage, aquarium, Eiffel...) is compiled into EVERY lit material, even at intensity 0.
-// Phone GPUs have far fewer uniform vectors, so the shaders failed and only the custom sea shader drew. Keep a fixed number of the nearest lights active.
-const LB={L:[],cap:null,t:0,v:new THREE.Vector3()};
-function lightBudgetInit(){const gl=R.getContext(),mx=Math.min(gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)||256,gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)||256);
- if(!isMobile&&mx>=1024&&MTP.tier<1)return;LB.cap=(!isMobile&&mx>=1024)?{p:MTP.tier>=2?3:5,s:MTP.tier>=2?1:2}:mx>=512?{p:6,s:4}:mx>=256?{p:4,s:2}:{p:2,s:1};
- S.traverse(o=>{if(o.isPointLight||o.isSpotLight)LB.L.push(o)})}
-function lightBudget(now){if(!LB.cap||now-LB.t<250)return;LB.t=now;const cp=C.getWorldPosition(LB.v).clone(),sc=l=>{l.getWorldPosition(LB.v);let h=0;for(let o=l.parent;o;o=o.parent)if(!o.visible){h=2e4;break}return LB.v.distanceTo(cp)-(l.intensity>.001?1e4:0)+h},
- pick=(arr,n)=>{arr.forEach(l=>l._k=sc(l));arr.sort((a,b)=>a._k-b._k);arr.forEach((l,i)=>{l.visible=i<n})};
- pick(LB.L.filter(l=>l.isPointLight),LB.cap.p);pick(LB.L.filter(l=>l.isSpotLight),LB.cap.s)}
+// LOD karakter: detail sangat kecil & bayangan NPC/pemain lain yang jauh dimatikan (pose, posisi, dan visibilitas tidak diubah)
+let _lodAt=0;
+function charLodTick(now){if(!MTP.charLod||now-_lodAt<250)return;_lodAt=now;const c=C.position;
+ for(const p of peds)if(p.g.visible)MTP.charLod(p.g,c.distanceTo(p.g.position));
+ for(const k in remotes){const g=remotes[k].g;if(g.visible)MTP.charLod(g,c.distanceTo(g.position))}}
 let _shF=0,_shOn=false;
-function loop(t){lightBudget(t);const dt=Math.min(.05,(t-last)/1000||0);last=t;
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;
  if(st==='title'){GA.pauseAll();const a=t/6000;seaTick(t*.001);for(const cl of clouds){cl.g.position.x+=cl.sp*dt;if(cl.g.position.x>SZ+220)cl.g.position.x=-220}
   if(giantBall)giantBall.rotation.y+=dt*.8;C.position.set(C0+Math.sin(a)*170,75,C0+Math.cos(a)*170);C.lookAt(C0,10,C0)}
  else{if(!awayOpen)update(dt,t);else GA.pauseAll();stepBilliard(dt);adaptRes(dt)}
  // HP: peta bayangan diperbarui tiap 2 frame (hemat GPU). Saat intro sinematik dibiarkan seperti semula.
  if((isMobile||MTP.tier>=2||dprTier>=2)&&st!=='title'&&!document.body.classList.contains('introOn')&&!(pl.car||pl.funRide||pl.running)){_shF^=1;R.shadowMap.autoUpdate=!_shF;_shOn=true}
  else if(_shOn){_shOn=false;_shF=0;R.shadowMap.autoUpdate=true}
- R.render(S,C);requestAnimationFrame(loop)}
+ charLodTick(t);PERF3.render(t,seaUniforms)}
 buildAquarium();
-lightBudgetInit();LB.t=-1e4;lightBudget(0);if(LB.cap)[2500,8000,20000].forEach(ms=>setTimeout(()=>{const known=new Set(LB.L);S.traverse(o=>{if((o.isPointLight||o.isSpotLight)&&!known.has(o))LB.L.push(o)});LB.t=-1e4;lightBudget(performance.now())},ms));
 requestAnimationFrame(loop);
 {const b=document.getElementById("boot");if(b)b.remove()}
 </script>
@@ -7040,7 +7131,8 @@ safe('roads',()=>{
 P3.addLod=(obj,x,z,r,show)=>{P3.lods.push({o:obj,x,z,r,show:show||PQ(420,300,230),on:true})};
 let lodT=0;
 P3.post.push((dt)=>{lodT-=dt;if(lodT>0)return;lodT=.45;const px=pl.car?pl.car.position.x:pl.x,pz=pl.car?pl.car.position.z:pl.z;
- for(const l of P3.lods){const on=Math.hypot(px-l.x,pz-l.z)<l.r+l.show;if(on!==l.on){l.on=on;l.o.visible=on}}});
+ const dk=MTP.cfg?MTP.cfg().draw/MTP.cfg(MTP.buildTier).draw:1;
+ for(const l of P3.lods){const on=Math.hypot(px-l.x,pz-l.z)<l.r+l.show*dk;if(on!==l.on){l.on=on;l.o.visible=on}}});
 // ---------- instanced forests (chunked, manual culling, own collision grid) ----------
 function mergeGeo(parts){const pos=[],nor=[],col=[],idx=[];let off=0;for(const p of parts){const g=p.g.index?p.g:p.g;g.computeVertexNormals&&0;const a=g.attributes.position,nr=g.attributes.normal,ix=g.index;
   for(let i=0;i<a.count;i++){pos.push(a.getX(i)*(p.sx||1)+(p.x||0),a.getY(i)*(p.sy||1)+(p.y||0),a.getZ(i)*(p.sz||1)+(p.z||0));nor.push(nr.getX(i),nr.getY(i),nr.getZ(i));col.push(p.c[0]/255,p.c[1]/255,p.c[2]/255)}
@@ -7512,7 +7604,7 @@ P3.enterPortal=()=>{if(P3.busy||!P3.onFoot())return;const snap=P3.snapshot();sna
  const cv=R.domElement;cv.style.transition='filter 1.1s ease-in';cv.style.filter='brightness(2.2) saturate(2.5) hue-rotate(260deg) blur(3px)';
  const fl=document.createElement('div');fl.style.cssText='position:fixed;inset:0;background:radial-gradient(circle,#fff,#a35bff 40%,#300 100%);opacity:0;z-index:20;transition:opacity 1.1s ease-in;pointer-events:none';document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity=1);
  banner('PORTAL MENYALA','Dunia ini mulai retak…',1500);
- setTimeout(()=>{location.href='index2.html'+(saved?'':hash)},hellSnd?3200:1250)};
+ setTimeout(()=>{MT_NAV.go('hell',saved?'':hash)},hellSnd?3200:1250)};
 // ---------- return from index2.html ----------
 let ret=null;try{ret=JSON.parse(localStorage.getItem(RKEY)||'null')}catch(e){}
 if(!ret){try{const h=location.hash;if(h.indexOf('#ret=')===0)ret=JSON.parse(decodeURIComponent(atob(h.slice(5))))}catch(e){}}
@@ -8027,7 +8119,7 @@ function overlay(x,S){const q=v=>(v-ME0)*S/MES,sc=S/MES;x.save();x.imageSmoothin
 // big-map extras: legend of discovered / total secrets
 P3.mapStats=()=>({found:P3.pois.filter(p=>p.secret&&P3.disc.has(p.id)).length,total:P3.pois.filter(p=>p.secret).length});
 // refresh the cached big map, re-register the lights created by this phase with the mobile light budget
-safe('map-final',()=>{P3.redrawMap();if(typeof LB!=='undefined'&&typeof lightBudgetInit==='function'){LB.L.length=0;lightBudgetInit();lightBudget(1e9)}});
+safe('map-final',()=>{P3.redrawMap();if(typeof PERF3!=='undefined'&&PERF3.lights)PERF3.lights.resort()});
 console.log('[P3] map loaded',P3.mapStats());
 })();
 
@@ -8346,7 +8438,7 @@ const pool=new THREE.Mesh(new THREE.CircleGeometry(20,48),pm);pool.rotation.x=-M
    const cv=R.domElement;cv.style.transition='filter 1.1s ease-in';cv.style.filter='brightness(1.8) saturate(1.8) hue-rotate(-20deg) blur(2px)';
    const fl=document.createElement('div');fl.id='skyFade';fl.style.cssText='position:fixed;inset:0;background:radial-gradient(circle,#fff,#d9b8ff 38%,#ff9fb8 75%,#5a4aa8 100%);opacity:0;z-index:20;transition:opacity 1.1s ease-in;pointer-events:none';document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity=1);
    banner('PORTAL PULAU AWAN','Melangkah ke atas lautan awan…',1400);
-   setTimeout(()=>{location.href='index3.html'},1250)};
+   setTimeout(()=>{MT_NAV.go('sky')},1250)};
   addEventListener('pageshow',e=>{if(e.persisted){P3.busy=false;const f=document.getElementById('skyFade');if(f)f.remove();R.domElement.style.filter=''}});
   P3.spot({id:'sky-portal',x:px,z:pz,r:2.2,y:py,when:()=>H.visible,label:'☁️ Masuk Portal Pulau Awan',fn:skyEnter});
   P3.defPOI({id:'sky-portal',n:'Portal Pulau Awan',e:'☁️',x:px,z:pz,r:15,secret:true,msg:'Cincin awan bercahaya di balik air terjun'});
@@ -8970,8 +9062,10 @@ function addWheels(host,M,wheels){const[fz,rz]=M.wb,x=M.W/2-.1;
 function standalone(id,col){const cm=mat(col),b=bodyParts(id,cm),g=new THREE.Group();g.add(b.g);const wh=[];
  for(let i=0;i<4;i++){const wg=new THREE.Group(),t=new THREE.Mesh(CG.tire,tireM),r=new THREE.Mesh(CG.rim,rimM);t.rotation.z=r.rotation.z=Math.PI/2;wg.add(t,r);g.add(wg);wh.push(wg)}
  addWheels(g,b.M,wh);return g}
+/* geometri samping kaca dibuat per mobil: bebaskan saat bodi diganti (geometri bersama tidak disentuh) */
+function dropExtrude(root){root.traverse(o=>{if(o.geometry&&/^Extrude/.test(o.geometry.type))o.geometry.dispose()})}
 function applyModel(car,id,col){const u=car.userData,M=MODELS[id];if(!u||!M)return;
- if(u.t2g){car.remove(u.t2g)}else for(const ch of[...car.children])if(ch.isMesh)car.remove(ch);
+ if(u.t2g){car.remove(u.t2g);dropExtrude(u.t2g)}else for(const ch of[...car.children])if(ch.isMesh)car.remove(ch);
  const b=bodyParts(id,mat(col||carCol));u.t2g=b.g;car.add(b.g);u.model=id;addWheels(car,M,u.wheels);
  const[zf,yf,,,zr1,yr,zr2,,,zt,yt]=M.prof,hl=u.headlights;if(hl){hl[0].position.set(-.7,yf-.05,zf+.02);hl[1].position.set(.7,yf-.05,zf+.02)}
  if(u.snowRoof){const c=u.snowRoof.children;while(c.length>1)u.snowRoof.remove(c[c.length-1]);if(c[0]){c[0].rotation.x=0;c[0].position.set(0,yr+.06,(zr1+zr2)/2);c[0].scale.set((M.W-.2)/1.98,1,Math.max(.2,zr1-zr2)/1.94)}}
@@ -9092,9 +9186,9 @@ T2.fs=()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.w
 const PVCOL={sedan:'#c9c9d4',suv:'#3fa7ff',sport:'#e0312b',super:'#ffd23f'},NOSR={sedan:.55,suv:.45,sport:.75,super:.85},ZERO=()=>({engine:0,speed:0,handling:0,brake:0,nos:0});
 const money$=()=>{$('shopMoney').textContent='Uang: '+fmt(money)};
 const bar=(n,v,t)=>`<div class="t2s"><span>${n}</span><i><b style="width:${Math.round(clamp(v,0,1)*100)}%"></b></i><small>${t}</small></div>`;
-function pvShow(id){if(!T2.pv){const c=document.createElement('canvas');c.width=420;c.height=190;const r=new THREE.WebGLRenderer({canvas:c,antialias:MTP.tier<2,alpha:true});r.setSize(420,190,false);const s=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,420/190,.1,60);
+function pvShow(id){if(!T2.pv){const c=document.createElement('canvas');c.width=420;c.height=190;const r=new THREE.WebGLRenderer({canvas:c,antialias:!!MTP.aa,alpha:true});r.setSize(420,190,false);const s=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,420/190,.1,60);
   s.add(new THREE.HemisphereLight(0xffffff,0x445566,1.1));const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(5,8,6);s.add(dl);cam.position.set(7.5,3.3,8.5);cam.lookAt(0,.9,0);T2.pv={c,r,s,cam,m:null,id:null}}
- const p=T2.pv;if(p.id!==id){if(p.m)p.s.remove(p.m);p.m=standalone(id,PVCOL[id]);p.s.add(p.m);p.id=id}}
+ const p=T2.pv;if(p.id!==id){if(p.m){p.s.remove(p.m);dropExtrude(p.m)}p.m=standalone(id,PVCOL[id]);p.s.add(p.m);p.id=id}}
 function pvLoop(){const p=T2.pv;if(T2.mode!=='dealer'||$('shopModal').style.display==='none'){T2.mode=null;return}if(p&&p.m){p.m.rotation.y+=.014;p.r.render(p.s,p.cam)}requestAnimationFrame(pvLoop)}
 function renderDealer(){const id=T2.sel,M=MODELS[id],own=G.owned[id],L=$('shopList');money$();
  L.innerHTML='<div class="t2tabs">'+ORDER.map(k=>`<button class="bBtn${k===id?' on':''}" data-a="sel" data-i="${k}">${MODELS[k].cls}${G.owned[k]?' ✓':''}</button>`).join('')+'</div><div id="t2pvh"></div>'
@@ -10026,7 +10120,7 @@ const I={on:false,started:false,swapped:false,phase:'idle',req:0,t0:0,tc0:0,wu:0
 let saved=null,origRPL=null,lastFov=65,ipr=0,pr0=1;
 function lowRes(){try{pr0=R.getPixelRatio();ipr=Math.min(1,pr0);if(pr0!==ipr){R.setPixelRatio(ipr);if(typeof rs==='function')rs()}}catch(e){}}
 function restoreRes(){try{if(!ipr)return;let r=pr0;
- if(typeof DPR0==='number'&&typeof dprTier==='number')r=Math.max(.6,DPR0*[1,.8,.65,.5][dprTier]);
+ if(window.MT_PERF)r=window.MT_PERF.ratio();
  R.setPixelRatio(r);if(typeof rs==='function')rs()}catch(e){}ipr=0}
 
 function begin(){

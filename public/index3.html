@@ -83,7 +83,10 @@ html.touch #hudRight{width:170px}html.touch #hint{bottom:calc(var(--joy) + 56px 
 <div id="mapModal"><div id="mapBox"><b>🗺️ Peta Pulau Awan</b><canvas id="mapCv" width="640" height="640"></canvas><button class="bBtn" id="mapClose">Tutup (M)</button></div></div>
 <div id="portalModal"><div id="portalBox"><h2>🌀 GERBANG DIMENSI</h2><p>Kembali ke dunia utama <b>MyTown</b>? Progres terakhirmu (jam dunia, pakaian, makanan &amp; HP) akan disimpan.</p><div class="row"><button class="bBtn gold" id="portalYes">Kembali ke MyTown</button><button class="bBtn" id="portalNo">Tetap di sini</button></div></div></div>
 <div id="fade"></div>
+<script>/* MyTown: shortcut browser (DevTools Ctrl+Shift+I/J/C, F12, Ctrl+U, reload, dll.) tidak boleh dicegat handler keyboard game */
+(function(){addEventListener("keydown",function(e){if(e.ctrlKey||e.metaKey||e.altKey||/^F\d{1,2}$/.test(e.code||"")){e.stopImmediatePropagation()}},true)})();</script>
 <script src="mytown-perf.js"></script>
+<script src="mytown-nav.js"></script>
 <script src="mytown-secret-progress.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';s.onload=function(){window.__threeFallback=1};document.head.appendChild(s)})()"></script>
 <script>
@@ -394,7 +397,7 @@ initWorld();
 /*PURE-END*/
 /* ======================= RENDERER, LANGIT, WAKTU, AWAN ======================= */
 const cvs=$('gl');
-const R=new THREE.WebGLRenderer({canvas:cvs,antialias:!isMobile&&MTP.tier<2,powerPreference:'high-performance'});
+const R=new THREE.WebGLRenderer({canvas:cvs,antialias:!!MTP.aa&&!isMobile,powerPreference:'high-performance'});
 R.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.5:[2,1.5,1][MTP.tier]));R.shadowMap.enabled=true;
 const S=new THREE.Scene();S.background=new THREE.Color(0x9cc8ee);S.fog=new THREE.FogExp2(0xcfe3f5,.0012);
 const C=new THREE.PerspectiveCamera(65,1,.3,4200);S.add(C);
@@ -404,6 +407,7 @@ addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();set
 const hemi=new THREE.HemisphereLight(0xd9eeff,0x8aa07a,.95);S.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe6b8,1.2);sun.castShadow=true;const SMS=(isMobile?1024:[2048,2048,1024][MTP.tier]);sun.shadow.mapSize.set(SMS,SMS);sun.shadow.bias=-.0006;sun.shadow.normalBias=.05;
 Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:1,far:420});S.add(sun,sun.target);
+const PERF3=MTP.attach?MTP.attach({THREE,renderer:R,scene:S,camera:C,sun,resize:rs}):{render:()=>R.render(S,C)};
 const U={uTime:{value:0}};
 /* ---- palet waktu: [jam, atas, tengah, cakrawala, awan-bawah, matahari, I-matahari, hemi-langit, hemi-tanah, I-hemi, kabut, awan-terang, awan-gelap, bintang] ---- */
 const PK=[
@@ -948,7 +952,7 @@ function closePortal(){portalOpen=false;$('portalModal').style.display='none'}
 let leaving=false;
 function goBack(){if(leaving)return;leaving=true;closePortal();vitalsSave();saveClock();
  try{localStorage.setItem(RET_KEY,JSON.stringify({v:1,t:Date.now(),from:'index3.html',money,inventory:inventory.map(i=>Object.assign({},i)),hp:pl.hp,hunger:pl.hunger,worldMin,origin:SKY.origin&&SKY.origin.pos||null}))}catch(e){}
- const f=$('fade');f.style.opacity=1;setTimeout(()=>{try{location.href='index.html'}catch(e){}},700);
+ const f=$('fade');f.style.opacity=1;setTimeout(()=>{try{MT_NAV.go('main')}catch(e){}},700);
  setTimeout(()=>{leaving=false;f.style.opacity=0;toast('⚠️ index.html tidak dapat dimuat. Pastikan file berada di folder yang sama.',5000)},9000)}
 $('portalYes').onclick=goBack;$('portalNo').onclick=()=>{closePortal()};
 addEventListener('pageshow',e=>{if(e.persisted){leaving=false;$('fade').style.opacity=0}});
@@ -1014,11 +1018,11 @@ $('bRun').onclick=()=>{runToggle=!runToggle;$('bRun').classList.toggle('on',runT
  addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier===joyId){const R=RAD(),dx=t.clientX-jx,dy=t.clientY-jy,l=Math.hypot(dx,dy),k=l>R?R/l:1;tv.x=dx*k/R;tv.y=dy*k/R;knob.style.transform='translate('+dx*k+'px,'+dy*k+'px)'}else if(t.identifier===lookId){yaw-=(t.clientX-lx)*.0052;pitch=clamp(pitch+(t.clientY-ly)*.0042,-.35,1.3);lx=t.clientX;ly=t.clientY;if(vista)vista.manual=1}}if(joyId!==null||lookId!==null)e.preventDefault()},{passive:false});
  const end=e=>{for(const t of e.changedTouches){if(t.identifier===joyId){joyId=null;tv.x=tv.y=0;knob.style.transform=''}if(t.identifier===lookId)lookId=null}};addEventListener('touchend',end);addEventListener('touchcancel',end)}
 /* ---- minimap & HUD ---- */
-let _mmT=0,_clk='',_moneyShown=-1;
+let _mmT=0,_clk='',_moneyShown=-1,_stW=-1,_stO=-1,_hintTxt=null,_hintOp=-1;
 function hudTick(dt){_mmT+=dt;if(_mmT>.12){_mmT=0;drawMap($('mini'),pl.x,pl.z,.55,yaw-Math.PI,false)}
  const h=Math.floor(worldMin/60),m=Math.floor(worldMin%60),s=('0'+h).slice(-2)+':'+('0'+m).slice(-2);
  if(money!==_moneyShown){_moneyShown=money;moneyShow()}
- const sw=Math.round(pl.stam*100);$('stamFill').style.width=sw+'%';$('stam').style.opacity=pl.stam>.99?0:1}
+ const sw=Math.round(pl.stam*100),so=pl.stam>.99?0:1;if(sw!==_stW){_stW=sw;$('stamFill').style.width=sw+'%'}if(so!==_stO){_stO=so;$('stam').style.opacity=so}}
 const _vTmp={x:0,z:0};
 /* ---- audio ---- */
 function initAudio(){try{AC=new(window.AudioContext||window.webkitAudioContext)();const n=AC.sampleRate*2,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=l*.96+(Math.random()*2-1)*.04;d[i]=l*3}const src=AC.createBufferSource();src.buffer=b;src.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=700;windG=AC.createGain();windG.gain.value=.0;src.connect(f);f.connect(windG);windG.connect(AC.destination);src.start()}catch(e){AC=null}}
@@ -1062,7 +1066,7 @@ function update(dt){
  C.position.copy(camSm);C.lookAt(_tgt.x,_tgt.y+.1,_tgt.z);
  pl.g.visible=dd>1.3;
  /* interaksi */
- const nr=blocked?null:nearest();const hint=$('hint');if(nr){hint.textContent=touchMode?nr.msg.replace('E — ',''):nr.msg;hint.style.opacity=1}else hint.style.opacity=0;
+ const nr=blocked?null:nearest();{const op=nr?1:0,tx=nr?(touchMode?nr.msg.replace('E — ',''):nr.msg):_hintTxt;if(tx!==_hintTxt){_hintTxt=tx;$('hint').textContent=tx}if(op!==_hintOp){_hintOp=op;$('hint').style.opacity=op}}
  applyTOD(worldMin/60,pl.x,pl.y,pl.z,dt);
  glowMat.color.setScalar(.62+.38*TOD.night);
  for(const a of anim)a(simT,dt);
@@ -1074,7 +1078,7 @@ function update(dt){
 let _last=performance.now(),orbit=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-_last)/1000);_last=now;MT_PERF.adapt&&MT_PERF.adapt(R,dt,rs);
  try{if(st==='play'){update(dt)}else{simT+=dt;orbit+=dt*.05;U.uTime.value=simT;worldMin=(worldMin+dt*.2)%1440;const M=ISLM.main;C.position.set(M.cx+Math.cos(orbit+2)*190,M.base+48+Math.sin(orbit*2)*8,M.cz+Math.sin(orbit+2)*190);C.lookAt(M.cx,M.base+10,M.cz);if(C.fov!==BASEFOV+8){C.fov=BASEFOV+8;C.updateProjectionMatrix()}applyTOD(worldMin/60,M.cx,M.base,M.cz,dt);sky.position.copy(C.position);for(const a of anim)a(simT,dt);for(const I of ISL)if(I.sphere)I.group.visible=true}
- R.render(S,C)}catch(e){console.error(e);if(!frame.err){frame.err=1;toast('⚠️ Kesalahan: '+(e&&e.message||e),6000)}}}
+ PERF3.render(now)}catch(e){console.error(e);if(!frame.err){frame.err=1;toast('⚠️ Kesalahan: '+(e&&e.message||e),6000)}}}
 /* ---- mulai ---- */
 function startPlay(){if(st==='play')return;st='play';initAudio();clearKeys();pl.x=SPAWN.x;pl.z=SPAWN.z;pl.y=floorAt(pl.x,pl.z,999)||0;pl.ang=SPAWN.yaw;yaw=SPAWN.yaw;camSm.set(pl.x,pl.y+3,pl.z+6);curIsland=null;
  document.body.classList.add('playing');const b=$('boot');b.style.opacity=0;setTimeout(()=>b.style.display='none',850);fov=BASEFOV;C.fov=fov;C.updateProjectionMatrix();

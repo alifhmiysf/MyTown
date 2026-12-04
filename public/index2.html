@@ -48,7 +48,10 @@ html.touch .tb{display:block}
 <div id="joy"><div id="knob"></div></div><button class="tb" id="bJump">⇧</button><button class="tb" id="bAct">✋</button><button class="tb" id="bRun">LARI</button><button class="tb off" id="bHorse">🐎</button>
 <div id="load"><b style="font:bold 22px sans-serif;color:#ff9a5a">Membangun Dimensi Neraka…</b><p id="loadMsg">Menyusun terrain dan lava</p></div>
 <div id="start"><h1>DIMENSI NERAKA</h1><p id="startMsg"></p><button id="startBtn">MASUK</button><p style="font-size:13px;opacity:.8">WASD / joystick: bergerak · Shift: lari · Spasi: lompat · E: interaksi · H: panggil Kuda Api · Mouse / geser layar: kamera</p></div>
+<script>/* MyTown: shortcut browser (DevTools Ctrl+Shift+I/J/C, F12, Ctrl+U, reload, dll.) tidak boleh dicegat handler keyboard game */
+(function(){addEventListener("keydown",function(e){if(e.ctrlKey||e.metaKey||e.altKey||/^F\d{1,2}$/.test(e.code||"")){e.stopImmediatePropagation()}},true)})();</script>
 <script src="mytown-perf.js"></script>
+<script src="mytown-nav.js"></script>
 <script src="mytown-secret-progress.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -73,13 +76,14 @@ const G={money:Math.max(0,+T.money||0),hp:100,worldMin:+T.worldMin||480,worldDay
 let soundOn=true;try{soundOn=localStorage.getItem('myTownSound')!=='0'}catch(e){}
 $('money').textContent='Rp '+Math.round(G.money).toLocaleString('id-ID');
 // ------------------------------------------------------------------ renderer / scene
-const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:!isMobile&&MTP.tier<2,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio||1,isMobile?1.5:[2,1.5,1][MTP.tier]));R.shadowMap.enabled=true;
-const S=new THREE.Scene(),FOGC=0x3a0b06;S.background=new THREE.Color(0x2a0705);S.fog=new THREE.Fog(FOGC,70,PQ(880,620,500));
+const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:!!MTP.aa&&!isMobile,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio||1,isMobile?1.5:[2,1.5,1][MTP.tier]));R.shadowMap.enabled=true;
+const S=new THREE.Scene(),FOGC=0x3a0b06;S.background=new THREE.Color(0x2a0705);S.fog=new THREE.Fog(FOGC,70,isMobile?620:700);
 const C=new THREE.PerspectiveCamera(65,1,.2,2600);S.add(C);
 function resize(){const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);R.setSize(w,h,false);C.aspect=w/h;C.fov=C.aspect<.7?78:65;C.updateProjectionMatrix();$('gl').width=w;$('gl').height=h}
 addEventListener('resize',resize);resize();
 const hemi=new THREE.HemisphereLight(0xff7a45,0x2a0a06,.85);S.add(hemi);
 const sun=new THREE.DirectionalLight(0xff8a50,1.05);sun.castShadow=true;const SM=(isMobile?1024:[2048,2048,1024][MTP.tier]);sun.shadow.mapSize.set(SM,SM);Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:520});sun.shadow.bias=-.0008;S.add(sun,sun.target);
+const PERF3=MTP.attach?MTP.attach({THREE,renderer:R,scene:S,camera:C,sun,resize}):{render:()=>R.render(S,C)};
 const U={t:{value:0}};
 // ------------------------------------------------------------------ noise
 const ih=(x,y)=>{let n=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return(n>>>0)/4294967296};
@@ -586,7 +590,7 @@ function persist(final){try{localStorage.setItem(HKEY,JSON.stringify(HELL))}catc
  if(!standalone){try{localStorage.setItem(RKEY,JSON.stringify(ret()))}catch(e){}}}
 function exitWorld(){if(exiting)return;exiting=true;persist(true);banner('PORTAL TERBUKA','Kembali ke MyTown…',1200);const f=document.createElement('div');f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;z-index:30;transition:opacity .9s';document.body.appendChild(f);requestAnimationFrame(()=>f.style.opacity=1);
  let hash='';if(!standalone){try{hash='#ret='+btoa(encodeURIComponent(JSON.stringify(ret())))}catch(e){}}
- setTimeout(()=>{try{localStorage.removeItem(TKEY)}catch(e){}location.href='index.html'+hash},950)}
+ setTimeout(()=>{try{localStorage.removeItem(TKEY)}catch(e){}MT_NAV.go('main',hash)},950)}
 let exiting=false;
 function act(){if(glitch.active||G.dead||exiting||GRAB.on)return;if(nearAct){nearAct.fn();return}}
 $('exitBtn').onclick=()=>{if(RIDE.on)dismount();if(confirm('Kembali ke MyTown? Progresmu (uang, inventori, posisi) akan disimpan.'))exitWorld()};
@@ -643,6 +647,7 @@ function glitchFrame(dt){glitch.t+=dt;const t=glitch.t,k=t/glitch.dur,w=gl.width
  shake=Math.max(shake,I*.9);glitch.nextSnd-=dt;if(I>.15&&glitch.nextSnd<=0){glitch.nextSnd=.12+Math.random()*.2;glitchSound()}
  if(t>=glitch.dur)endGlitch()}
 // ------------------------------------------------------------------ main loop
+let _hpW=-1;const _txt={};function setText(id,v){if(_txt[id]!==v){_txt[id]=v;$(id).textContent=v}}
 let last=0,tAcc=0,saveT=0,started=false,introDragon=false,camP=new THREE.Vector3(),camK=1,camB=0;
 function frame(now){requestAnimationFrame(frame);if(!started)return;const dt=Math.max(0,Math.min(.05,(now-last)/1000||0));last=now;MT_PERF.adapt&&MT_PERF.adapt(R,dt,resize);tAcc+=dt;U.t.value=tAcc;
  // world clock continues (same speed as MyTown: 1440 real seconds per game day)
@@ -666,14 +671,14 @@ function frame(now){requestAnimationFrame(frame);if(!started)return;const dt=Mat
  if(!G.dead&&!GRAB.on&&crDeath())damage(G.hp+1,'crater');
  if(PL.y<=gy+.2&&gy<lvY+.15&&!G.dead&&!GRAB.on){damage(45*dt,'lava');if(PL.vy===0)PL.vy=5}
  else if(gy>lvY+.6&&PL.y<=gy+.2&&!G.dead){PL.lastSafe.x=PL.x;PL.lastSafe.z=PL.z}
- G.hp=Math.min(100,G.hp+(G.dead?0:dt*1.2));healUpdate(dt,tAcc);if(G.dead>0&&G.ds)deadFly(dt);$('hp').style.width=G.hp+'%';
+ G.hp=Math.min(100,G.hp+(G.dead?0:dt*1.2));healUpdate(dt,tAcc);if(G.dead>0&&G.ds)deadFly(dt);{const w=Math.round(G.hp);if(w!==_hpW){_hpW=w;$('hp').style.width=w+'%'}}
  PL.rb=lerp(PL.rb||0,PL.run&&PL.amp>.3?1:0,Math.min(1,dt*9));const rb=PL.rb,air=PL.y>gy+.3,sw=Math.sin(PL.t)*PL.amp*lerp(.8,1.2,rb);
  hm.g.position.set(PL.x,PL.y+(air?0:Math.abs(Math.sin(PL.t))*.1*rb*PL.amp),PL.z);hm.g.rotation.y=PL.ang;if(!RIDE.on)hm.g.rotation.x=lerp(hm.g.rotation.x,air?.08:.2*rb,Math.min(1,dt*10));
  hm.legL.rotation.x=air?.5:sw;hm.legR.rotation.x=air?-.3:-sw;hm.armL.rotation.x=air?-1.2:-sw*.9-.55*rb;hm.armR.rotation.x=air?-1.2:sw*.9-.55*rb;hm.legL.rotation.z=hm.legR.rotation.z=hm.armL.rotation.z=hm.armR.rotation.z=0;hm.g.rotation.z=G.dead>0?1.4:0;
  horseUpdate(dt,tAcc);caveUpdate(tAcc);if((RIDE.chk-=dt)<=0){RIDE.chk=2;if(RIDE.unlocked&&!RIDE.on&&RIDE.h&&(groundH(RIDE.x,RIDE.z)<lavaY(RIDE.x,RIDE.z)+2||blockedAt(RIDE.x,RIDE.z,.7))){const s=findHorseSpot(PL.x,PL.z,yaw);placeHorse(s.x,s.z)}}
  if((updCrys.t=(updCrys.t||0)-dt)<=0){updCrys.t=.2;updCrys();updHorse()}
  // dragon
- dragonUpdate(dt,tAcc);const dd=Math.round(D.dist||0);$('dragonInfo').textContent=D.state==='fly'||D.state==='takeoff'?'🐉 terbang · '+dd+' m':'🐉 '+dd+' m · '+({patrol:'berpatroli',chase:'mengejar',roar:'mengaum',fire:'menyemburkan api',land:'mendarat'}[D.state]||'');
+ dragonUpdate(dt,tAcc);const dd=Math.round(D.dist||0);setText('dragonInfo',D.state==='fly'||D.state==='takeoff'?'🐉 terbang · '+dd+' m':'🐉 '+dd+' m · '+({patrol:'berpatroli',chase:'mengejar',roar:'mengaum',fire:'menyemburkan api',land:'mendarat'}[D.state]||''));
  if(!introDragon&&HELL.glitchDone&&!glitch.active&&tAcc>6){introDragon=true;if(D.state==='patrol'&&D.dist>200){D.flyTo={x:SPAWN.x+rr(-60,60),z:SPAWN.z+rr(-60,60)};setState('takeoff',3.2);D.alt=Math.max(D.alt,2)}}
  // camera (third person, with terrain clearance and shake)
  const cD=(camDist+(RIDE.on?3.5:0))*(1-.93*sst(-.1,-1.35,pitch)),tx=PL.x,tz=PL.z,ty=Math.max(PL.y+2.1+(RIDE.on?1.1:0),lavaY(PL.x,PL.z)+2.2),cp=Math.cos(pitch),inCave=CAVE.y!==undefined&&Math.hypot(PL.x-CAVE.x,PL.z-CAVE.z)<CAVE.r-1;let cx=tx-Math.sin(yaw)*cp*cD,cy=ty+Math.sin(pitch)*cD,cz=tz-Math.cos(yaw)*cp*cD;
@@ -695,7 +700,7 @@ function frame(now){requestAnimationFrame(frame);if(!started)return;const dt=Mat
  hellTick(dt);
  if(AUD.hum){const pd=Math.hypot(PL.x-P.portal.x,PL.z-P.portal.z);AUD.hum.gain.setTargetAtTime(.04*sst(60,6,pd),AC.currentTime,.3);AUD.lava.gain.setTargetAtTime(.35+.25*(gy<LAVA+6?1:0),AC.currentTime,.4)}
  saveT+=dt;if(saveT>4){saveT=0;persist()}
- R.render(S,C);if(glitch.active)glitchFrame(dt)}
+ PERF3.render(now);if(glitch.active)glitchFrame(dt)}
 // ------------------------------------------------------------------ boot
 // masuk dunia: sekali saja (guard started), langsung glitch tanpa dialog persetujuan
 function beginPlay(){if(started)return;started=true;$('start').style.display='none';audioStart();hellPlay();if(AC&&AC.state==='suspended'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}PL.x=SPAWN.x;PL.z=SPAWN.z+14;PL.y=groundH(PL.x,PL.z);yaw=0;last=performance.now();startGlitch(!HELL.glitchDone)}

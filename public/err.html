@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>MyTown — Akses Ditolak</title>
+<script>try{if(new URLSearchParams(location.search).get('r')==='mobile'){document.documentElement.setAttribute('data-mode','mobile');document.title='MyTown — Akses Ditolak (PC/Laptop saja)'}}catch(e){}</script>
+<style>
+:root{color-scheme:dark;--bg1:#05080d;--bg2:#12202e;--red:#ff4d5e;--gold:#f3c75b;--ink:#eaf2fb;--mut:#9fb2c6}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+ background:radial-gradient(ellipse at 50% 0%,#1d3550 0%,var(--bg2) 38%,var(--bg1) 100%)}
+.card{width:min(560px,100%);padding:34px 30px 28px;border-radius:18px;background:#0b1118d9;border:1px solid #ffffff22;box-shadow:0 20px 60px #000a,0 0 0 1px #ff4d5e33 inset;text-align:center}
+.logo{font:800 14px/1 system-ui,sans-serif;letter-spacing:.32em;color:var(--gold);margin-bottom:18px}
+.icon{width:74px;height:74px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:#ff4d5e22;border:2px solid var(--red)}
+h1{margin:0 0 12px;font-size:clamp(22px,5.2vw,32px);line-height:1.15;color:var(--red);letter-spacing:.02em}
+p{margin:0 0 12px;line-height:1.55;color:var(--ink)}
+.sub{color:var(--mut);font-size:14px}
+ul{margin:16px auto 22px;padding:0;list-style:none;max-width:420px;text-align:left;color:var(--mut);font-size:14px}
+li{padding:7px 0 7px 26px;position:relative;border-top:1px solid #ffffff12}
+li:before{content:"✕";position:absolute;left:4px;color:var(--red);font-weight:700}
+li.ok:before{content:"➜";color:var(--gold)}
+a.btn{display:inline-block;padding:12px 26px;border-radius:12px;background:var(--gold);color:#1a1405;font-weight:800;text-decoration:none;letter-spacing:.02em}
+a.btn:hover,a.btn:focus{filter:brightness(1.1);outline:2px solid #fff6}
+.foot{margin-top:16px;font-size:12px;color:#6f8296}
+.mob{display:none}
+html[data-mode=mobile] .viol{display:none}
+html[data-mode=mobile] .mob{display:block}
+html[data-mode=mobile] ul.mob{display:block}
+.pc{width:112px;height:92px;margin:0 auto 16px;position:relative}
+.pc .scr{position:absolute;left:8px;right:8px;top:0;height:64px;border-radius:8px 8px 4px 4px;background:linear-gradient(160deg,#16314d,#0b1118);border:3px solid var(--gold);display:grid;place-items:center;font-size:26px}
+.pc .bas{position:absolute;left:0;right:0;bottom:6px;height:9px;border-radius:2px 2px 10px 10px;background:var(--gold)}
+.pc .stand{position:absolute;left:44px;right:44px;top:64px;height:14px;background:var(--gold);opacity:.8}
+button.btn{display:inline-block;padding:12px 26px;border-radius:12px;border:0;background:var(--gold);color:#1a1405;font:800 16px system-ui,sans-serif;letter-spacing:.02em;cursor:pointer}
+button.btn:hover,button.btn:focus{filter:brightness(1.1);outline:2px solid #fff6}
+.mob h1{color:var(--red)}
+</style>
+</head>
+<body>
+<main class="card" role="alert">
+ <div class="logo">MYTOWN</div>
+ <div class="viol">
+ <div class="icon" aria-hidden="true">⛔</div>
+ <h1>ANDA MELAKUKAN PELANGGARAN!</h1>
+ <p>Sistem mendeteksi percobaan akses halaman atau wilayah yang tidak memiliki izin. Akses Anda telah ditolak.</p>
+ <ul>
+  <li>Akses ke halaman atau wilayah tersebut telah ditolak.</li>
+  <li class="ok">Kembali melalui navigasi resmi game (portal, dermaga, atau menu di dalam game).</li>
+ </ul>
+ <a class="btn" href="/">Kembali ke Halaman Utama</a>
+ <p class="foot">Percobaan akses tercatat untuk keperluan keamanan.</p>
+ </div>
+ <div class="mob" id="mobBlock">
+ <div class="pc" aria-hidden="true"><div class="scr">🖥️</div><div class="stand"></div><div class="bas"></div></div>
+ <h1>AKSES DITOLAK!</h1>
+ <p>Maaf, MyTown saat ini hanya dapat dimainkan melalui PC atau laptop. Penggunaan perangkat HP dan tablet belum didukung.</p>
+ <p class="sub">Silakan buka kembali MyTown menggunakan komputer atau laptop untuk melanjutkan permainan.</p>
+ <button type="button" class="btn" id="backBtn">Kembali / Tutup Halaman</button>
+ <p class="foot" id="closeNote" style="display:none">Halaman tidak bisa ditutup otomatis oleh browser ini — silakan tutup tab secara manual.</p>
+ </div>
+<script>(function(){var b=document.getElementById('backBtn');if(!b)return;b.addEventListener('click',function(){
+ try{window.close()}catch(e){}
+ setTimeout(function(){if(!window.closed){if(history.length>1){history.back();setTimeout(function(){var n=document.getElementById('closeNote');if(n)n.style.display='block'},400)}else{var n=document.getElementById('closeNote');if(n)n.style.display='block'}}},150)})})();</script>
+</main>
+</body>
+</html>
