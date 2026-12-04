@@ -4494,6 +4494,7 @@ function beginFPSRound(round){
 }
 function enterFPSArena(){
  if(money<50000){toast('💸 Tiket arena Rp 50.000 — uangmu belum cukup');beep(200,.2,'square');return}
+ money-=50000;try{localStorage.setItem('mytown_arena_return',JSON.stringify({v:1,name:$('nm')?$('nm').value:'',money,inventory}))}catch(e){}toast('🔫 Memasuki GOR Arena Taktis...');setTimeout(()=>{location.href='Index4.html'},600);return;
  money-=50000;fps.return={x:pl.x,z:pl.z,yaw,pitch};fps.active=true;fps.blueWins=0;fps.redWins=0;fps.weaponIndex=0;
  pl.car=null;pl.ride=null;pl.movieSeat=-1;pl.fishing=null;pl.lying=false;pl.g.visible=false;
  $('ms').style.display=$('pls').style.display=$('money').style.display=$('mini').style.display=$('topTools').style.display=$('stam').style.display='none';
@@ -7518,6 +7519,15 @@ if(!ret){try{const h=location.hash;if(h.indexOf('#ret=')===0)ret=JSON.parse(deco
 if(ret&&ret.v===1){P3.pendingReturn=ret;try{if(ret.name)$('nm').value=ret.name}catch(e){}
  const tries=[300,900,1800];for(const ms of tries)setTimeout(()=>{if(st==='title'&&P3.pendingReturn)try{$('go').click()}catch(e){}},ms);
  try{const t=$('title');if(t){const n=document.createElement('div');n.style.cssText='position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#ffcf8f;font:bold 15px sans-serif;text-shadow:0 2px 6px #000';n.textContent='🔥 Kembali dari Dimensi Neraka — memulihkan progresmu…';t.appendChild(n)}}catch(e){}}
+// ---------- kembali dari Index4.html (arena) → titik awal depan GOR Arena Taktis ----------
+let arenaRet=null;try{arenaRet=JSON.parse(localStorage.getItem('mytown_arena_return')||'null')}catch(e){}
+if(arenaRet&&arenaRet.v===1){try{if(arenaRet.name)$('nm').value=arenaRet.name}catch(e){}
+ for(const ms of[300,900,1800])setTimeout(()=>{if(st==='title'&&arenaRet)try{$('go').click()}catch(e){}},ms);
+ let arDone=false;P3.post.push(()=>{if(arDone||!arenaRet||st==='title')return;arDone=true;const r=arenaRet;
+  try{if(isFinite(r.money))money=Math.max(0,Math.round(r.money));
+   if(Array.isArray(r.inventory)){const keep=r.inventory.filter(i=>i&&inventoryCatalog[i.id]);if(keep.length){inventory.length=0;for(const i of keep)inventory.push(i)}}
+   pl.x=FPS_ARENA.x+9;pl.z=FPS_ARENA.entryZ+1.5;pl.ang=Math.PI;if(typeof yaw!=='undefined')yaw=Math.PI;pl.y=floorY(pl.x,pl.z)+.1;pl.vy=0;pl.g.position.set(pl.x,pl.y,pl.z);pl.g.rotation.y=pl.ang;
+   try{renderInventory()}catch(e){}localStorage.removeItem('mytown_arena_return');sendNow();toast('🔫 Selesai main — kembali di depan GOR Arena Taktis')}catch(e){console.error('[arena] return',e)}})}
 let retDone=false;
 GA.stopHell(); // halaman utama tidak boleh memutar musik neraka
 P3.post.push(()=>{if(retDone||!P3.pendingReturn)return;retDone=true;GA.stopHell();const r=P3.pendingReturn;P3.pendingReturn=null;
