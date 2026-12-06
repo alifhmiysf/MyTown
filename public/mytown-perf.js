@@ -4,6 +4,7 @@
    Deteksi otomatis hanya untuk perangkat non-sentuh (laptop/PC); HP tetap memakai optimasi mobile bawaan. */
 (function(){'use strict';
 if(window.MT_PERF)return;
+var cs=document.currentScript,noBtn=!!(cs&&cs.getAttribute('data-btn')==='0'); // data-btn="0": jangan buat tombol melayang (Index4 punya tombolnya sendiri)
 var MAP={high:0,mid:1,low:2},KEYS=['high','mid','low'],NAME=['Tinggi','Sedang','Rendah'],pref=null;
 try{var q=new URLSearchParams(location.search).get('gfx');if(q==='auto'){localStorage.removeItem('myTownGfx')}else if(q&&MAP.hasOwnProperty(q)){localStorage.setItem('myTownGfx',q)}}catch(e){}
 try{pref=localStorage.getItem('myTownGfx')}catch(e){}
@@ -34,16 +35,16 @@ var DESK=[
  {pr:1,  min:.75, shadow:1024,soft:false,draw:.85, points:5, spots:2,tiny:16,charShadow:20,low:45}];
 var CACHE=[];
 var dpr=function(){return window.devicePixelRatio||1};
-var tier=pref?MAP[pref]:detect();
+var rec=detect(),tier=pref?MAP[pref]:1; // Tahap E: bawaan = MEDIUM; hasil deteksi hanya menjadi REKOMENDASI (P.rec), tidak memaksa
 var A={acc:0,n:0,step:0,hold:0,good:0,bad:0,warm:0,ups:0};
 var SCALE=[1,.9,.8,.7];
 var subs=[],buildTier=tier;
-var P=window.MT_PERF={tier:tier,name:NAME[tier],auto:!pref,info:info,buildTier:buildTier,
+var P=window.MT_PERF={rec:rec,tier:tier,name:NAME[tier],auto:!pref,info:info,buildTier:buildTier,
  /* antialias ditetapkan saat renderer dibuat: aktif di semua profil desktop (termasuk Rendah) agar tepi tidak bergerigi */
  aa:!coarse&&!info.soft,
  cfg:function(t){ /* di-cache: dipanggil tiap frame, jadi tidak boleh membuat objek baru */
   var i=t==null?P.tier:t;if(CACHE[i])return CACHE[i];var c=Object.assign({},DESK[i]);
-  if(i===0&&info.dgpu&&info.maxTex>=8192)c.shadow=3072;
+  if(i===0&&info.maxTex>=8192)c.shadow=3072; /* HIGH: bayangan 3072 bila GPU mendukung tekstur >=8192 (sebelumnya hanya GPU diskrit; HIGH & MEDIUM sama-sama 2048 di iGPU) */
   if(coarse){c.pr=1.5;c.min=1;c.shadow=1024;c.soft=true;c.draw=1}
   return CACHE[i]=c},
  ratio:function(){var c=P.cfg(),base=Math.min(dpr(),c.pr),floor=Math.min(base,c.min);return Math.max(floor,base*SCALE[A.step])},
@@ -64,7 +65,7 @@ var P=window.MT_PERF={tier:tier,name:NAME[tier],auto:!pref,info:info,buildTier:b
  set:function(mode){
   var auto=!MAP.hasOwnProperty(mode);
   try{if(auto)localStorage.removeItem('myTownGfx');else localStorage.setItem('myTownGfx',mode)}catch(e){}
-  P.auto=auto;P.tier=auto?detect():MAP[mode];P.name=NAME[P.tier];P.resetAdapt();
+  P.auto=auto;P.tier=auto?1:MAP[mode];P.name=NAME[P.tier];P.resetAdapt();
   for(var i=0;i<subs.length;i++){try{subs[i](P)}catch(e){console.warn('[MyTown] gagal menerapkan profil',e)}}
   label()},
  onChange:function(fn){subs.push(fn)}
@@ -142,18 +143,70 @@ P.attach=function(o){
    if(far!==undefined)f.far=far;if(den!==undefined)f.density=den;if(u)extraUniforms.uFogFar.value=u}
  }};
 
-/* tombol kecil pilihan grafis (hanya laptop/PC) */
-var btn=null;
-function label(){if(btn)btn.textContent='⚙ Grafik: '+(P.auto?'Auto · ':'')+P.name+(P.tier<P.buildTier?' · muat ulang utk detail penuh ↻':'')}
-function ui(){if(coarse||document.getElementById('gfxBtn'))return;
- var b=btn=document.createElement('button');b.id='gfxBtn';b.type='button';label();
- b.title='Ganti kualitas grafis (langsung diterapkan). Kepadatan dunia & partikel mengikuti setelah muat ulang. Shift+klik: muat ulang.';
+/* ---------- UI pengaturan grafis (Tahap E): 3 kartu LOW / MEDIUM / HIGH, dipakai di menu SETTINGS, menu pause, dan tombol melayang ---------- */
+var PRE=[ /* indeks = tier */
+ {k:'high',name:'HIGH',tag:'Kualitas maksimal',desc:'Bayangan paling detail, jarak pandang terjauh, lampu dinamis terbanyak. Untuk GPU diskrit atau laptop gaming.'},
+ {k:'mid',name:'MEDIUM',tag:'Seimbang · bawaan',desc:'Keseimbangan kualitas dan kelancaran. Cocok untuk kebanyakan laptop.'},
+ {k:'low',name:'LOW',tag:'Performa',desc:'Mengutamakan FPS stabil di laptop spesifikasi rendah. Bayangan lebih ringan dan jarak pandang lebih pendek; bentuk dunia tetap sama.'}];
+function facts(t){var c=P.cfg(t);return 'Bayangan '+c.shadow+'px'+(c.soft?' lembut':' standar')+' · resolusi maks ×'+c.pr+' · jarak pandang ×'+c.draw+' · lampu dinamis '+c.points+'+'+c.spots}
+function recText(){return 'Rekomendasi untuk perangkat ini: <b>'+PRE[P.rec].name+'</b> (hanya saran, tidak diubah otomatis)'}
+var pickers=[],btns=[],modal=null,mOpen=false,styled=false;
+function css(){if(styled)return;styled=true;var s=document.createElement('style');s.id='mtgCss';
+ s.textContent='#mtgOv{position:fixed;inset:0;z-index:2147483100;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:14px;font-family:system-ui,sans-serif;color:#eaf2fb}'
+ +'#mtgBox{width:min(560px,96vw);max-height:88vh;overflow-y:auto;border:1px solid #ffffff2e;border-radius:14px;background:#0b1118f2;box-shadow:0 18px 50px #000a;padding:14px}'
+ +'#mtgBox h3{margin:0 0 4px;font:800 13px system-ui;letter-spacing:.2em;color:#f3c75b}#mtgBox .sub{font:12px/1.4 system-ui;color:#9fb2c6;margin:0 0 10px}'
+ +'.mtgPick{display:grid;gap:8px}.mtgCard{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid #ffffff2e;background:#ffffff0a;color:#eaf2fb;cursor:pointer;font:13px/1.4 system-ui}'
+ +'.mtgCard:hover,.mtgCard:focus{border-color:#f3c75b88;outline:none}.mtgCard.on{border-color:#f3c75b;background:#f3c75b1f;box-shadow:0 0 0 1px #f3c75b inset}'
+ +'.mtgCard b{font:800 14px system-ui;letter-spacing:.1em}.mtgCard i{font-style:normal;font-size:11px;color:#f3c75b;margin-left:8px}.mtgCard .rec{float:right;font-size:10px;font-weight:700;color:#1a1405;background:#7ee08a;border-radius:8px;padding:1px 7px}'
+ +'.mtgCard .d{color:#c3d2e0;margin-top:2px}.mtgCard .f{color:#7f93a7;font-size:11px;margin-top:3px}'
+ +'.mtgNote{margin-top:8px;font:12px/1.45 system-ui;color:#9fb2c6}.mtgNote button,#mtgClose{font:700 12px system-ui;padding:5px 11px;border-radius:8px;border:1px solid #ffffff40;background:#ffffff10;color:#fff;cursor:pointer;margin-left:6px}'
+ +'#mtgClose{margin:12px 0 0;width:100%;padding:9px}';
+ document.head.appendChild(s)}
+function makePicker(){css();var el=document.createElement('div'),cards=document.createElement('div'),note=document.createElement('div');cards.className='mtgPick';cards.setAttribute('role','radiogroup');cards.setAttribute('aria-label','Kualitas grafis');note.className='mtgNote';
+ for(var t=0;t<3;t++)(function(t){var b=document.createElement('button');b.type='button';b.className='mtgCard';b.setAttribute('role','radio');b.setAttribute('data-t',t);
+  b.innerHTML='<span class="rec" style="display:none">DISARANKAN</span><b>'+PRE[t].name+'</b><i>'+PRE[t].tag+'</i><div class="d">'+PRE[t].desc+'</div><div class="f">'+facts(t)+'</div>';
+  b.addEventListener('click',function(e){e.stopPropagation();P.set(PRE[t].k);b.blur()});b.addEventListener('mousedown',function(e){e.stopPropagation()});cards.appendChild(b)})(t);
+ el.appendChild(cards);el.appendChild(note);pickers.push({el:el,cards:cards,note:note});refreshUI();return el}
+function refreshUI(){
+ for(var i=0;i<pickers.length;i++){var pk=pickers[i],cs2=pk.cards.children;
+  for(var t=0;t<cs2.length;t++){var on=t===P.tier;cs2[t].className='mtgCard'+(on?' on':'');cs2[t].setAttribute('aria-checked',on?'true':'false');cs2[t].querySelector('.rec').style.display=(t===P.rec)?'inline-block':'none';cs2[t].querySelector('.f').textContent=facts(t)}
+  var stale=P.tier!==P.buildTier;pk.note.innerHTML=recText()+(P.auto?' · belum dipilih: bawaan MEDIUM':'')+'<br>Perubahan langsung diterapkan (resolusi, bayangan, jarak pandang, lampu).'+(stale?' Kepadatan dunia &amp; partikel mengikuti profil ini setelah muat ulang.<button type="button" class="mtgReload">Muat ulang</button>':'');
+  var rb=pk.note.querySelector('.mtgReload');if(rb)rb.onclick=function(e){e.stopPropagation();location.reload()}}
+ for(var j=0;j<btns.length;j++)btns[j].textContent=btns[j].getAttribute('data-pre')+PRE[P.tier].name}
+function label(){refreshUI()}
+function guard(e){if(!mOpen)return;if(e.type==='keydown'&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();P.closeSettings();return}e.stopImmediatePropagation()}
+['keydown','keyup','keypress'].forEach(function(t){addEventListener(t,guard,true)});
+P.openSettings=function(){
+ try{if(window.MT_CONTROLS&&MT_CONTROLS.autoPause)MT_CONTROLS.autoPause()}catch(e){} /* jeda game dulu (main: menu AWAY, Index4: menu PAUSE, hell/sky: overlay PAUSE) */
+ css();if(!modal){modal=document.createElement('div');modal.id='mtgOv';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Pengaturan grafis');
+  var box=document.createElement('div');box.id='mtgBox';box.innerHTML='<h3>KUALITAS GRAFIS</h3><p class="sub">Pilihan disimpan dan berlaku di semua pulau MyTown.</p>';box.appendChild(makePicker());
+  var c=document.createElement('button');c.type='button';c.id='mtgClose';c.textContent='Tutup';c.onclick=function(){P.closeSettings()};box.appendChild(c);modal.appendChild(box);
+  modal.addEventListener('mousedown',function(e){e.stopPropagation();if(e.target===modal)P.closeSettings()});modal.addEventListener('pointerdown',function(e){e.stopPropagation()});modal.addEventListener('wheel',function(e){e.stopPropagation()},{passive:true});modal.addEventListener('contextmenu',function(e){e.preventDefault()});
+  (document.body||document.documentElement).appendChild(modal)}
+ try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}
+ modal.style.display='flex';mOpen=true;refreshUI();try{modal.querySelector('.mtgCard.on').focus()}catch(e){}};
+P.closeSettings=function(){if(!mOpen)return;mOpen=false;modal.style.display='none'};
+P.isSettingsOpen=function(){return mOpen};
+/* tombol "GRAFIK: ..." di menu yang sudah ada (idempoten) */
+P.addButton=function(container,after){if(!container||container.querySelector('[data-mtg]'))return null;css();
+ var b=document.createElement('button');b.type='button';b.setAttribute('data-mtg','1');b.setAttribute('data-pre','GRAFIK: ');b.className=container.querySelector('.menuOption')?'menuOption':'mtcBtn';
+ if(b.className==='mtcBtn')b.style.cssText='display:block;width:100%;margin-top:9px;font:800 13px system-ui;letter-spacing:.08em;padding:9px 16px;border-radius:9px;border:1px solid #ffffff40;background:#ffffff0b;color:#f4f7fa;cursor:pointer';
+ b.addEventListener('click',function(e){e.stopPropagation();P.openSettings()});btns.push(b);b.textContent='GRAFIK: '+PRE[P.tier].name;
+ if(after&&after.parentNode===container)container.insertBefore(b,after.nextSibling);else container.appendChild(b);return b};
+/* tombol melayang kecil (hanya PC/laptop; Index4 menonaktifkannya dengan data-btn="0") */
+var fbtn=null;
+function ui(){
+ /* menu SETTINGS Index.html: tambahkan bagian "Kualitas grafis" (picker inline) */
+ var sf=document.querySelector('#settingsPanel .settingsFields');if(sf&&!sf.querySelector('.mtgInline')){var w=document.createElement('div');w.className='mtgInline';w.style.cssText='margin-top:10px';var h=document.createElement('div');h.textContent='Kualitas grafis';h.style.cssText='font:700 13px sans-serif;margin-bottom:6px';w.appendChild(h);w.appendChild(makePicker());sf.appendChild(w)}
+ /* menu AWAY (pause) Index.html */
+ var ar=document.getElementById('awayResume');if(ar&&ar.parentNode)P.addButton(ar.parentNode,document.querySelector('#awayResume ~ [data-mtc]')||ar);
+ if(coarse||noBtn||document.getElementById('gfxBtn'))return;
+ var b=fbtn=document.createElement('button');b.id='gfxBtn';b.type='button';b.setAttribute('data-pre','⚙ Grafik: ');b.textContent='⚙ Grafik: '+PRE[P.tier].name;btns.push(b);
+ b.title='Pengaturan grafis (LOW / MEDIUM / HIGH). Shift+klik: muat ulang halaman.';
  b.style.cssText='position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:25;padding:4px 9px;font:600 11px sans-serif;color:#fff;background:#0b1118b3;border:1px solid #ffffff44;border-radius:12px;opacity:.55;cursor:pointer;pointer-events:auto;white-space:nowrap';
  b.onmouseenter=function(){b.style.opacity=1};b.onmouseleave=function(){b.style.opacity=.55};
- b.addEventListener('click',function(e){e.stopPropagation();if(e.shiftKey){location.reload();return}
-  var order=['auto','low','mid','high'],cur=P.auto?'auto':KEYS[P.tier];P.set(order[(order.indexOf(cur)+1)%4]);b.blur()});
- b.addEventListener('mousedown',function(e){e.stopPropagation()});
- b.addEventListener('touchstart',function(e){e.stopPropagation()},{passive:true});
+ b.addEventListener('click',function(e){e.stopPropagation();if(e.shiftKey){location.reload();return}P.openSettings();b.blur()});
+ b.addEventListener('mousedown',function(e){e.stopPropagation()});b.addEventListener('touchstart',function(e){e.stopPropagation()},{passive:true});
  (document.body||document.documentElement).appendChild(b)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ui);else ui();
 try{console.info('[MyTown] Grafik: '+P.name+(P.auto?' (otomatis)':'')+' · RAM≈'+info.mem+'GB · core '+info.cores+(info.gpu?' · GPU '+info.gpu:''))}catch(e){}

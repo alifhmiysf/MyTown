@@ -1,2 +1,6 @@
 {"t":"2026-12-04T02:19:32.720Z","kind":"direct-file:arena","route":"/index4.html","ip":"169.254.253.110","sid":"a02636","ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Sa"}
 {"t":"2026-12-04T02:34:16.073Z","kind":"direct-file:arena","route":"/index4.html","ip":"192.168.1.2","sid":"8d3126","ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Sa"}
+{"t":"2026-12-05T09:20:28.753Z","kind":"direct-file:arena","route":"/index4.html","ip":"127.0.0.1","sid":"94bccc","ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Sa"}
+{"t":"2026-12-06T03:05:24.920Z","kind":"mobile-blocked","route":"/","ip":"127.0.0.1","ua":"Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mo"}
+{"t":"2026-12-06T04:26:32.854Z","kind":"direct-file:hell","route":"/index2.html","ip":"127.0.0.1","sid":"94bccc","ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Sa"}
+{"t":"2026-12-06T09:04:01.324Z","kind":"direct-file:hell","route":"/index2.html","ip":"127.0.0.1","sid":"94bccc","ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Sa"}

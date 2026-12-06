@@ -57,6 +57,11 @@ for (const k of Object.keys(ISLANDS)) {
   if (k !== 'main') BY_SLUG[slugOf(k)] = k;
   BY_FILE[ISLANDS[k].file] = k;
 }
+// nama halaman tanpa ekstensi (/index2, /index3, /index4, /index) juga dikenali gerbang akses
+const stemOf = (bn) => String(bn).replace(/\.html?$/i, '');
+const BY_STEM = {};
+for (const f of Object.keys(BY_FILE)) BY_STEM[stemOf(f)] = BY_FILE[f];
+const keyOfName = (bn) => (BY_FILE[bn] !== undefined ? BY_FILE[bn] : (BY_STEM[stemOf(bn)] !== undefined ? BY_STEM[stemOf(bn)] : undefined));
 
 /* ------------------------------------------------------------------ STATISTIK / LOG */
 const stats = {
@@ -331,7 +336,7 @@ function handleHttp(req, res) {
   const sess = readSession(req);
   // gerbang perangkat: halaman game (utama & pulau lain) tidak pernah dikirim ke HP/tablet — sebelum aset 3D/audio/multiplayer diminta
   const bn0 = lower.split('/').filter(Boolean).pop() || '';
-  if ((lower === '/' || lower === '' || /^\/w\/[a-z0-9]+\/?$/.test(lower) || BY_FILE[bn0] !== undefined) && isMobileReq(req)) return mobileDenied(req, res);
+  if ((lower === '/' || lower === '' || /^\/w\/[a-z0-9]+\/?$/.test(lower) || keyOfName(bn0) !== undefined) && isMobileReq(req)) return mobileDenied(req, res);
   if (lower === '/' || lower === '') return servePage(req, res, 'main', sess);
   if (lower === '/err' || lower === '/err.html') { const p = resolveFile('err.html'); return p ? sendFile(req, res, p, { cacheControl: 'no-cache' }) : fail(res, 404, 'Not found'); }
 
@@ -345,16 +350,16 @@ function handleHttp(req, res) {
 
   // nama file internal tidak pernah menjadi alamat halaman
   const bn = lower.split('/').filter(Boolean).pop() || '';
-  if (BY_FILE[bn] !== undefined) {
-    const key = BY_FILE[bn];
+  if (keyOfName(bn) !== undefined) {
+    const key = keyOfName(bn);
     if (key === 'main') { res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' }); return res.end(); }
     if (!ENFORCE_ACCESS || (sess && (sess.mask & ISLANDS[key].bit))) { res.writeHead(302, { Location: ROUTE[key], 'Cache-Control': 'no-store' }); return res.end(); }
     return violation(req, res, 'direct-file:' + key, pathname, sess);
   }
-  if (/\.html?$/.test(bn)) return fail(res, 404, 'Not found');              // tidak ada halaman HTML lain yang dilayani langsung
+  if (/\.html?$/.test(bn)) return violation(req, res, 'unknown-html', pathname, sess); // tidak ada halaman HTML lain yang dilayani langsung
   if (bn.startsWith('.') || /\.(map|log|env)$/.test(bn) || lower.startsWith('/logs/')) return fail(res, 404, 'Not found');
   const p = resolveFile(pathname);
-  if (!p) return fail(res, 404, 'Not found');
+  if (!p) return /\.[a-z0-9]{1,8}$/i.test(bn) ? fail(res, 404, 'Not found') : violation(req, res, 'unregistered-path', pathname, sess); // path halaman tak terdaftar -> err.html; aset hilang tetap 404
   sendFile(req, res, p);
 }
 

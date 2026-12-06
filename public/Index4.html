@@ -35,12 +35,15 @@ canvas#g{position:fixed;inset:0;width:100%;height:100%}
 <select id="gfx" style="display:none"><option value="0">Low</option><option value="1" selected>Medium</option><option value="2">High</option></select>
 <div style="display:flex;gap:14px"><button class="red" onclick="start(0)">Gabung RED TEAM</button><button class="blue" onclick="start(1)">Gabung BLUE TEAM</button></div>
 <small>WASD jalan · Shift lari · Space lompat · Mouse bidik · Klik kiri tembak · Klik kanan scope (roda mouse = zoom, Shift = tahan napas) · R reload · 1 Pistol · 2 Sniper · 3 AK-47 · Esc pause · V ganti kamera (FPS / orang ketiga) · F layar penuh · L senter. Tim yang lebih dulu mencapai 40 kill menang.</small>
-<a href="Index.html" style="color:#8fb0e8">← Kembali ke Gor Arena Taktis</a></div>
-<div class="ov" id="pause" style="display:none"><h1>PAUSE</h1><button onclick="resume()">Lanjutkan</button><a href="Index.html" style="color:#8fb0e8">Keluar ke Index.html</a></div>
+<a href="#" onclick="MT_NAV.go('main');return false" style="color:#8fb0e8">← Kembali ke Kota Utama</a></div>
+<div class="ov" id="pause" style="display:none"><h1>PAUSE</h1><button onclick="resume()">Lanjutkan</button><a href="#" onclick="MT_NAV.go('main');return false" style="color:#8fb0e8">Keluar ke Kota Utama</a></div>
 <div class="ov" id="end" style="display:none"><h1 id="et"></h1><button onclick="location.reload()">Main Lagi</button><a href="#" onclick="MT_NAV.go('main');return false" style="color:#8fb0e8">Kembali ke Kota Utama</a></div>
 <script>/* MyTown: shortcut browser (DevTools Ctrl+Shift+I/J/C, F12, Ctrl+U, reload, dll.) tidak boleh dicegat handler keyboard game */
 (function(){addEventListener("keydown",function(e){if(e.ctrlKey||e.metaKey||e.altKey||/^F\d{1,2}$/.test(e.code||"")){e.stopImmediatePropagation()}},true)})();</script>
 <script src="mytown-nav.js"></script>
+<script src="mytown-controls.js" data-page="arena"></script>
+<script src="mytown-prof.js"></script>
+<script src="mytown-perf.js" data-btn="0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),R=Math.random,PI=Math.PI,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -257,12 +260,12 @@ function respawnP(){const[x,z]=baseSpawn(P.team);Object.assign(P,{x,z,y:1.65,vy:
 function resume(){$('pause').style.display='none';state='play';gp();if(AC)AC.resume();$('g').requestPointerLock();last=performance.now()}
 function endGame(t){state='over';stopGuns();bgStop();document.exitPointerLock();$('end').style.display='flex';$('et').textContent=(t===myTeam?'MENANG! ':'KALAH! ')+(t?'BLUE':'RED')+' TEAM menang '+score[0]+' - '+score[1]}
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='play'){state='pause';gp();$('pause').style.display='flex';if(AC)AC.suspend()}});
-addEventListener('mousemove',e=>{if(state==='play'&&document.pointerLockElement){const s=.0022*(aim&&P.wp===1?(sz<12?.18:.32):1);yaw-=e.movementX*s;pitch=cl(pitch-e.movementY*s,-1.4,1.4)}});
+addEventListener('mousemove',e=>{if(state==='play'&&document.pointerLockElement){if(!(Math.abs(e.movementX)<300&&Math.abs(e.movementY)<300))return;const s=.0022*(aim&&P.wp===1?(sz<12?.18:.32):1);yaw-=e.movementX*s;pitch=cl(pitch-e.movementY*s,-1.4,1.4)}});
 addEventListener('mousedown',e=>{if(state!=='play')return;if(e.button===0)mouse=1;if(e.button===2&&!P.dead)aim=1;});addEventListener('mouseup',e=>{if(e.button===0)mouse=0;if(e.button===2)aim=0});addEventListener('wheel',e=>{if(state==='play'&&aim&&P.wp===1)sz=e.deltaY<0?9:18},{passive:true});addEventListener('contextmenu',e=>{if(!e.ctrlKey&&!e.shiftKey)e.preventDefault()});
 function toggleFS(){const d=document;if(!d.fullscreenElement)d.documentElement.requestFullscreen&&d.documentElement.requestFullscreen().catch(()=>{});else d.exitFullscreen()}
 document.addEventListener('fullscreenchange',()=>{size();if(state==='play'&&!document.pointerLockElement)try{$('g').requestPointerLock()}catch(e){}});
 addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat){toggleFS();e.preventDefault();return}keys[e.code]=1;if(state!=='play')return;if(e.code==='KeyR')reload();if(e.code==='KeyV')tp=!tp;if(e.code==='KeyL')flOn=!flOn;if(e.code==='Digit1')setW(0);if(e.code==='Digit2')setW(1);if(e.code==='Digit3')setW(2)});addEventListener('keyup',e=>keys[e.code]=0);
-let last=0,bob=0,fov=75,hudT=0,fpsN=0,fpsV=60,miniT=0,_scopeD='';
+let last=0,bob=0,camTD=-1,fov=75,hudT=0,fpsN=0,fpsV=60,miniT=0,_scopeD='';
 /* resolusi adaptif: turun hanya setelah ±3 dtk lambat, naik setelah ±10 dtk lancar */
 let rs0=1,slow=0,fast=0;
 function applyRatio(){rend.setPixelRatio(Math.max(Math.min(q.pr,q.min),q.pr*rs0));size()}
@@ -280,7 +283,8 @@ function loop(){if(state==='over')return;requestAnimationFrame(loop);const now=p
  shake=Math.max(0,shake-dt*1.2);kick=Math.max(0,kick-dt*8);flT-=dt;
  const scy=(aim&&P.wp===1&&P.rl<=0&&!P.dead)?(keys.ShiftLeft?.25:1):0,swp=scy*(Math.sin(time*1.3)*.0016+Math.sin(time*3.1)*.0007),swy=scy*Math.cos(time*1.1)*.0014;
  cam.rotation.set(pitch+swp+(Math.random()-.5)*shake*.1,yaw+swy+(Math.random()-.5)*shake*.1,0);const fpv=!tp||(aim&&P.wp===1&&!P.dead);
- if(fpv)cam.position.set(P.x,P.y+(P.bob||0),P.z);else{const k=Math.cos(pitch*.5),bo={x:P.x+Math.sin(yaw)*3.6*k,z:P.z+Math.cos(yaw)*3.6*k};pushOut(bo,.4,1);cam.position.set(bo.x,Math.max(.5,P.y+.45-Math.sin(pitch)*3.4),bo.z)}
+ if(fpv){camTD=-1;cam.position.set(P.x,P.y+(P.bob||0),P.z)}else{const k=Math.cos(pitch*.5),bo={x:P.x+Math.sin(yaw)*3.6*k,z:P.z+Math.cos(yaw)*3.6*k};pushOut(bo,.4,1);{const ex=bo.x-P.x,ez=bo.z-P.z,eff=Math.hypot(ex,ez);if(camTD<0||eff<camTD)camTD=eff;else camTD+=(eff-camTD)*(1-Math.exp(-dt*6)); // dekat seketika saat terhalang, melebar halus saat bebas
+  if(eff>.001&&camTD<eff){const s=camTD/eff;bo.x=P.x+ex*s;bo.z=P.z+ez*s}}cam.position.set(bo.x,Math.max(.5,P.y+.45-Math.sin(pitch)*3.4),bo.z)}
  {const pm=P.m,mvn=!P.dead&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD);pm.g.visible=!fpv;pm.g.position.set(P.x,P.y-1.65,P.z);pm.g.rotation.set(P.dead?-1.4:0,yaw,0);const sw=mvn?Math.sin(bob)*.7:0;pm.l1.rotation.x=sw;pm.l2.rotation.x=-sw}
  const sn=aim&&P.wp===1&&P.rl<=0,tf=sn?sz:aim?58:75;fov+=(tf-fov)*Math.min(1,dt*12);if(Math.abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}{const sd=sn&&fov<30?'block':'none';if(sd!==_scopeD)$('scope').style.display=_scopeD=sd}vm.visible=fpv&&!(sn&&fov<30)&&!P.dead;
  const rl=P.rl>0?Math.sin(Math.min(1,(1-P.rl/WP[P.wp].rl))*PI):0;vm.position.set(aim?.0:.22,aim?-.14:-.2-rl*.35,-.38+kick*.35);vm.rotation.set(kick*.6+rl*.7,0,Math.sin(bob*.5)*.01);vm.position.y+=Math.sin(bob)*.012;
@@ -300,8 +304,11 @@ function loop(){if(state==='over')return;requestAnimationFrame(loop);const now=p
  rend.render(scene,cam)}
 const GN=['Rendah','Sedang','Tinggi'];
 function gp(){const g=$('gp');g.textContent='⚙ Grafik: '+GN[$('gfx').value|0];g.className=state==='menu'||state==='pause'?'':'lock'}
-function cycGfx(){if(state!=='menu'&&state!=='pause')return;$('gfx').value=((($('gfx').value|0)+1)%3);try{localStorage.setItem('myTownGfx',['low','mid','high'][$('gfx').value|0])}catch(e){}if(state==='pause')applyGfx();gp()}
+function cycGfx(){if(state!=='menu'&&state!=='pause')return;if(window.MT_PERF&&MT_PERF.openSettings){MT_PERF.openSettings();return} // panel LOW/MEDIUM/HIGH bersama (mytown-perf.js)
+ $('gfx').value=((($('gfx').value|0)+1)%3);try{localStorage.setItem('myTownGfx',['low','mid','high'][$('gfx').value|0])}catch(e){}if(state==='pause')applyGfx();gp()}
 try{const i=['low','mid','high'].indexOf(localStorage.getItem('myTownGfx'));if(i>=0)$('gfx').value=i}catch(e){}
+if(window.MT_PERF){$('gfx').value=2-MT_PERF.tier; // sumber tunggal: pilihan yang sama dengan pulau lain (Q[0]=LOW, Q[2]=HIGH; MT_PERF tier 2=LOW, 0=HIGH)
+ MT_PERF.onChange(function(P){const i=2-P.tier;if(($('gfx').value|0)===i)return;$('gfx').value=i;if(state==='pause')applyGfx();gp()})}
 (function(){const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d'),d=x.createImageData(96,96);for(let i=0;i<d.data.length;i+=4){const v=R()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);$('grain').style.backgroundImage='url('+c.toDataURL()+')'})();
 gp();
 size();
