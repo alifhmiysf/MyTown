@@ -220,11 +220,144 @@ function buildReturnPortal(){const g=new THREE.Group(),y=SPAWN.h,px=SPAWN.x,pz=S
  const disc=new THREE.Mesh(new THREE.CircleGeometry(3.15,40),new THREE.ShaderMaterial({uniforms:{t:U.t},transparent:true,side:THREE.DoubleSide,depthWrite:false,fog:false,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 vUv;uniform float t;void main(){vec2 p=vUv*2.-1.;float r=length(p);if(r>1.)discard;float a=atan(p.y,p.x);float s=sin(a*4.+r*8.-t*2.5)*.5+.5;vec3 c=mix(vec3(.05,.3,.9),vec3(.5,.9,1.),s);c+=vec3(.5,.7,1.)*pow(1.-r,3.);gl_FragColor=vec4(c,.9);}'}));disc.position.copy(ring.position);g.add(disc);
  const l=new THREE.PointLight(0x6fc8ff,1.2,36);l.position.copy(ring.position);g.add(l);S.add(g);P.portal={x:px,z:pz,ring}}
 // ------------------------------------------------------------------ player (same control scheme as MyTown)
-function makeHuman(shirt,gender){const g=new THREE.Group(),skin=new THREE.MeshLambertMaterial({color:0xf2c6a0}),sh=new THREE.MeshLambertMaterial({color:new THREE.Color(shirt||'#3fa7ff')}),pants=new THREE.MeshLambertMaterial({color:gender==='f'?0x3a2b5e:0x2b3b5e}),hair=new THREE.MeshLambertMaterial({color:gender==='f'?0x7a3b1d:0x1b1310});
- const mk=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;return o};
- const torso=mk(new THREE.BoxGeometry(.7,.85,.38),sh,0,1.35,0);g.add(torso);const head=mk(new THREE.BoxGeometry(.42,.44,.42),skin,0,2.05,0);g.add(head);g.add(mk(new THREE.BoxGeometry(.46,.18,.46),hair,0,2.3,-.02));if(gender==='f')g.add(mk(new THREE.BoxGeometry(.46,.7,.12),hair,0,1.98,-.2));
- const limb=(m,x,y,w,h)=>{const p=new THREE.Group();p.position.set(x,y,0);const o=mk(new THREE.BoxGeometry(w,h,w),m,0,-h/2,0);p.add(o);g.add(p);return p};
- const legL=limb(pants,-.18,.95,.3,.95),legR=limb(pants,.18,.95,.3,.95),armL=limb(sh,-.5,1.72,.22,.8),armR=limb(sh,.5,1.72,.22,.8);return{g,legL,legR,armL,armR}}
+const SKINS=['#f2c6a0','#e0ac84','#c68e65','#a86f4c','#8a5a3c','#f5d6bd'];const MC={};const mat=(c,em)=>{const k=c+'|'+(em||0);return MC[k]||(MC[k]=new THREE.MeshLambertMaterial({color:c,emissive:em||0}))};
+/* ===== MyTown character v2: smooth stylized meshes (rig/pivot/indeks userData TIDAK berubah) =====
+   Semua geometri dibagi (cache) antar karakter. Torso/pinggul/anggota badan = Lathe halus berprofil anatomi (tanpa sambungan bola),
+   tangan = telapak + 5 jari (satu mesh gabungan), rambut = topi + massa belakang + helai berlapis (satu mesh gabungan). */
+const HGH=(()=>{const T=THREE,V=(r,y)=>new T.Vector2(r,y);
+ const smooth=g=>{g.computeVertexNormals();const p=g.attributes.position,n=g.attributes.normal,m=new Map(),k=i=>Math.round(p.getX(i)*1e4)+','+Math.round(p.getY(i)*1e4)+','+Math.round(p.getZ(i)*1e4);
+  for(let i=0;i<p.count;i++){const q=k(i);let e=m.get(q);if(!e)m.set(q,e=[0,0,0]);e[0]+=n.getX(i);e[1]+=n.getY(i);e[2]+=n.getZ(i)}
+  for(let i=0;i<p.count;i++){const e=m.get(k(i)),l=Math.hypot(e[0],e[1],e[2])||1;n.setXYZ(i,e[0]/l,e[1]/l,e[2]/l)}return g};
+ const lathe=(pts,seg,ps,pl)=>smooth(new T.LatheGeometry(pts.map(p=>V(p[0],p[1])),seg,ps,pl));
+ /* anggota badan: prof = [[y,r],...] dari atas ke bawah, ujung membulat */
+ const limb=(prof,seg=10,top=true,bot=true,tk=1)=>{const [y0,r0]=prof[0],[yN,rN]=prof[prof.length-1],P=[];
+  if(bot)for(let i=0;i<=3;i++){const a=i/3*Math.PI/2;P.push([rN*Math.sin(a),yN-rN*Math.cos(a)])}else P.push([rN,yN]);
+  for(let i=prof.length-2;i>=1;i--)P.push([prof[i][1],prof[i][0]]);
+  if(top)for(let i=0;i<=3;i++){const a=i/3*Math.PI/2;P.push([r0*Math.cos(a),y0+r0*Math.sin(a)*tk])}else P.push([r0,y0]);
+  return lathe(P,seg)};
+ const deform=(g,fn)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++){const v=fn(p.getX(i),p.getY(i),p.getZ(i));p.setXYZ(i,v[0],v[1],v[2])}return smooth(g)};
+ const U=new T.SphereGeometry(1,10,8);
+ const M=(x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz));
+ const merge=list=>{const pos=[],nor=[];for(const [geo,m] of list){const gg=geo.clone();gg.applyMatrix4(m);const n=gg.index?gg.toNonIndexed():gg,p=n.attributes.position.array,q=n.attributes.normal.array;for(let i=0;i<p.length;i++){pos.push(p[i]);nor.push(q[i])}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));return g};
+ /* tangan: telapak + 4 jari (2 ruas, sedikit melengkung) + ibu jari. Asal = pergelangan, jari menunjuk -y, sisi medial = +x (kiri) / -x (kanan) */
+ const hand=s=>{const L=[[U,M(0,-.034,0,0,0,0,.02,.037,.031)]],Z=[.0165,.0055,-.0055,-.0155],A=[.021,.023,.021,.016],B=[.017,.019,.017,.014];
+  for(let i=0;i<4;i++){const r=i===3?.0085:.0095,m1=M(0,-.064,Z[i],0,0,s*(.26+.04*i)),m2=m1.clone().multiply(M(0,-A[i],0,0,0,s*(.5+.05*i)));
+   L.push([limb([[0,r],[-A[i],r*.93]],5,false,true),m1],[limb([[0,r*.93],[-B[i],r*.7]],5,true,true),m2])}
+  const t1=M(s*.008,-.03,.017,-.75,0,s*.4),t2=t1.clone().multiply(M(0,-.022,0,-.3,0,0));
+  L.push([limb([[0,.0118],[-.022,.0105]],6,true,true),t1],[limb([[0,.0105],[-.018,.0082]],6,true,true),t2]);
+  return merge(L)};
+ /* kepala: bola yang dibentuk (rahang menyempit, dagu maju) */
+ const head=F=>deform(new T.SphereGeometry(.115,24,18),(x,y,z)=>{const ny=y/.115;if(ny<0){const t=-ny;x*=1-(F?.26:.18)*Math.pow(t,1.7);if(z>0)z*=1+.07*t;y*=1+.02*t}
+  if(z<0)z*=1.03;return[x,y,z]});
+ /* rambut: indeks bidang (az=0 depan, +x kiri tubuh; el=0 puncak, PI/2 garis ekuator) */
+ const cp=(az,el,k)=>{const R=.124*k;return new T.Vector3(R*Math.sin(el)*Math.sin(az),.025+R*1.08*Math.cos(el),-.012+R*1.08*Math.sin(el)*Math.cos(az))};
+ const strand=(pts,r0,r1,seg=8,rad=4)=>{const c=new T.CatmullRomCurve3(pts),g=new T.TubeGeometry(c,seg,1,rad,false);const p=g.attributes.position;
+  for(let i=0;i<=seg;i++){const cc=c.getPointAt(i/seg),t=i/seg,f=r0+(r1-r0)*Math.pow(t,.8);for(let j=0;j<=rad;j++){const k=i*(rad+1)+j;p.setXYZ(k,cc.x+(p.getX(k)-cc.x)*f,cc.y+(p.getY(k)-cc.y)*f,cc.z+(p.getZ(k)-cc.z)*f)}}return smooth(g)};
+ const hairG=st=>{const L=[],cap=new T.SphereGeometry(.124,22,14,0,Math.PI*2,0,Math.PI*.4);L.push([smooth(cap),M(0,.025,-.012,0,0,0,1,1.08,1.08)]);
+  const long=st==='long',bob=st==='bob',n=long?9:bob?7:0;
+  if(st!=='short'){const prof=long?[[.045,-.3],[.085,-.26],[.112,-.18],[.128,-.08],[.136,0],[.13,.06],[.105,.1]]:[[.05,-.15],[.09,-.12],[.118,-.07],[.132,-.02],[.136,.03],[.13,.07],[.105,.1]];
+   L.push([lathe(prof,18,Math.PI*.57,Math.PI*.86),M(0,0,-.012,0,0,0,1,1,.92)])}
+  else L.push([lathe([[.075,-.085],[.11,-.045],[.126,.01],[.13,.06],[.105,.1]],16,Math.PI*.62,Math.PI*.76),M(0,0,-.012,0,0,0,1,1,.92)]);
+  /* helai belakang berlapis, panjang berbeda-beda */
+  for(let i=0;i<n;i++){const u=n>1?i/(n-1)*2-1:0,az=Math.PI+u*1.2,ln=(long?.28:.12)*(1-.16*Math.abs(u))-(i%2)*(long?.05:.02),sx=Math.sin(az),r=cp(az,.5,1.09),a=cp(az,1.15,1.13),b=cp(az,1.57,1.14).add(new T.Vector3(0,-.06,0)),
+    c=b.clone().add(new T.Vector3(sx*.012,-ln*.5,-.012)),d=c.clone().add(new T.Vector3(sx*.02+(i%2?.01:-.01),-ln*.5,-.01*(1-Math.abs(u))));
+   L.push([strand([r,a,b,c,d],long?.026:.024,.004,8,4),new T.Matrix4()])}
+  /* poni samping & sisi wajah */
+  const fr=st==='short'?[[.12,.4],[.5,.7],[1.0,.95]]:[[.12,.4],[.55,.78],[1.05,1.12],[1.38,1.5],[1.5,long?1.95:1.75]];
+  for(const s of[-1,1]){const pts=fr.map(([a,e],i)=>cp(s*a,e,1.08+(i<2?.01:0)));L.push([strand(pts,.015,.005,7,4),new T.Matrix4()]);
+   if(st!=='short'){const q=[[.3,.3],[.9,.62],[1.3,1.0],[1.46,1.4],[1.52,long?1.9:1.7]].map(([a,e])=>cp(s*a,e,1.1));L.push([strand(q,.017,.006,7,4),new T.Matrix4()])}}
+  return merge(L)};
+ /* torso: hourglass (wanita) / V-taper (pria); tonjolan dada & punggung dibentuk di dalam mesh */
+ const torsoM=lathe([[0,-.315],[.15,-.315],[.162,-.27],[.158,-.2],[.162,-.1],[.172,0],[.19,.1],[.215,.18],[.205,.23],[.13,.275],[.06,.295],[0,.3]],18);
+ const torsoF=deform(new T.LatheGeometry([[0,-.315],[.14,-.315],[.15,-.27],[.132,-.2],[.118,-.12],[.114,-.07],[.128,0],[.146,.07],[.158,.14],[.182,.2],[.17,.235],[.13,.268],[.09,.285],[.05,.295],[0,.3]].map(p=>V(p[0],p[1])),20),(x,y,z)=>{
+  if(z>0)z*=1+.2*Math.exp(-Math.pow((y-.075)/.055,2))*Math.min(1,Math.abs(x)/.075);if(z<0)z*=1+.05*Math.exp(-Math.pow((y+.1)/.08,2));return[x,y,z]});
+ const pelvisM=lathe([[0,-.06],[.11,-.06],[.15,-.03],[.158,.01],[.135,.055],[0,.07]],16);
+ const pelvisF=deform(new T.LatheGeometry([[0,-.07],[.1,-.07],[.15,-.035],[.172,-.0],[.15,.035],[.115,.06],[0,.07]].map(p=>V(p[0],p[1])),20),(x,y,z)=>{
+  if(z<0)z*=1+.3*Math.exp(-Math.pow((y+.015)/.07,2));if(z>0)z*=1+.04*Math.exp(-Math.pow((y)/.08,2));return[x,y,z]});
+ return{
+  pelvisM,pelvisF,torsoM,torsoF,
+  shoulder:new T.SphereGeometry(.052,8,6),
+  neck:lathe([[.05,1.555],[.045,1.6],[.043,1.65],[.047,1.685],[0,1.69]].map(p=>[p[0],p[1]-1.62]),12),
+  head:head(false),headF:head(true),
+  hairLong:hairG('long'),hairBob:hairG('bob'),hairShort:hairG('short'),
+  thigh:limb([[0,.088],[-.1,.083],[-.23,.07],[-.46,.056]],12,true,false),
+  knee:new T.SphereGeometry(.0565,10,6),
+  shin:limb([[0,.056],[-.12,.058],[-.3,.045],[-.44,.034]],10,false,true),
+  shoe:new T.SphereGeometry(1,10,8),
+  upArm:limb([[0,.058],[-.08,.055],[-.18,.046],[-.3,.04]],10,true,false,.4),
+  elbow:new T.SphereGeometry(.0405,10,6),
+  foreArm:limb([[0,.04],[-.07,.042],[-.2,.032],[-.27,.026]],10,false,true),
+  handL:hand(1),handR:hand(-1),
+  eye:new T.SphereGeometry(.016,10,8),eyeS:new T.SphereGeometry(.016,6,4),
+  ear:new T.SphereGeometry(.026,8,6),mouth:new T.SphereGeometry(.0185,8,6),
+  chest:new T.SphereGeometry(.055,12,8),
+  hip:new T.SphereGeometry(.07,12,8),
+  lash:new T.TorusGeometry(.02,.0026,4,8,Math.PI),
+  brow:limb([[.017,.0045],[-.017,.0045]],6).rotateZ(Math.PI/2),
+  cap:new T.SphereGeometry(.124,16,12,0,Math.PI*2,0,Math.PI*.42),
+  U,limb,lathe,merge,M,smooth,
+  shades:new T.BoxGeometry(.2,.04,.03)}})();
+const HGCH={};
+function coatGeo(k){if(HGCH[k])return HGCH[k];const T=THREE,L=HGH.lathe,B=HGH.limb;return HGCH[k]={
+ top:L([[0,-.26],[.28,-.26],[.275,-.2],[.25,-.05],[.235,.08],[.24,.18],[.2,.25],[.1,.28],[0,.285]],20),
+ skirt:new T.CylinderGeometry(.1,.128,.5,14),sleeve:B([[0,.07],[-.15,.066],[-.31,.058]],12,true,false,.4),
+ fore:B([[0,.06],[-.28,.052]],12,false,false),sh:new T.SphereGeometry(.078,14,10),lap:new T.BoxGeometry(.065,.26,.016),strip:new T.BoxGeometry(.13,.34,.016),
+ cuff:new T.CylinderGeometry(.056,.056,.05,12),hood:new T.SphereGeometry(.11,14,10),pocket:new T.BoxGeometry(.045,.17,.014),belt:new T.CylinderGeometry(.29,.292,.05,20)}[k]}
+function human(o={}){
+ const shirt=o.shirt||'#3fa7ff',pants=o.pants||'#2b3b5e',hair=o.hair||'#1b1310',sk=o.skin||SKINS[0],gender=o.gender||(o.longHair?'f':'m'),F=gender==='f';
+ const g=new THREE.Group(),body=new THREE.Group(),shirtParts=[],pantsParts=[];g.add(body);
+ const part=(geo,c,x,y,z,par,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);if(sx)m.scale.set(sx,sy,sz);m.castShadow=true;par.add(m);return m};
+ const garment=(parts,geo,c,x,y,z,par,sx,sy,sz)=>{const m=part(geo,c,x,y,z,par,sx,sy,sz);parts.push(m);return m};
+ const piv=(par,x,y,z=0)=>{const p=new THREE.Group();p.position.set(x,y,z);par.add(p);return p};
+ const hL=piv(body,-.09,.94),hR=piv(body,.09,.94),kL=piv(hL,0,-.46),kR=piv(hR,0,-.46);
+ const lg=F?[1.08,1,1.06]:[1.06,1,1.06];
+ for(const [h,k] of [[hL,kL],[hR,kR]]){
+  garment(pantsParts,HGH.thigh,pants,0,0,0,h,lg[0],lg[1],lg[2]);garment(pantsParts,HGH.knee,pants,0,0,0,k,lg[0],1,lg[2]);garment(pantsParts,HGH.shin,pants,0,0,0,k,lg[0],1,lg[2]);
+  part(HGH.shoe,'#23262e',0,-.45,.04,k,.065,.048,.125)}
+ garment(pantsParts,F?HGH.pelvisF:HGH.pelvisM,pants,0,.98,0,body,1,1,F?.8:.72);
+ garment(shirtParts,F?HGH.torsoF:HGH.torsoM,shirt,0,1.3,0,body,F?1.04:1.12,1,F?.7:.7);
+ const shx=F?.185:.225;for(const x of[-shx,shx])garment(shirtParts,HGH.shoulder,shirt,x,1.495,0,body,1,.95,.95);
+ const sL=piv(body,F?-.215:-.255,1.5),sR=piv(body,F?.215:.255,1.5),eL=piv(sL,0,-.3),eR=piv(sR,0,-.3);
+ const as=F?.9:1.16,fs=as,hs=F?1.2:1.34;
+ for(const [s,e] of [[sL,eL],[sR,eR]]){
+  garment(shirtParts,HGH.upArm,shirt,0,0,0,s,as,1,as);part(HGH.elbow,sk,0,0,0,e,as,1,as);part(HGH.foreArm,sk,0,0,0,e,fs,1,fs);
+  part(s===sL?HGH.handL:HGH.handR,sk,0,-.27,0,e,hs,hs,hs)}
+ part(HGH.neck,sk,0,1.62,0,body,F?.9:1.05,1,F?.9:1.05);
+ const hd=piv(body,0,1.75);
+ part(F?HGH.headF:HGH.head,sk,0,0,0,hd,1,1.12,1.05);
+ part(F?(o.longHair?HGH.hairLong:HGH.hairBob):(o.longHair?HGH.hairLong:HGH.hairShort),hair,0,0,0,hd);
+ for(const x of[-.113,.113])part(HGH.ear,sk,x,-.005,0,hd,.55,1.15,.85);
+ /* hidung: jembatan + ujung + cuping (bukan kerucut) */
+ part(HGH.ear,sk,0,-.021,.117,hd,.46,.4,.44);for(const x of[-.009,.009])part(HGH.ear,sk,x,-.026,.112,hd,.26,.24,.26);
+ /* dagu & pipi */
+ const fEyes=[],fLids=[],fBrows=[],irisC=o.iris||(F?'#3d6b4f':'#5a3a22'),lashC=F?'#1a100e':hair,es=F?1.12:1;
+ for(const x of[-.043,.043]){const eg=piv(hd,x,.02,.1);part(HGH.eye,'#f3efe8',0,0,0,eg,1.45*es,1.22*es,.65);part(HGH.eyeS,irisC,0,0,.007,eg,1.0*es,1.0*es,.5);part(HGH.eyeS,'#050507',0,0,.012,eg,.5*es,.5*es,.4);part(HGH.eyeS,'#ffffff',.006,.007,.016,eg,.2,.2,.2);fEyes.push(eg);
+  const la=part(HGH.lash,lashC,0,.0015,.0085,eg,es*(F?1.05:.95),.9*es,1);if(F){part(HGH.lash,lashC,x<0?-.016:.016,.003,.0085,eg,.22,.22,1).rotation.z=x<0?.5:-.5}
+  const ld=part(HGH.eye,sk,0,0,.006,eg,1.6*es,1.3*es,1.1);ld.visible=false;fLids.push(ld);fBrows.push(part(HGH.brow,hair,x,.058,.108,hd,F?.95:1.15,F?.75:1.2,1))}
+ const fMouth=part(HGH.mouth,F?'#b8505e':'#9a5a52',0,-.066,.104,hd,1.7,.5,.6),fBlush=[];
+ part(HGH.mouth,F?'#c9626f':'#a8645c',0,-.071,.102,hd,1.2,.3,.55);
+ for(const x of[-.065,.065]){const b=part(HGH.ear,'#ee8d96',x,-.03,.098,hd,2,1.1,.4);b.visible=false;fBlush.push(b)}
+ const glasses=part(HGH.shades,'#14161f',0,.02,.108,hd);glasses.visible=!!o.shades;
+ if(o.coat){const C=coatGeo,cm='#c4b08a',cd='#2b2a2c',lp='#d6c6a2';
+  part(C('top'),cm,0,1.28,0,body,1.1,1,.78);
+  for(const x of[-.255,.255])part(C('sh'),cm,x,1.5,0,body,1,.92,.92);
+  part(C('belt'),cd,0,1.03,0,body,1.04,1,.8);
+  part(C('hood'),cd,0,1.57,-.1,body,1.35,.85,.85);
+  garment(shirtParts,C('strip'),shirt,0,1.34,.178,body);
+  for(const x of[-1,1]){const l=part(C('lap'),lp,x*.085,1.44,.192,body);l.rotation.z=x*-.22;l.rotation.x=-.06}
+  for(const [h,sd] of[[hL,-1],[hR,1]]){part(C('skirt'),cm,0,-.2,0,h,1,1,1.15);part(C('pocket'),cd,sd*.03,-.2,.148,h)}
+  for(const [s,e] of[[sL,eL],[sR,eR]]){part(C('sleeve'),cm,0,0,0,s,1.04,1,1.04);part(C('fore'),cm,0,0,0,e,1.04,1,1.04);part(C('cuff'),cd,0,-.262,0,e);part(s===sL?HGH.handL:HGH.handR,cd,0,-.27,0,e,1.1,1.1,1.1)}
+  part(HGH.cap,hair,0,.085,.05,hd,.78,.5,.8);
+  const gm='#14161f',cgl=new THREE.Group();for(const x of[-.042,.042]){const r=new THREE.Mesh(new THREE.TorusGeometry(.036,.0065,6,16),mat(gm));r.position.set(x,.02,.118);cgl.add(r)}
+  const br=new THREE.Mesh(new THREE.BoxGeometry(.034,.006,.006),mat(gm));br.position.set(0,.03,.12);cgl.add(br);hd.add(cgl);
+  const cb=[];for(const k of[kL,kR]){const sh=new THREE.Mesh(new THREE.CylinderGeometry(.058,.064,.16,12),mat('#26221f'));sh.position.y=-.37;sh.castShadow=true;k.add(sh);cb.push(sh)}
+  for(const k of[kL,kR])k.children[2].material=mat('#26221f');
+  g.userData.__coat={gl:cgl,boots:cb}}
+ g.scale.setScalar(.95);
+ const _cx=g.userData.__coat;g.userData={coatLook:!!o.coat,coatGlasses:_cx&&_cx.gl,coatBoots:_cx&&_cx.boots,body,head:hd,hL,hR,kL,kR,sL,sR,eL,eR,shirtParts,pantsParts,glasses,gender,face:{eyes:fEyes,lids:fLids,brows:fBrows,mouth:fMouth,blush:fBlush,bt:1+Math.random()*3,bl:0,ex:'neutral'}};return g}
+/* Karakter disinkronkan dengan index.html: memakai model human() yang sama; antarmuka lama {g,legL,legR,armL,armR} dipetakan ke pivot pinggul/bahu. */
+function makeHuman(shirt,gender){const f=gender==='f',g=human(f?{shirt:shirt||'#3fa7ff',pants:'#3a2b5e',hair:'#7a3b1d',skin:SKINS[0],longHair:true,gender:'f'}:{shirt:shirt||'#3fa7ff',pants:'#2b3b5e',hair:'#1b1310',skin:SKINS[0],gender:'m'}),u=g.userData;return{g,legL:u.hL,legR:u.hR,armL:u.sL,armR:u.sR}}
 const PL={x:SPAWN.x,z:SPAWN.z+14,y:SPAWN.h,vy:0,ang:Math.PI,t:0,amp:0,run:false,stam:1,lastSafe:{x:SPAWN.x,z:SPAWN.z+14}};
 let hm=null;
 const K={},tv={x:0,y:0};let yaw=0,pitch=.3,camDist=7.5,camDistT=7.5,shake=0;

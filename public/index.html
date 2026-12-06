@@ -1048,34 +1048,89 @@ function updateWorldClock(dt){
  wtSave+=dt;if(wtSave>5){wtSave=0;try{localStorage.setItem(WT_KEY,worldMin.toFixed(1));localStorage.setItem('mytown_world_day',String(worldDay))}catch(e){}}
 }
 
-const HG={
- pelvis:new THREE.CylinderGeometry(.155,.145,.2,12),
- torso:new THREE.CylinderGeometry(.2,.15,.54,14),
- shoulder:new THREE.SphereGeometry(.085,10,8),
- neck:new THREE.CylinderGeometry(.048,.055,.13,8),
- head:new THREE.SphereGeometry(.115,16,14),
- hair:new THREE.SphereGeometry(.124,16,12,0,Math.PI*2,0,Math.PI*.42),
- hairBack:new THREE.BoxGeometry(.22,.3,.07),
- thigh:new THREE.CylinderGeometry(.08,.062,.46,10),
- knee:new THREE.SphereGeometry(.062,8,6),
- shin:new THREE.CylinderGeometry(.06,.045,.44,10),
- shoe:new THREE.SphereGeometry(1,10,8),
- upArm:new THREE.CylinderGeometry(.052,.044,.3,8),
- elbow:new THREE.SphereGeometry(.045,8,6),
- foreArm:new THREE.CylinderGeometry(.042,.034,.27,8),
- hand:new THREE.SphereGeometry(.042,8,6),
- eye:new THREE.SphereGeometry(.016,6,6),
- ear:new THREE.SphereGeometry(.026,6,6),
- chest:new THREE.SphereGeometry(.055,12,8),
- hip:new THREE.SphereGeometry(.07,12,8),
- nose:new THREE.ConeGeometry(.018,.05,6),
- shades:new THREE.BoxGeometry(.2,.04,.03)
-};
+/* ===== MyTown character v2: smooth stylized meshes (rig/pivot/indeks userData TIDAK berubah) =====
+   Semua geometri dibagi (cache) antar karakter. Torso/pinggul/anggota badan = Lathe halus berprofil anatomi (tanpa sambungan bola),
+   tangan = telapak + 5 jari (satu mesh gabungan), rambut = topi + massa belakang + helai berlapis (satu mesh gabungan). */
+const HG=(()=>{const T=THREE,V=(r,y)=>new T.Vector2(r,y);
+ const smooth=g=>{g.computeVertexNormals();const p=g.attributes.position,n=g.attributes.normal,m=new Map(),k=i=>Math.round(p.getX(i)*1e4)+','+Math.round(p.getY(i)*1e4)+','+Math.round(p.getZ(i)*1e4);
+  for(let i=0;i<p.count;i++){const q=k(i);let e=m.get(q);if(!e)m.set(q,e=[0,0,0]);e[0]+=n.getX(i);e[1]+=n.getY(i);e[2]+=n.getZ(i)}
+  for(let i=0;i<p.count;i++){const e=m.get(k(i)),l=Math.hypot(e[0],e[1],e[2])||1;n.setXYZ(i,e[0]/l,e[1]/l,e[2]/l)}return g};
+ const lathe=(pts,seg,ps,pl)=>smooth(new T.LatheGeometry(pts.map(p=>V(p[0],p[1])),seg,ps,pl));
+ /* anggota badan: prof = [[y,r],...] dari atas ke bawah, ujung membulat */
+ const limb=(prof,seg=10,top=true,bot=true,tk=1)=>{const [y0,r0]=prof[0],[yN,rN]=prof[prof.length-1],P=[];
+  if(bot)for(let i=0;i<=3;i++){const a=i/3*Math.PI/2;P.push([rN*Math.sin(a),yN-rN*Math.cos(a)])}else P.push([rN,yN]);
+  for(let i=prof.length-2;i>=1;i--)P.push([prof[i][1],prof[i][0]]);
+  if(top)for(let i=0;i<=3;i++){const a=i/3*Math.PI/2;P.push([r0*Math.cos(a),y0+r0*Math.sin(a)*tk])}else P.push([r0,y0]);
+  return lathe(P,seg)};
+ const deform=(g,fn)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++){const v=fn(p.getX(i),p.getY(i),p.getZ(i));p.setXYZ(i,v[0],v[1],v[2])}return smooth(g)};
+ const U=new T.SphereGeometry(1,10,8);
+ const M=(x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz));
+ const merge=list=>{const pos=[],nor=[];for(const [geo,m] of list){const gg=geo.clone();gg.applyMatrix4(m);const n=gg.index?gg.toNonIndexed():gg,p=n.attributes.position.array,q=n.attributes.normal.array;for(let i=0;i<p.length;i++){pos.push(p[i]);nor.push(q[i])}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));return g};
+ /* tangan: telapak + 4 jari (2 ruas, sedikit melengkung) + ibu jari. Asal = pergelangan, jari menunjuk -y, sisi medial = +x (kiri) / -x (kanan) */
+ const hand=s=>{const L=[[U,M(0,-.034,0,0,0,0,.02,.037,.031)]],Z=[.0165,.0055,-.0055,-.0155],A=[.021,.023,.021,.016],B=[.017,.019,.017,.014];
+  for(let i=0;i<4;i++){const r=i===3?.0085:.0095,m1=M(0,-.064,Z[i],0,0,s*(.26+.04*i)),m2=m1.clone().multiply(M(0,-A[i],0,0,0,s*(.5+.05*i)));
+   L.push([limb([[0,r],[-A[i],r*.93]],5,false,true),m1],[limb([[0,r*.93],[-B[i],r*.7]],5,true,true),m2])}
+  const t1=M(s*.008,-.03,.017,-.75,0,s*.4),t2=t1.clone().multiply(M(0,-.022,0,-.3,0,0));
+  L.push([limb([[0,.0118],[-.022,.0105]],6,true,true),t1],[limb([[0,.0105],[-.018,.0082]],6,true,true),t2]);
+  return merge(L)};
+ /* kepala: bola yang dibentuk (rahang menyempit, dagu maju) */
+ const head=F=>deform(new T.SphereGeometry(.115,24,18),(x,y,z)=>{const ny=y/.115;if(ny<0){const t=-ny;x*=1-(F?.26:.18)*Math.pow(t,1.7);if(z>0)z*=1+.07*t;y*=1+.02*t}
+  if(z<0)z*=1.03;return[x,y,z]});
+ /* rambut: indeks bidang (az=0 depan, +x kiri tubuh; el=0 puncak, PI/2 garis ekuator) */
+ const cp=(az,el,k)=>{const R=.124*k;return new T.Vector3(R*Math.sin(el)*Math.sin(az),.025+R*1.08*Math.cos(el),-.012+R*1.08*Math.sin(el)*Math.cos(az))};
+ const strand=(pts,r0,r1,seg=8,rad=4)=>{const c=new T.CatmullRomCurve3(pts),g=new T.TubeGeometry(c,seg,1,rad,false);const p=g.attributes.position;
+  for(let i=0;i<=seg;i++){const cc=c.getPointAt(i/seg),t=i/seg,f=r0+(r1-r0)*Math.pow(t,.8);for(let j=0;j<=rad;j++){const k=i*(rad+1)+j;p.setXYZ(k,cc.x+(p.getX(k)-cc.x)*f,cc.y+(p.getY(k)-cc.y)*f,cc.z+(p.getZ(k)-cc.z)*f)}}return smooth(g)};
+ const hairG=st=>{const L=[],cap=new T.SphereGeometry(.124,22,14,0,Math.PI*2,0,Math.PI*.4);L.push([smooth(cap),M(0,.025,-.012,0,0,0,1,1.08,1.08)]);
+  const long=st==='long',bob=st==='bob',n=long?9:bob?7:0;
+  if(st!=='short'){const prof=long?[[.045,-.3],[.085,-.26],[.112,-.18],[.128,-.08],[.136,0],[.13,.06],[.105,.1]]:[[.05,-.15],[.09,-.12],[.118,-.07],[.132,-.02],[.136,.03],[.13,.07],[.105,.1]];
+   L.push([lathe(prof,18,Math.PI*.57,Math.PI*.86),M(0,0,-.012,0,0,0,1,1,.92)])}
+  else L.push([lathe([[.075,-.085],[.11,-.045],[.126,.01],[.13,.06],[.105,.1]],16,Math.PI*.62,Math.PI*.76),M(0,0,-.012,0,0,0,1,1,.92)]);
+  /* helai belakang berlapis, panjang berbeda-beda */
+  for(let i=0;i<n;i++){const u=n>1?i/(n-1)*2-1:0,az=Math.PI+u*1.2,ln=(long?.28:.12)*(1-.16*Math.abs(u))-(i%2)*(long?.05:.02),sx=Math.sin(az),r=cp(az,.5,1.09),a=cp(az,1.15,1.13),b=cp(az,1.57,1.14).add(new T.Vector3(0,-.06,0)),
+    c=b.clone().add(new T.Vector3(sx*.012,-ln*.5,-.012)),d=c.clone().add(new T.Vector3(sx*.02+(i%2?.01:-.01),-ln*.5,-.01*(1-Math.abs(u))));
+   L.push([strand([r,a,b,c,d],long?.026:.024,.004,8,4),new T.Matrix4()])}
+  /* poni samping & sisi wajah */
+  const fr=st==='short'?[[.12,.4],[.5,.7],[1.0,.95]]:[[.12,.4],[.55,.78],[1.05,1.12],[1.38,1.5],[1.5,long?1.95:1.75]];
+  for(const s of[-1,1]){const pts=fr.map(([a,e],i)=>cp(s*a,e,1.08+(i<2?.01:0)));L.push([strand(pts,.015,.005,7,4),new T.Matrix4()]);
+   if(st!=='short'){const q=[[.3,.3],[.9,.62],[1.3,1.0],[1.46,1.4],[1.52,long?1.9:1.7]].map(([a,e])=>cp(s*a,e,1.1));L.push([strand(q,.017,.006,7,4),new T.Matrix4()])}}
+  return merge(L)};
+ /* torso: hourglass (wanita) / V-taper (pria); tonjolan dada & punggung dibentuk di dalam mesh */
+ const torsoM=lathe([[0,-.315],[.15,-.315],[.162,-.27],[.158,-.2],[.162,-.1],[.172,0],[.19,.1],[.215,.18],[.205,.23],[.13,.275],[.06,.295],[0,.3]],18);
+ const torsoF=deform(new T.LatheGeometry([[0,-.315],[.14,-.315],[.15,-.27],[.132,-.2],[.118,-.12],[.114,-.07],[.128,0],[.146,.07],[.158,.14],[.182,.2],[.17,.235],[.13,.268],[.09,.285],[.05,.295],[0,.3]].map(p=>V(p[0],p[1])),20),(x,y,z)=>{
+  if(z>0)z*=1+.2*Math.exp(-Math.pow((y-.075)/.055,2))*Math.min(1,Math.abs(x)/.075);if(z<0)z*=1+.05*Math.exp(-Math.pow((y+.1)/.08,2));return[x,y,z]});
+ const pelvisM=lathe([[0,-.06],[.11,-.06],[.15,-.03],[.158,.01],[.135,.055],[0,.07]],16);
+ const pelvisF=deform(new T.LatheGeometry([[0,-.07],[.1,-.07],[.15,-.035],[.172,-.0],[.15,.035],[.115,.06],[0,.07]].map(p=>V(p[0],p[1])),20),(x,y,z)=>{
+  if(z<0)z*=1+.3*Math.exp(-Math.pow((y+.015)/.07,2));if(z>0)z*=1+.04*Math.exp(-Math.pow((y)/.08,2));return[x,y,z]});
+ return{
+  pelvisM,pelvisF,torsoM,torsoF,
+  shoulder:new T.SphereGeometry(.052,8,6),
+  neck:lathe([[.05,1.555],[.045,1.6],[.043,1.65],[.047,1.685],[0,1.69]].map(p=>[p[0],p[1]-1.62]),12),
+  head:head(false),headF:head(true),
+  hairLong:hairG('long'),hairBob:hairG('bob'),hairShort:hairG('short'),
+  thigh:limb([[0,.088],[-.1,.083],[-.23,.07],[-.46,.056]],12,true,false),
+  knee:new T.SphereGeometry(.0565,10,6),
+  shin:limb([[0,.056],[-.12,.058],[-.3,.045],[-.44,.034]],10,false,true),
+  shoe:new T.SphereGeometry(1,10,8),
+  upArm:limb([[0,.058],[-.08,.055],[-.18,.046],[-.3,.04]],10,true,false,.4),
+  elbow:new T.SphereGeometry(.0405,10,6),
+  foreArm:limb([[0,.04],[-.07,.042],[-.2,.032],[-.27,.026]],10,false,true),
+  handL:hand(1),handR:hand(-1),
+  eye:new T.SphereGeometry(.016,10,8),eyeS:new T.SphereGeometry(.016,6,4),
+  ear:new T.SphereGeometry(.026,8,6),mouth:new T.SphereGeometry(.0185,8,6),
+  chest:new T.SphereGeometry(.055,12,8),
+  hip:new T.SphereGeometry(.07,12,8),
+  lash:new T.TorusGeometry(.02,.0026,4,8,Math.PI),
+  brow:limb([[.017,.0045],[-.017,.0045]],6).rotateZ(Math.PI/2),
+  cap:new T.SphereGeometry(.124,16,12,0,Math.PI*2,0,Math.PI*.42),
+  U,limb,lathe,merge,M,smooth,
+  shades:new T.BoxGeometry(.2,.04,.03)}})();
 const HGC={};
-function coatGeo(k){if(HGC[k])return HGC[k];const T=THREE;return HGC[k]={
- top:new T.CylinderGeometry(.235,.27,.52,16),skirt:new T.CylinderGeometry(.1,.128,.5,12),sleeve:new T.CylinderGeometry(.07,.06,.31,10),
- fore:new T.CylinderGeometry(.06,.052,.28,10),sh:new T.SphereGeometry(.1,10,8),lap:new T.BoxGeometry(.065,.26,.016),strip:new T.BoxGeometry(.13,.34,.016),
- cuff:new T.CylinderGeometry(.056,.056,.05,10),hood:new T.SphereGeometry(.11,12,8),pocket:new T.BoxGeometry(.045,.17,.014),belt:new T.CylinderGeometry(.27,.275,.05,16)}[k]}
+function coatGeo(k){if(HGC[k])return HGC[k];const T=THREE,L=HG.lathe,B=HG.limb;return HGC[k]={
+ top:L([[0,-.26],[.28,-.26],[.275,-.2],[.25,-.05],[.235,.08],[.24,.18],[.2,.25],[.1,.28],[0,.285]],20),
+ skirt:new T.CylinderGeometry(.1,.128,.5,14),sleeve:B([[0,.07],[-.15,.066],[-.31,.058]],12,true,false,.4),
+ fore:B([[0,.06],[-.28,.052]],12,false,false),sh:new T.SphereGeometry(.078,14,10),lap:new T.BoxGeometry(.065,.26,.016),strip:new T.BoxGeometry(.13,.34,.016),
+ cuff:new T.CylinderGeometry(.056,.056,.05,12),hood:new T.SphereGeometry(.11,14,10),pocket:new T.BoxGeometry(.045,.17,.014),belt:new T.CylinderGeometry(.29,.292,.05,20)}[k]}
 function human(o={}){
  const shirt=o.shirt||'#3fa7ff',pants=o.pants||'#2b3b5e',hair=o.hair||'#1b1310',sk=o.skin||SKINS[0],gender=o.gender||(o.longHair?'f':'m'),F=gender==='f';
  const g=new THREE.Group(),body=new THREE.Group(),shirtParts=[],pantsParts=[];g.add(body);
@@ -1083,48 +1138,47 @@ function human(o={}){
  const garment=(parts,geo,c,x,y,z,par,sx,sy,sz)=>{const m=part(geo,c,x,y,z,par,sx,sy,sz);parts.push(m);return m};
  const piv=(par,x,y,z=0)=>{const p=new THREE.Group();p.position.set(x,y,z);par.add(p);return p};
  const hL=piv(body,-.09,.94),hR=piv(body,.09,.94),kL=piv(hL,0,-.46),kR=piv(hR,0,-.46);
+ const lg=F?[1.08,1,1.06]:[1.06,1,1.06];
  for(const [h,k] of [[hL,kL],[hR,kR]]){
-  garment(pantsParts,HG.thigh,pants,0,-.23,0,h);garment(pantsParts,HG.knee,pants,0,0,0,k);garment(pantsParts,HG.shin,pants,0,-.22,0,k);
+  garment(pantsParts,HG.thigh,pants,0,0,0,h,lg[0],lg[1],lg[2]);garment(pantsParts,HG.knee,pants,0,0,0,k,lg[0],1,lg[2]);garment(pantsParts,HG.shin,pants,0,0,0,k,lg[0],1,lg[2]);
   part(HG.shoe,'#23262e',0,-.45,.04,k,.065,.048,.125)}
- garment(pantsParts,HG.pelvis,pants,0,.98,0,body,1,1,.72);
- garment(shirtParts,HG.torso,shirt,0,1.3,0,body,1,1,.66);
- for(const x of[-.2,.2])garment(shirtParts,HG.shoulder,shirt,x,1.5,0,body,1,.9,.85);
- const sL=piv(body,-.235,1.5),sR=piv(body,.235,1.5),eL=piv(sL,0,-.3),eR=piv(sR,0,-.3);
+ garment(pantsParts,F?HG.pelvisF:HG.pelvisM,pants,0,.98,0,body,1,1,F?.8:.72);
+ garment(shirtParts,F?HG.torsoF:HG.torsoM,shirt,0,1.3,0,body,F?1.04:1.12,1,F?.7:.7);
+ const shx=F?.185:.225;for(const x of[-shx,shx])garment(shirtParts,HG.shoulder,shirt,x,1.495,0,body,1,.95,.95);
+ const sL=piv(body,F?-.215:-.255,1.5),sR=piv(body,F?.215:.255,1.5),eL=piv(sL,0,-.3),eR=piv(sR,0,-.3);
+ const as=F?.9:1.16,fs=as,hs=F?1.2:1.34;
  for(const [s,e] of [[sL,eL],[sR,eR]]){
-  garment(shirtParts,HG.upArm,shirt,0,-.15,0,s);part(HG.elbow,sk,0,0,0,e);part(HG.foreArm,sk,0,-.135,0,e);part(HG.hand,sk,0,-.29,.01,e,1,1.25,.8);part(HG.ear,sk,0,-.345,.02,e,1.5,2.4,.9);part(HG.ear,sk,s===sL?.035:-.035,-.31,.03,e,.95,1.6,.8)}
- part(HG.neck,sk,0,1.62,0,body);
- {const sp=shirtParts,pp=pantsParts;
-  if(F){sp[0].scale.set(.9,1,.62);sp[1].position.x=-.185;sp[2].position.x=.185;sp[1].scale.set(.85,.8,.8);sp[2].scale.set(.85,.8,.8);sL.position.x=-.215;sR.position.x=.215;pp[6].scale.set(1.16,1,.76);pp[0].scale.set(1.12,1,1.1);pp[3].scale.set(1.12,1,1.1);
-   for(const x of[-.085,.085])garment(sp,HG.chest,shirt,x,1.39,.075,body,1.22,1.05,.95);
-   garment(pp,HG.hip,pants,0,.91,-.015,body,1.25,1.08,1.15);
-   for(const x of[-.064,.064]){garment(sp,HG.ear,shirt,x,1.37,.082,body,3,2.8,2.6);garment(pp,HG.ear,pants,x*.95,.93,-.078,body,3.5,4,3.3)}}
-  else{sp[0].scale.set(1.16,1.06,.7);sp[1].position.x=-.235;sp[2].position.x=.235;sp[1].scale.set(1.2,1,1);sp[2].scale.set(1.2,1,1);sL.position.x=-.255;sR.position.x=.255;sp[3].scale.set(1.28,1,1.28);sp[4].scale.set(1.28,1,1.28);pp[0].scale.set(1.1,1,1.1);pp[3].scale.set(1.1,1,1.1);pp[2].scale.set(1.08,1,1.08);pp[5].scale.set(1.08,1,1.08);
-   for(const x of[-.07,.07])garment(sp,HG.ear,shirt,x,1.38,.075,body,3,2.2,1.7);garment(sp,HG.ear,shirt,0,1.17,.06,body,6,3,2)}}
+  garment(shirtParts,HG.upArm,shirt,0,0,0,s,as,1,as);part(HG.elbow,sk,0,0,0,e,as,1,as);part(HG.foreArm,sk,0,0,0,e,fs,1,fs);
+  part(s===sL?HG.handL:HG.handR,sk,0,-.27,0,e,hs,hs,hs)}
+ part(HG.neck,sk,0,1.62,0,body,F?.9:1.05,1,F?.9:1.05);
  const hd=piv(body,0,1.75);
- part(HG.head,sk,0,0,0,hd,1,1.12,1.05);
- part(HG.hair,hair,0,.025,-.012,hd,1,1.08,1.08);
- if(o.longHair)part(HG.hairBack,hair,0,-.1,-.085,hd);
- for(const x of[-.113,.113])part(HG.ear,sk,x,-.005,0,hd);
- const n=part(HG.nose,sk,0,-.02,.118,hd);n.rotation.x=Math.PI/2;
- const fEyes=[],fLids=[],fBrows=[],irisC=o.iris||(F?'#3d6b4f':'#5a3a22');
- for(const x of[-.042,.042]){const eg=piv(hd,x,.02,.1);part(HG.eye,'#f3efe8',0,0,0,eg,1.4,1.15,.65);part(HG.eye,irisC,0,0,.007,eg,.95,.95,.5);part(HG.eye,'#050507',0,0,.012,eg,.48,.48,.4);part(HG.eye,'#ffffff',.005,.006,.016,eg,.2,.2,.2);fEyes.push(eg);
-  const ld=part(HG.eye,sk,0,0,.006,eg,1.6,1.3,1.1);ld.visible=false;fLids.push(ld);fBrows.push(part(HG.shades,hair,x,.058,.106,hd,.21,.26,.4))}
- const fMouth=part(HG.ear,F?'#b8505e':'#9a5a52',0,-.066,.104,hd,1.7,.5,.6),fBlush=[];
+ part(F?HG.headF:HG.head,sk,0,0,0,hd,1,1.12,1.05);
+ part(F?(o.longHair?HG.hairLong:HG.hairBob):(o.longHair?HG.hairLong:HG.hairShort),hair,0,0,0,hd);
+ for(const x of[-.113,.113])part(HG.ear,sk,x,-.005,0,hd,.55,1.15,.85);
+ /* hidung: jembatan + ujung + cuping (bukan kerucut) */
+ part(HG.ear,sk,0,-.021,.117,hd,.46,.4,.44);for(const x of[-.009,.009])part(HG.ear,sk,x,-.026,.112,hd,.26,.24,.26);
+ /* dagu & pipi */
+ const fEyes=[],fLids=[],fBrows=[],irisC=o.iris||(F?'#3d6b4f':'#5a3a22'),lashC=F?'#1a100e':hair,es=F?1.12:1;
+ for(const x of[-.043,.043]){const eg=piv(hd,x,.02,.1);part(HG.eye,'#f3efe8',0,0,0,eg,1.45*es,1.22*es,.65);part(HG.eyeS,irisC,0,0,.007,eg,1.0*es,1.0*es,.5);part(HG.eyeS,'#050507',0,0,.012,eg,.5*es,.5*es,.4);part(HG.eyeS,'#ffffff',.006,.007,.016,eg,.2,.2,.2);fEyes.push(eg);
+  const la=part(HG.lash,lashC,0,.0015,.0085,eg,es*(F?1.05:.95),.9*es,1);if(F){part(HG.lash,lashC,x<0?-.016:.016,.003,.0085,eg,.22,.22,1).rotation.z=x<0?.5:-.5}
+  const ld=part(HG.eye,sk,0,0,.006,eg,1.6*es,1.3*es,1.1);ld.visible=false;fLids.push(ld);fBrows.push(part(HG.brow,hair,x,.058,.108,hd,F?.95:1.15,F?.75:1.2,1))}
+ const fMouth=part(HG.mouth,F?'#b8505e':'#9a5a52',0,-.066,.104,hd,1.7,.5,.6),fBlush=[];
+ part(HG.mouth,F?'#c9626f':'#a8645c',0,-.071,.102,hd,1.2,.3,.55);
  for(const x of[-.065,.065]){const b=part(HG.ear,'#ee8d96',x,-.03,.098,hd,2,1.1,.4);b.visible=false;fBlush.push(b)}
  const glasses=part(HG.shades,'#14161f',0,.02,.108,hd);glasses.visible=!!o.shades;
  if(o.coat){const C=coatGeo,cm='#c4b08a',cd='#2b2a2c',lp='#d6c6a2';
   part(C('top'),cm,0,1.28,0,body,1.1,1,.78);
   for(const x of[-.255,.255])part(C('sh'),cm,x,1.5,0,body,1,.92,.92);
-  part(C('belt'),cd,0,1.03,0,body,1.04,1,.76);
+  part(C('belt'),cd,0,1.03,0,body,1.04,1,.8);
   part(C('hood'),cd,0,1.57,-.1,body,1.35,.85,.85);
   garment(shirtParts,C('strip'),shirt,0,1.34,.178,body);
   for(const x of[-1,1]){const l=part(C('lap'),lp,x*.085,1.44,.192,body);l.rotation.z=x*-.22;l.rotation.x=-.06}
   for(const [h,sd] of[[hL,-1],[hR,1]]){part(C('skirt'),cm,0,-.2,0,h,1,1,1.15);part(C('pocket'),cd,sd*.03,-.2,.148,h)}
-  for(const [s,e] of[[sL,eL],[sR,eR]]){part(C('sleeve'),cm,0,-.15,0,s);part(C('fore'),cm,0,-.135,0,e);part(C('cuff'),cd,0,-.262,0,e);part(HG.hand,cd,0,-.29,.01,e,1.12,1.3,.88)}
-  part(HG.hair,hair,0,.085,.05,hd,.78,.5,.8);
+  for(const [s,e] of[[sL,eL],[sR,eR]]){part(C('sleeve'),cm,0,0,0,s,1.04,1,1.04);part(C('fore'),cm,0,0,0,e,1.04,1,1.04);part(C('cuff'),cd,0,-.262,0,e);part(s===sL?HG.handL:HG.handR,cd,0,-.27,0,e,1.1,1.1,1.1)}
+  part(HG.cap,hair,0,.085,.05,hd,.78,.5,.8);
   const gm='#14161f',cgl=new THREE.Group();for(const x of[-.042,.042]){const r=new THREE.Mesh(new THREE.TorusGeometry(.036,.0065,6,16),mat(gm));r.position.set(x,.02,.118);cgl.add(r)}
   const br=new THREE.Mesh(new THREE.BoxGeometry(.034,.006,.006),mat(gm));br.position.set(0,.03,.12);cgl.add(br);hd.add(cgl);
-  const cb=[];for(const k of[kL,kR]){const sh=new THREE.Mesh(new THREE.CylinderGeometry(.058,.064,.16,10),mat('#26221f'));sh.position.y=-.37;sh.castShadow=true;k.add(sh);cb.push(sh)}
+  const cb=[];for(const k of[kL,kR]){const sh=new THREE.Mesh(new THREE.CylinderGeometry(.058,.064,.16,12),mat('#26221f'));sh.position.y=-.37;sh.castShadow=true;k.add(sh);cb.push(sh)}
   for(const k of[kL,kR])k.children[2].material=mat('#26221f');
   g.userData.__coat={gl:cgl,boots:cb}}
  g.scale.setScalar(.95);
@@ -1183,9 +1237,10 @@ function swimPose(g,phase,motion){
 /* Akhiri total pose renang: urutan rotasi, kemiringan badan, dan pose anggota tubuh dikembalikan ke posisi berdiri/jalan. */
 function endCoastalSwimPose(){SWIM.on=false;SWIM.vx=SWIM.vz=SWIM.vy=0;SWIM.lean=.08;const g=pl.g;g.rotation.order='XYZ';g.rotation.set(0,pl.ang,0);try{resetHumanPose(g)}catch(e){}g.userData.swimPose=false}
 function updateCoastalSwim(dt,fw,rt){
+ if(window.ATLANTIS&&window.ATLANTIS.on){if(SWIM.on){SWIM.on=false;SWIM.vx=SWIM.vz=SWIM.vy=0}return true} // di Atlantis hanya sistem renang Atlantis yang mengatur gerak & pose
  let info=swimWaterInfo(pl.x,pl.z,pl.y);
  if(!SWIM.on){
-  if(!info||info.depth<1.05||pl.y>info.surface+.15)return false;
+  if(SWIM.block>0||!info||info.depth<1.05||pl.y>info.surface+.15)return false;
   SWIM.on=true;SWIM.vx=SWIM.vz=SWIM.vy=0;SWIM.depth=info.surface-Math.cos(.08)-pl.y;
   SWIM.phase=0;SWIM.lean=.08;pl.vy=0;pl.running=false;toast('🌊 Kamu mulai berenang — X menyelam, Spasi naik');sendNow()
  }
@@ -6330,7 +6385,7 @@ function octStart(){octBuild();const a=ship.rotation.y;OCT.active=true;OCT.t=0;O
  const tr=OCT.sz>800;OCT.ex=tr?TREASURE_DOCK.shipX:SHIP_DOCK.x;OCT.ez=tr?TREASURE_DOCK.shipZ:647;
  const dist=Math.hypot(OCT.ex-OCT.sx,OCT.ez-OCT.sz);OCT.dur=clamp(dist/70,2.6,6);OCT.peak=25+dist*.1;
  OCT.f={roar:false,grab:false,thr:false};toast('🌊 Perairan terlarang! Sesuatu raksasa bangkit dari laut...')}
-function octSyncPlayer(){const a=ship.rotation.y;pl.x=ship.position.x;pl.z=ship.position.z;pl.ang=a;pl.y=ship.position.y+1.02;pl.running=false;pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);pl.g.rotation.y=a}
+function octSyncPlayer(){const a=ship.rotation.y;pl.x=ship.position.x;pl.z=ship.position.z;pl.ang=a;pl.y=ship.position.y+1.02;pl.running=false;pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);if(pl.g.userData.swimPose||pl.g.rotation.order!=='XYZ'||pl.g.rotation.x||pl.g.rotation.z){try{endCoastalSwimPose()}catch(e){}pl.g.userData.swimPose=false}pl.g.rotation.order='XYZ';pl.g.rotation.set(0,a,0)}
 function octEnd(){OCT.active=false;OCT.cd=90;BF.lock=0;ship.userData.v=0;ship.position.set(OCT.ex,-.48,OCT.ez);ship.rotation.set(0,OCT.ry0,0);OCT.g.visible=false;for(const r of OCT.rings)r.visible=false;octSyncPlayer();toast('⚓ Kapalmu dilempar kembali ke dermaga! Jangan berlayar terlalu jauh.')}
 function octUpdate(dt){OCT.cd=Math.max(0,OCT.cd-dt);OCT.hint-=dt;splashUpdate(dt);if(!OCT.active)return;
  OCT.t+=dt;const t=OCT.t,g=OCT.g,F=OCT.f,tm=t;
@@ -6512,7 +6567,7 @@ function updateShipRider(dt,fw,rt){
  else{ship.position.x=nx;ship.position.z=nz}
  ship.position.y=-.48+Math.sin(performance.now()*.0018)*.025;
  pl.x=ship.position.x;pl.z=ship.position.z;pl.ang=a;pl.y=ship.position.y+1.02;pl.running=Math.abs(u.v)>1;
- pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);pl.g.rotation.y=a;walk(pl.g,pl.t+=dt*Math.abs(u.v)*.7,pl.running ? .35 : 0,false)
+ pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);if(pl.g.userData.swimPose||pl.g.rotation.order!=='XYZ'||pl.g.rotation.x||pl.g.rotation.z){try{endCoastalSwimPose()}catch(e){}pl.g.userData.swimPose=false}pl.g.rotation.order='XYZ';pl.g.rotation.set(0,a,0);walk(pl.g,pl.t+=dt*Math.abs(u.v)*.7,pl.running ? .35 : 0,false)
 }
 function treasureLandingPosition(){return{x:TREASURE_DOCK.x+2.5,z:TREASURE_DOCK.z-3}}
 // Turun dari kapal: jarak dermaga dilonggarkan (kapal tertahan jarak aman dari pulau), kapal ditambatkan di tambatan
@@ -7278,6 +7333,7 @@ function update(dt,now){
  let fw=BF.lock>0?0:(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-tv.y,rt=BF.lock>0?0:(K.KeyD?1:0)-(K.KeyA?1:0)+tv.x;
  if(BF.lock<=0&&(K.ArrowLeft||K.ArrowRight)){const d=((K.ArrowLeft?1:0)-(K.ArrowRight?1:0))*dt*1.8;if(carFpp.active&&pl.car){const L=fppCfg(pl.car).lookLimit;carFpp.look=clamp(carFpp.look+d,-L,L)}else yaw+=d}
  const car=pl.car;if((!car||pl.seat!==0)&&carFpp.active)setCarFPP(false,true);
+ if(SWIM.block>0)SWIM.block-=dt;
  if(pl.g.userData.swimPose&&!SWIM.on&&!(window.ATLANTIS&&window.ATLANTIS.on))endCoastalSwimPose(); // pose renang tidak boleh tertinggal di darat, apa pun cara keluarnya
  if(SWIM.on&&(car||pl.boat||pl.ride||pl.funRide||pl.lying||pl.chairSeat||pl.movieSeat>=0||railPassenger>=0||balloonPassenger||fps.active))endCoastalSwimPose(); // renang terputus (naik kendaraan/kapal, berbaring, dll.)
   const handMate=handTargetPeer?Object.values(remotes).find(r=>r.pid===handTargetPeer&&r.g.visible&&!r.fps):undefined,handFollowing=!!(handMate&&handLeaderToken!==myPeerToken);let cv=0;
@@ -7514,7 +7570,7 @@ function update(dt,now){
     let ceil=1e9;if(!_ht)for(const f of (_lwc?LW.floors:HOMEF.floors)){if(f.y>pl.y+1.2&&cx>f.x0&&cx<f.x1&&cz>f.z0&&cz<f.z1){let hole=false;for(const h of f.holes)if(cx>h[0]&&cx<h[1]&&cz>h[2]&&cz<h[3]){hole=true;break}if(!hole&&f.y<ceil)ceil=f.y}}
     cy=Math.max(cy,floorY(cx,cz,pl.y+.5)+.45);if(ceil<1e8)cy=Math.min(cy,ceil-.65)}else camHD=-1}
   if(window.__TUN){const _tc=window.__TUN.cam(cx,cy,cz,hx,hz,py);if(_tc){cx=_tc.x;cy=_tc.y;cz=_tc.z}}
-  C.position.set(cx+(Math.random()-.5)*sh,Math.max(floorY(cx,cz,py)+.4,cy),cz+(Math.random()-.5)*sh);if(WG.ready()){const e2=-pitch,ce2=Math.cos(e2);C.lookAt(C.position.x+Math.sin(yaw)*ce2*10,C.position.y+Math.sin(e2)*10,C.position.z+Math.cos(yaw)*ce2*10)}else if(lu>0){const la=Math.min(1.45,lu*1.05+.1),cl2=Math.cos(la);C.lookAt(C.position.x+Math.sin(yaw)*cl2*10,C.position.y+Math.sin(la)*10,C.position.z+Math.cos(yaw)*cl2*10)}else C.lookAt(hx+Math.sin(yaw)*3+rx*shd*.5,py,hz+Math.cos(yaw)*3+rz*shd*.5);
+  C.position.set(cx+(Math.random()-.5)*sh,((window.ATLANTIS&&window.ATLANTIS.on)?cy:Math.max(floorY(cx,cz,py)+.4,cy)),cz+(Math.random()-.5)*sh);if(WG.ready()){const e2=-pitch,ce2=Math.cos(e2);C.lookAt(C.position.x+Math.sin(yaw)*ce2*10,C.position.y+Math.sin(e2)*10,C.position.z+Math.cos(yaw)*ce2*10)}else if(lu>0){const la=Math.min(1.45,lu*1.05+.1),cl2=Math.cos(la);C.lookAt(C.position.x+Math.sin(yaw)*cl2*10,C.position.y+Math.sin(la)*10,C.position.z+Math.cos(yaw)*cl2*10)}else C.lookAt(hx+Math.sin(yaw)*3+rx*shd*.5,py,hz+Math.cos(yaw)*3+rz*shd*.5);
   const fT=WG.aimOn()?50:BASEFOV+Math.min(Math.abs(cv)*.7,22)+(pl.running?8:0)+(car?T2.fov*.35:0);if(Math.abs(fT-fov)>.05){fov+=(fT-fov)*Math.min(1,dt*6);C.fov=fov;C.updateProjectionMatrix()}
  }
  snapSun(hx,hz);
@@ -7667,8 +7723,11 @@ function eggFound(id,msg){
  banner('EASTER EGG GABUNGAN  ·  '+total.found+'/'+total.total,detail,4200);
  if(total.complete)setTimeout(()=>banner('ARSIP RAHASIA','Semua rahasia di tiga dimensi telah ditemukan.',5200),4800);
 }
+const EGG_CLUES={"egg:1": "Layar terakhir tidak pernah ditayangkan. Cari ruang di balik dinding bioskop, di sisi yang tak dilirik penonton.", "egg:2": "Laut selalu mengembalikan pesan lama. Susuri pantai barat dan cari kilau kaca di atas pasir.", "egg:3": "Sebuah balok hitam berdiri sendirian di antara pepohonan. Mereka mengamati dari langit saat malam tiba.", "egg:4": "Dari puncak tertinggi kota tampak kecil. Arahkan matamu ke cakrawala setelah gelap.", "egg:5": "Satu kursi di barisan paling belakang menyimpan kotak yang tertinggal. Kita butuh kapal yang lebih besar.", "egg:6": "Kucing emas menunggu di tepi kolam distrik bergaya Jepang. Rumah yang tenang membawa keberuntungan.", "egg:7": "Yang mencari di timur akan menemukan di barat. Cari bendera hitam di sisi barat pulau harta karun.", "egg:8": "Satu warga bersinar berbeda dari yang lain. Dekati dia dan dengarkan bisikannya.", "egg:9": "Kopi terbaik dinikmati dengan pemandangan. Cari cangkir milik pemilik pertama kafe di gunung.", "egg:10": "Siluet tinggi di sela pepohonan. Saat kau berkedip, ia sudah berpindah.", "egg:11": "Tataplah langit malam. Bila cahaya hijau turun, jangan berpaling selama beberapa detik.", "poi:fogcamp": "Seseorang pernah bertahan di sini. Cari sisa perapian di dalam kabut.", "poi:fogtemple": "Reruntuhan berlumut menyimpan doa yang terlupa. Kabut menyembunyikan tangganya.", "poi:fogcave": "Mulut gua menganga di balik kabut. Ada ukiran peta di dalamnya.", "poi:portal": "Sebuah gerbang menuju dunia lain bersembunyi dari mata yang tergesa-gesa.", "poi:fogisland": "Kabut tebal menelan sebuah pulau di lepas pantai. Berlayarlah ke sana saat fajar.", "poi:military": "Pangkalan yang ditinggalkan di tengah gurun, jauh dari keramaian kota.", "poi:airport": "Landasan panjang tersembunyi di balik hutan. Ikuti suara mesin yang tak pernah terdengar.", "poi:mine": "Lubang tambang terbuka dan terowongan bawah tanah. Ikuti jejak bebatuan.", "poi:bunker": "Palka baja terkubur di tengah hutan. Cari tanah yang terdengar berongga.", "poi:lab": "Fasilitas riset tersembunyi di lembah. Ikuti cahaya dingin di antara bukit.", "poi:wildcave": "Mulut gua di kaki bukit. Siapa yang berani masuk akan menemukan sesuatu.", "poi:farm": "Rumah petani yang ditinggalkan. Pintunya masih menunggu pemiliknya pulang.", "poi:obs": "Menara pengamat berdiri di puncak tertinggi. Lihatlah ke bawah kakinya.", "poi:planewreck": "Pesawat jatuh di antara pepohonan. Cari serpihan logam di dalam hutan.", "poi:shipwreck": "Lambung kapal terdampar di pantai utara. Laut pernah membawanya sejauh ini.", "poi:research": "Monolit dan antena berdengung di dataran tinggi. Dengarkan suaranya.", "poi:sky-portal": "Cincin awan bercahaya bersembunyi di balik air terjun.", "poi:tun-secret-poi": "Lorong sempit tersembunyi di balik sebuah katedral. Periksa dinding yang tampak biasa.", "poi:tun-obs-room": "Aula tersembunyi berada tepat di bawah menara pengamat. Cari jalan turunnya.", "poi:atlantis": "Hanya menjelang fajar buta (03.00–05.00) cincin cahaya muncul di ujung dermaga kapal. Melangkahlah ke dalamnya dan menyelamlah.", "hell:crystal:0": "Bara yang tak pernah padam tertanam di dimensi neraka. Yang pertama paling dekat dengan gerbang.", "hell:crystal:1": "Kristal kedua berdenyut di tempat yang panas dan sunyi. Ikuti cahaya merahnya.", "hell:crystal:2": "Kristal ketiga menunggu mereka yang berani menjauh dari jalur utama.", "hell:crystal:3": "Kristal keempat bersembunyi di tempat yang sulit dijangkau. Perhatikan pijar di kejauhan.", "hell:crystal:4": "Kristal terakhir dijaga bahaya terbesar. Kumpulkan keberanianmu sebelum mendekat.", "hell:cave": "Kumpulkan cukup kristal, lalu cari goa yang mengeluarkan panas. Sebuah peti menanti di dalamnya.", "treasure:chest": "Peta tak pernah menunjuk tempat yang mudah. Tanda X menunggu di sebuah pulau di seberang laut.", "treasure:island": "Carilah kunciku di tempat yang tinggi, untuk membuka gerbang pulau yang terlarang."};
+const atlantisSeen=()=>{try{return localStorage.getItem('myTownAtlantisFound')==='1'}catch(e){return false}};
 function renderEggArchive(){
  if(!eggArchive)return;
+ if(!document.getElementById('eggClueCss')){const st=document.createElement('style');st.id='eggClueCss';st.textContent='#eggArchive .eggArchiveClue{display:block;margin-top:2px;font:italic 11px/1.3 sans-serif;color:#9fb3c8}#eggArchive .eggArchiveItem.found .eggArchiveClue{color:#7f9a88}';document.head.appendChild(st)}
  const groups=[
   {name:'EASTER EGG MYTOWN',items:EGGS.map(e=>({id:'egg:'+e.id,name:e.name}))},
   {name:'LOKASI RAHASIA',items:(window.P3&&Array.isArray(window.P3.pois)?window.P3.pois:[]).filter(p=>p.secret).map(p=>({id:'poi:'+p.id,name:(p.e?p.e+' ':'')+p.n}))},
@@ -7678,12 +7737,12 @@ function renderEggArchive(){
  const list=eggArchive.querySelector('.eggArchiveGroups');
  while(list.firstChild)list.removeChild(list.firstChild);
  for(const group of groups){
-  const found=group.items.filter(item=>window.MyTownSecretProgress.has(item.id)).length;
+  const isF=item=>window.MyTownSecretProgress.has(item.id)||(item.id==='poi:atlantis'&&atlantisSeen());const found=group.items.filter(isF).length;
   const section=document.createElement('section'),heading=document.createElement('h3'),rows=document.createElement('div');
   section.className='eggArchiveGroup';heading.textContent=group.name+' · '+found+'/'+group.items.length;rows.className='eggArchiveRows';
   for(const item of group.items){
-   const row=document.createElement('div'),mark=document.createElement('span'),name=document.createElement('span'),isFound=window.MyTownSecretProgress.has(item.id);
-   row.className='eggArchiveItem '+(isFound?'found':'missing');mark.textContent=isFound?'✓':'·';name.textContent=item.name;row.append(mark,name);rows.appendChild(row);
+   const row=document.createElement('div'),mark=document.createElement('span'),name=document.createElement('span'),isFound=isF(item);
+   row.className='eggArchiveItem '+(isFound?'found':'missing');mark.textContent=isFound?'✓':'·';name.textContent=item.name;{const cl=EGG_CLUES[item.id];if(cl){const sm=document.createElement('small');sm.className='eggArchiveClue';sm.textContent='“'+cl+'”';name.appendChild(sm)}}row.append(mark,name);rows.appendChild(row);
   }
   section.append(heading,rows);list.appendChild(section);
  }
@@ -12889,6 +12948,7 @@ boot();
 function init(){
 const TAU=Math.PI*2,A={x:440,z:820},B=220,FL=-46,SURF=-.2;
 const ENT={x:SHIP_DOCK.x,z:637},SPAWN={x:A.x+10,z:A.z+175},EXIT={x:A.x-10,z:A.z+175};
+try{if(window.P3&&P3.defPOI&&Array.isArray(P3.pois)&&!P3.pois.some(o=>o.id==='atlantis'))P3.defPOI({id:'atlantis',n:'Pulau Atlantis',e:'🔱',x:ENT.x,z:ENT.z,r:0,secret:true,msg:'Kerajaan bawah laut yang hanya terbuka menjelang fajar'})}catch(e){console.error('[ATLANTIS] poi',e)}
 let sd=20241206;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647,rr=(a,b)=>a+rnd()*(b-a),cl=(v,a,b)=>Math.min(b,Math.max(a,v)),sm=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const U={uT:{value:0}},sw={on:false,busy:false,cool:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,ang:0,lean:0,mv:0,ph:0,k:0,hint:0,found:{},nf:0};
 const portalOpen=()=>{const h=(typeof worldMin==='number'?worldMin:0)/60;return h>=3&&h<5}; // portal hanya muncul jam 03.00-05.00 pagi (jam dunia game)
@@ -13032,9 +13092,11 @@ let exitG=null;
 /* ================= UTILITAS ================= */
 const fade=v=>{ov.style.opacity=v};
 function clearInp(){try{clearKeys()}catch(e){}}
-function dive(){sw.busy=true;clearInp();fade(1);setTimeout(()=>{try{build();G.visible=true;sw.on=true;sw.x=SPAWN.x;sw.y=SURF;sw.z=SPAWN.z;sw.vx=sw.vy=sw.vz=0;sw.ang=Math.PI;sw.lean=0;sw.mv=0;yaw=Math.PI;pitch=.28;pl.vy=0;pl.running=false;pl.x=sw.x;pl.z=sw.z;pl.y=sw.y-1;if(!exitG){exitG=new THREE.Group();exitG.position.set(EXIT.x,.1,EXIT.z);const r=new THREE.Mesh(new THREE.TorusGeometry(2.2,.16,8,40),new THREE.MeshBasicMaterial({color:0xffffff})),b=new THREE.Mesh(new THREE.CylinderGeometry(2,2,10,24,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));r.rotation.x=Math.PI/2;b.position.y=5;exitG.add(r,b);G.parent.add(exitG);exitG.position.set(EXIT.x,.1,EXIT.z)}toast('🌊 Berenang: WASD · Spasi naik · X menyelam · Shift cepat · menunduk (mouse) untuk menyelam')}catch(e){console.error('[ATLANTIS] dive',e);sw.on=false}fade(0);sw.busy=false},520)}
+function dive(){sw.busy=true;clearInp();fade(1);setTimeout(()=>{try{build();G.visible=true;sw.on=true;sw.x=SPAWN.x;sw.y=SURF;sw.z=SPAWN.z;sw.vx=sw.vy=sw.vz=0;sw.ang=Math.PI;sw.lean=0;sw.mv=0;yaw=Math.PI;pitch=.28;pl.vy=0;pl.running=false;pl.x=sw.x;pl.z=sw.z;pl.y=sw.y-1;if(!exitG){exitG=new THREE.Group();exitG.position.set(EXIT.x,.1,EXIT.z);const r=new THREE.Mesh(new THREE.TorusGeometry(2.2,.16,8,40),new THREE.MeshBasicMaterial({color:0xffffff})),b=new THREE.Mesh(new THREE.CylinderGeometry(2,2,10,24,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));r.rotation.x=Math.PI/2;b.position.y=5;exitG.add(r,b);G.parent.add(exitG);exitG.position.set(EXIT.x,.1,EXIT.z)}toast('🌊 Berenang: WASD · Spasi naik · X menyelam · Shift cepat · menunduk (mouse) untuk menyelam');try{localStorage.setItem('myTownAtlantisFound','1');const po=P3.pois.find(q=>q.id==='atlantis');if(po)P3.discover(po);else window.MyTownSecretProgress.add('poi:atlantis')}catch(e){}}catch(e){console.error('[ATLANTIS] dive',e);sw.on=false}fade(0);sw.busy=false},520)}
 function endSwim(){sw.on=false;const g=pl.g;g.rotation.order='XYZ';g.rotation.set(0,pl.ang,0);resetHumanPose(g);g.userData.swimPose=false;try{SWIM.on=false;SWIM.vx=SWIM.vz=SWIM.vy=0;SWIM.lean=.08}catch(e){}}
-function leave(){sw.busy=true;fade(1);setTimeout(()=>{try{endSwim();sw.k=0;const x=SHIP_DOCK.x,z=632;pl.x=x;pl.z=z;pl.ang=Math.PI;pl.vy=0;pl.y=floorY(x,z)+.02;pl.g.position.set(x,pl.y,z);pl.g.rotation.y=Math.PI;sw.cool=3}catch(e){console.error('[ATLANTIS] leave',e)}fade(0);sw.busy=false},520)}
+/* Keluar dari area Atlantis lewat sisi barat/utara: tanpa gurita & tanpa teleport. Pemain naik ke permukaan dan lanjut berenang biasa sampai tepi pulau, lalu berdiri. */
+function surfaceHandoff(msg){const surf=(window.P3&&Number.isFinite(P3.SEA))?P3.SEA:-.75;pl.x=sw.x;pl.z=sw.z;pl.ang=sw.ang;pl.vy=0;pl.running=false;endSwim();pl.y=surf-.6;pl.g.position.set(pl.x,pl.y,pl.z);sw.cool=3;toast(msg||'🌊 Kamu meninggalkan perairan Atlantis — berenanglah ke pantai')}
+function leave(){sw.busy=true;fade(1);setTimeout(()=>{try{endSwim();sw.k=0;const x=SHIP_DOCK.x,z=632;pl.x=x;pl.z=z;pl.ang=Math.PI;pl.vy=0;pl.running=false;pl.mvx=pl.mvz=0;pl.amp=0;pl.y=Math.max(floorY(x,z),.27)+.02;/* selalu di atas permukaan dermaga, bukan dasar laut */try{endCoastalSwimPose();SWIM.block=1.5}catch(e){}pl.g.visible=true;pl.g.position.set(x,pl.y,z);pl.g.rotation.order='XYZ';pl.g.rotation.set(0,Math.PI,0);try{walk(pl.g,0,0,false)}catch(e){}sw.cool=3;try{sendNow()}catch(e){}}catch(e){console.error('[ATLANTIS] leave',e)}fade(0);sw.busy=false},520)}
 /* gurita penjaga: memakai mekanisme OCT yang sudah ada (tanpa sistem batas baru) */
 function guard(lx,lz){if(OCT.active)return;
  if(OCT.cd>0){sw.x=A.x+cl(lx,-B+2,B-2);sw.z=A.z+cl(lz,-B+2,B-2);sw.vx=sw.vz=0;if(OCT.hint<=0){toast('🌊 Perairan terlarang... sesuatu mengintai di bawah kapal.');OCT.hint=12}return}
@@ -13050,10 +13112,12 @@ function swimTick(dt){
  sw.vx+=(ux*spd-sw.vx)*k;sw.vz+=(uz*spd-sw.vz)*k;sw.vy+=(vyT-sw.vy)*Math.min(1,dt*2.8);
  if(sw.y>SURF-.35&&vyT<=0)sw.vy+=(0-sw.vy)*Math.min(1,dt*6);
  const p={x:sw.x-A.x+sw.vx*dt,y:sw.y+sw.vy*dt,z:sw.z-A.z+sw.vz*dt};
- if(Math.abs(p.x)>B||Math.abs(p.z)>B){sw.x=A.x+p.x;sw.z=A.z+p.z;guard(p.x,p.z);if(!sw.on)return;p.x=sw.x-A.x;p.z=sw.z-A.z}
+ if(Math.abs(p.x)>B||Math.abs(p.z)>B){sw.x=A.x+p.x;sw.z=A.z+p.z;if(p.x<-B||p.z<-B){surfaceHandoff();return} /* sisi barat/utara = arah pulau & daratan: lanjut berenang biasa di permukaan */ guard(p.x,p.z);if(!sw.on)return;p.x=sw.x-A.x;p.z=sw.z-A.z}
  collide(p);const gh=GH(p.x,p.z)+1.2;if(p.y<gh){p.y=gh;sw.vy=Math.max(sw.vy,0)}
  if(p.y>SURF){p.y=SURF+(p.y-SURF)*.0;sw.vy=Math.min(sw.vy,0)}
  sw.x=A.x+p.x;sw.z=A.z+p.z;sw.y=p.y+(sw.y>SURF-.3?Math.sin(T*1.6)*.05:0);
+ /* batas daratan: area Atlantis tumpang tindih dengan pantai selatan pulau utama. Begitu perairan dunia utama dangkal/daratan, mode Atlantis berakhir dan karakter lanjut renang biasa lalu berdiri di pantai. */
+ {const wi=swimWaterInfo(sw.x,sw.z,sw.y);if(!wi||wi.depth<1.4){surfaceHandoff('🏖️ Kamu mencapai pantai — keluar dari perairan Atlantis');return}}
  const sp=Math.hypot(sw.vx,sw.vy,sw.vz);if(Math.hypot(ux,uz)>.05){let d=Math.atan2(ux,uz)-sw.ang;d=Math.atan2(Math.sin(d),Math.cos(d));sw.ang+=d*Math.min(1,dt*6)}
  pl.x=sw.x;pl.z=sw.z;pl.y=sw.y-1;pl.vy=0;pl.running=false;pl.ang=sw.ang;
  /* pose berenang */
