@@ -20,6 +20,9 @@ const ROOM_GRACE_MS = Math.max(1000, Number(process.env.ROOM_GRACE_MS) || 60000)
 const TICK_MS = Math.max(20, Number(process.env.TICK_MS) || 50);                  // siaran gabungan (20 Hz)
 const MAX_PEERS = Math.max(2, Number(process.env.MAX_PEERS) || 40);               // maks pemain per room
 const MAX_CONN_PER_IP = Math.max(2, Number(process.env.MAX_CONN_PER_IP) || 40);
+const MAX_PER_IP_ROOM = Math.max(1, Number(process.env.MAX_PER_IP_ROOM) || 8);        // [audit keamanan] satu IP tidak bisa memenuhi satu room (DoS 'Room penuh')
+const WS_REQUIRE_SESSION = process.env.WS_REQUIRE_SESSION !== '0';                    // [audit keamanan] WebSocket hanya untuk klien yang pernah memuat halaman (cookie sesi sah)
+const PAY_MAX = Math.max(1, Number(process.env.PAY_MAX) || 1e10);                      // [audit keamanan] batas jumlah satu pembayaran yang direlay
 const MAX_MSG = 32768, MAX_MSG_PER_SEC = 80, MAX_BUF = 1 << 20;
 const SEAT_GRACE_MS = 8000;                                                       // kursi pemain putus dianggap kosong setelah ini
 const ENFORCE_ACCESS = process.env.ENFORCE_ACCESS !== '0';                        // 0 = matikan gerbang akses (hanya untuk debugging lokal)
@@ -155,7 +158,9 @@ const newSid = () => crypto.randomBytes(8).toString('hex');
 
 const SEC_HEADERS = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'same-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  // [audit keamanan] CSP bagian yang tidak merusak skrip inline game: blokir <object>/<embed>, kunci <base>, anti-framing; COOP mengisolasi jendela
+  'Content-Security-Policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'self'", 'Cross-Origin-Opener-Policy': 'same-origin'
 };
 function fail(res, code, msg) { if (!res.headersSent) res.writeHead(code, Object.assign({ 'Content-Type': 'text/plain; charset=utf-8' }, SEC_HEADERS)); res.end(msg || ''); }
 function json(res, code, obj, extra) { res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, SEC_HEADERS, extra || {})); res.end(JSON.stringify(obj)); }
@@ -318,6 +323,7 @@ function servePage(req, res, key, sess) {
 }
 
 function handleHttp(req, res) {
+  if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=15552000'); // [audit keamanan] HSTS hanya bila koneksi memang HTTPS
   let pathname;
   try { pathname = decodeURIComponent((req.url || '/').split('?')[0].split('#')[0]); } catch { return fail(res, 400, 'Bad request'); }
   if (pathname.includes('\0') || pathname.includes('\\')) return fail(res, 400, 'Bad request');
@@ -326,7 +332,8 @@ function handleHttp(req, res) {
   if (lower === '/healthz') return json(res, 200, { ok: true, rooms: rooms.size, peers: countPeers(), uptime: Math.round(process.uptime()) });
   if (lower === '/api/diag') {
     const ip = clientIp(req), local = ip === '::1' || ip === '127.0.0.1' || ip === '::ffff:127.0.0.1';
-    const ok = DIAG_TOKEN ? safeEq(req.headers['x-diag-token'] || '', DIAG_TOKEN) : (local && !TRUST_PROXY);
+    const viaProxy = !!(req.headers['x-forwarded-for'] || req.headers['forwarded'] || req.headers['x-real-ip']); // proxy di host yang sama membuat semua klien tampak 127.0.0.1
+    const ok = DIAG_TOKEN ? safeEq(req.headers['x-diag-token'] || '', DIAG_TOKEN) : (local && !TRUST_PROXY && !viaProxy);
     if (!ok) return fail(res, 404, 'Not found');
     return json(res, 200, diag());
   }
@@ -376,6 +383,7 @@ const wss = new WebSocketServer({
   verifyClient: (info, cb) => {
     if (isMobileReq(info.req)) { stats.mobileBlocked++; stats.closes['reject-mobile'] = (stats.closes['reject-mobile'] || 0) + 1; return cb(false, 403, 'Forbidden'); }
     if (!sameOriginOk(info.req)) { stats.closes['reject-origin'] = (stats.closes['reject-origin'] || 0) + 1; return cb(false, 403, 'Forbidden'); }
+    if (ENFORCE_ACCESS && WS_REQUIRE_SESSION && !readSession(info.req)) { stats.closes['reject-nosession'] = (stats.closes['reject-nosession'] || 0) + 1; return cb(false, 401, 'No session'); }
     const ip = clientIp(info.req);
     if ((ipConns.get(ip) || 0) >= MAX_CONN_PER_IP) { stats.closes['reject-ip-limit'] = (stats.closes['reject-ip-limit'] || 0) + 1; return cb(false, 429, 'Too many connections'); }
     cb(true);
@@ -452,9 +460,19 @@ function cleanState(m, info, room, id) {
   if (!bt) { if (room.boat[0] === id) room.boat[0] = null; if (room.boat[1] === id) room.boat[1] = null; }
   o.cr = cr; o.bt = bt;
   if (Array.isArray(m.pa)) o.pa = m.pa.slice(0, 30).map((x) => str(x, 40));
-  if (Array.isArray(m.pays)) o.pays = m.pays.slice(0, 6).filter(isObj).map((p) => ({ id: str(p.id, 40), to: str(p.to, 80), amt: num(p.amt, 0, 1e12, 0), from: str(p.from, 14), t: num(p.t, 0, 4e12, 0) }));
+  if (Array.isArray(m.pays)) o.pays = m.pays.slice(0, 6).filter(isObj).filter((p) => { if (+p.amt > PAY_MAX) { logLine('violations.log', { kind: 'pay-over-cap', route: 'ws:pays', ip: info.ip || null, sid: String(id).slice(0, 8), amt: +p.amt || null }); return false; } return true; }).map((p) => ({ id: str(p.id, 40), to: str(p.to, 80), amt: num(p.amt, 0, PAY_MAX, 0), from: str(p.from, 14), t: num(p.t, 0, 4e12, 0) }));
   // objek sekali-pakai / sinkron: dibatasi ukuran, kunci prototype dibuang
-  const lim = (v, max) => { if (!isObj(v)) return undefined; let js; try { js = JSON.stringify(v); } catch { return undefined; } if (js.length > max) return undefined; const c = JSON.parse(js); delete c.__proto__; delete c.constructor; delete c.prototype; return c; };
+  // [audit keamanan] sanitasi REKURSIF: string dibersihkan (tanpa < > & karakter kontrol, maks 120), kunci prototype dibuang di semua kedalaman, angka non-finit -> 0
+  const scrub = (v, d) => {
+    if (typeof v === 'string') return v.replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, 120);
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    if (typeof v === 'boolean' || v === null) return v;
+    if (d > 4) return undefined;
+    if (Array.isArray(v)) return v.map((x) => scrub(x, d + 1));
+    if (isObj(v)) { const o2 = {}; for (const k of Object.keys(v)) { if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue; o2[str(k, 40)] = scrub(v[k], d + 1); } return o2; }
+    return undefined;
+  };
+  const lim = (v, max) => { if (!isObj(v)) return undefined; let js; try { js = JSON.stringify(v); } catch { return undefined; } if (js.length > max) return undefined; return scrub(JSON.parse(js), 0); };
   if (isObj(m.chat)) {
     const c = m.chat, same = info.lastChatId === c.id;
     if (!same && now - (info.lastChatAt || 0) < 700) stats.chatDropped++;                  // anti-spam chat: maks ~1 pesan baru / 0,7 dtk
@@ -471,7 +489,9 @@ function attach(ws, code, id, v2, rk) {
   let info = room.peers.get(id), resumed = false;
   if (!info) {
     if (room.peers.size >= MAX_PEERS) { stats.rejectedJoin++; ws.close(4002, 'Room penuh'); if (!room.peers.size) rooms.delete(code); return null; }
-    info = { ws: null, s: null, v2: false, rk: crypto.randomBytes(12).toString('base64url'), expiry: null, discAt: 0, lastChatId: '', lastChatAt: 0 };
+    let sameIp = 0; for (const p of room.peers.values()) if (p.ip && p.ip === ws._ip) sameIp++;
+    if (sameIp >= MAX_PER_IP_ROOM) { stats.rejectedJoin++; stats.closes['reject-ip-room'] = (stats.closes['reject-ip-room'] || 0) + 1; ws.close(4002, 'Room penuh'); if (!room.peers.size) rooms.delete(code); return null; }
+    info = { ws: null, ip: ws._ip, s: null, v2: false, rk: crypto.randomBytes(12).toString('base64url'), expiry: null, discAt: 0, lastChatId: '', lastChatAt: 0 };
     room.peers.set(id, info);
   } else {
     // sesi sudah ada: hanya pemilik (yang memegang resume-key) boleh mengambil alih — mencegah pembajakan pid
