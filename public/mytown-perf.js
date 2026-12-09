@@ -85,9 +85,14 @@ var P=window.MT_PERF={rec:rec,tier:tier,name:NAME[tier],auto:!pref,info:info,bui
    layers.mask=0 (properti .visible milik game tidak disentuh); kekurangannya diisi lampu kosong berintensitas 0. */
 P.lights=function(T,scene,camera){
  var list=[],known=new Set(),dum={p:[],s:[]},sel={p:[],s:[]},lastSort=-1e9,lastScan=-1e9,scans=0,cp=new T.Vector3(),lp=new T.Vector3(),dummies=new Set();
+ /* Lampu baru langsung disembunyikan dari shader begitu di-add (layers.mask=0). Tanpa ini lampu yang dibuat setelah pemindaian terakhir ikut terhitung
+    (jumlah lampu berubah -> SEMUA shader dikompilasi ulang -> freeze), sampai pemindaian berikutnya (hingga 1 detik) menemukannya. Lampu pilihan anggaran diaktifkan lagi oleh apply(). */
+ var proto=T.Object3D&&T.Object3D.prototype;
+ if(proto&&!proto.add.__mt){var add0=proto.add,hooked=function(){for(var i=0;i<arguments.length;i++){var a=arguments[i];if(a&&(a.isPointLight||a.isSpotLight)&&!a.__mtDummy)a.layers.mask=0}return add0.apply(this,arguments)};hooked.__mt=1;proto.add=hooked}
+ var started=false;
  function scan(){scene.traverse(function(o){if((o.isPointLight||o.isSpotLight)&&!known.has(o)&&!dummies.has(o)){known.add(o);list.push(o);o.layers.mask=0}})}
  function effective(l){var o=l;while(o){if(!o.visible)return false;if(o===scene)return true;o=o.parent}return false}
- function dummy(k,i){var a=dum[k];while(a.length<=i){var l=k==='p'?new T.PointLight(0x000000,0,1):new T.SpotLight(0x000000,0,1);dummies.add(l);scene.add(l);a.push(l)}return a[i]}
+ function dummy(k,i){var a=dum[k];while(a.length<=i){var l=k==='p'?new T.PointLight(0x000000,0,1):new T.SpotLight(0x000000,0,1);l.__mtDummy=true;dummies.add(l);scene.add(l);a.push(l)}return a[i]}
  function pick(k,cap){
   var c=[];
   for(var i=0;i<list.length;i++){var l=list[i];if((k==='p')!==!!l.isPointLight)continue;l.layers.mask=0;if(!effective(l))continue;
@@ -101,8 +106,9 @@ P.lights=function(T,scene,camera){
   for(i=0;i<total;i++){var d=dummy(k,i);d.visible=i<need}}
  return{
   resort:function(){lastSort=-1e9;lastScan=-1e9},
+  ensure:function(){if(!started)this.update(performance.now())}, /* dipanggil sebelum compile/render pertama agar jumlah lampu shader sudah tetap */
   update:function(now){
-   var c=P.cfg(),caps=this.caps||c;
+   started=true;var c=P.cfg(),caps=this.caps||c;
    if(now-lastScan>(scans<8?1000:4000)){lastScan=now;scans++;scan()}
    if(now-lastSort>250){lastSort=now;camera.getWorldPosition(cp);pick('p',caps.points);pick('s',caps.spots)}
    apply('p',caps.points);apply('s',caps.spots)},
@@ -144,6 +150,10 @@ P.attach=function(o){
  function caps(){L.caps=lim}
  caps();
  P.onChange(function(){R.setPixelRatio(P.ratio());shadows();caps();L.resort();if(o.resize)o.resize()});
+ /* game memanggil R.compile (preload shader) dan R.render langsung, sebelum PERF3.render pertama -> dulu 19 shader dikompilasi dengan 36 lampu lalu dibuang. */
+ var rc0=R.compile,rr0=R.render;
+ R.compile=function(sc,cm){if(sc===S)L.ensure();return rc0.call(this,sc,cm)};
+ R.render=function(sc,cm){if(sc===S)L.ensure();return rr0.call(this,sc,cm)};
  return{
   lights:L,
   /* render dengan jarak pandang sesuai profil. Nilai fog milik game dipulihkan setelah render, jadi efek cuaca/ruangan tidak berubah. */

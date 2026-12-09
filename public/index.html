@@ -174,6 +174,9 @@ body.playing #chatBox{display:flex}
 #settingsPanel .sound-setting{display:flex;flex-direction:row;align-items:center;gap:8px}
 #settingsPanel .sw{width:26px;height:26px}
 #menuActions{display:flex;flex-direction:column;gap:9px}
+#mtCopy{margin:4px 0 0;font:12px/1.4 sans-serif;letter-spacing:.08em;color:#9fb3c8;opacity:.75;text-align:center;user-select:none;-webkit-user-select:none}
+#mtCopy a{color:inherit;text-decoration:none;cursor:pointer;background:none;border:0;padding:0}
+#mtCopy a:hover,#mtCopy a:focus-visible{color:#d6b66f;text-decoration:underline;outline:none}
 #settingsPanel .settingsFields{display:flex;flex-direction:column;gap:9px}
 body.playing #money{display:block}
 body:not(.playing) #hudLeft,body:not(.playing) #hudRight,body:not(.playing) .t,body:not(.playing) #joyIdle,body:not(.playing) #joyBase,
@@ -660,6 +663,7 @@ html:not(.touch) body.playing #hudRight > #inventoryTools{display:none!important
     <b>Mobil</b>: W/S gas & rem · A/D belok · 1/2/3 lampu · 4 radio<br>
     <b>Chat & arena</b>: Enter buka chat · Arena: klik menembak · klik kanan membidik · 1–6 senjata · R isi ulang · Esc keluar
   </div>
+  <div id="mtCopy"><a href="https://alifhmiysf.github.io/portofolios/" target="_blank" rel="noopener noreferrer">© 2026 Ali Fahmi Yusuf</a></div>
 </div>
 
 <div id="boot" role="status" aria-live="polite" data-intro="1">MEMUAT DUNIA…<i></i></div>
@@ -868,6 +872,8 @@ const floorY=(x,z,y)=>{const s=deckAt(x,z,y);if(s>=0)return s;if(y!==undefined&&
  for(const hill of mountainSlopes){if((x-hill.x)*(x-hill.x)+(z-hill.z)*(z-hill.z)>=hill.r*hill.r*1.32)continue;const r=Math.hypot(x-hill.x,z-hill.z),a=Math.atan2(z-hill.z,x-hill.x),ridge=1+.075*Math.sin(3*a+.4)+.045*Math.sin(7*a+1.1)+.025*Math.cos(11*a),edge=hill.r*ridge,cap=hill.summitRadius*ridge;if(r<edge){const t=clamp((r-cap)/(edge-cap),0,1);h=Math.max(h,hill.base+hill.height*(1-t))}}
  if(woodBridge&&woodBridge.on&&Math.abs(x-woodBridge.x)<=woodBridge.halfWidth&&z>=woodBridge.z0&&z<=woodBridge.z1)return woodBridge.y0+.06+(z-woodBridge.z0)*woodBridge.slope;
  return h};
+/* area beratap rumah pemain (rumah x29-47 & garasi x20-29, z259-273): hujan/salju tidak boleh jatuh di bawah atap */
+function wxSheltered(x,y,z){return z>258.6&&z<273.4&&((x>28.7&&x<47.4&&y<13.4)||(x>20&&x<=28.7&&y<4.6))}
 const SWIM={on:false,depth:0,vy:0,vx:0,vz:0,phase:0,lean:0};
 function swimWaterInfo(x,z,y){if(window.__BASEIN&&window.__BASEIN(x,z,y))return null; /* markas bawah tanah: bukan air */
 {const Q=window.__POOL;if(Q&&x>Q.x0&&x<Q.x1&&z>Q.z0&&z<Q.z1&&y>Q.D-2.2&&y<Q.D+4){const ground=floorY(x,z,y);return{ground,depth:Q.S-ground,surface:Q.S}}}
@@ -928,6 +934,10 @@ const snowMeshes=[];
 let activeSnow=false;
 const snowGround=mesh(new THREE.PlaneGeometry(SZ,SZ),new THREE.MeshLambertMaterial({color:0xeaf3ff,transparent:true,opacity:.48,depthWrite:false}),C0,.126,C0);
 snowGround.rotation.x=-Math.PI/2;snowGround.visible=false;snowGround.renderOrder=2;
+/* lapisan salju tidak digambar di dalam rumah & garasi pemain (dulu menutupi lantai interior) */
+snowGround.material.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSgW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvSgW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSgW;').replace('void main() {','void main() {\n if(vSgW.x>20.0&&vSgW.x<47.4&&vSgW.z>258.6&&vSgW.z<273.4)discard;')};
+snowGround.material.customProgramCacheKey=()=>'mtSnowGroundHouse';
 {const cm=mat('#cfc9bb'),L=SZ+16+3.2;
  mesh(new THREE.BoxGeometry(L,.22,1.6),cm,C0,.02,-8.8).receiveShadow=true;
  mesh(new THREE.BoxGeometry(L,.22,1.6),cm,C0,.02,SZ+8.8).receiveShadow=true;
@@ -1290,6 +1300,15 @@ function updateCoastalSwim(dt,fw,rt){
  const dx=SWIM.vx*dt,dz=SWIM.vz*dt,n=Math.min(16,Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.28)));
  for(let i=0;i<n;i++){pl.x+=dx/n;pl.z+=dz/n;if(n>1)push(pl,.45,false,true)}
  push(pl,.45,false,true);pushRailTrain(pl,.45);pushPeds(pl,.45);
+ {const Q=window.__POOL; /* kolam dek: dinding kolam tidak punya collider => perenang menembus ke bawah dek. Kurung di dalam kolam; naik ke dek lewat tepi (Spasi). */
+  if(Q&&pl.y<Q.D-.1&&pl.x>Q.x0-.7&&pl.x<Q.x1+.7&&pl.z>Q.z0-.7&&pl.z<Q.z1+.7){
+   const m=.42,nx=Math.min(Math.max(pl.x,Q.x0+m),Q.x1-m),nz=Math.min(Math.max(pl.z,Q.z0+m),Q.z1-m),hx2=nx!==pl.x,hz2=nz!==pl.z;
+   if(hx2||hz2){
+    if(K.Space&&SWIM.depth<.75){ /* naik ke tepi kolam */
+     pl.x=hx2?(pl.x<(Q.x0+Q.x1)/2?Q.x0-.55:Q.x1+.55):pl.x;pl.z=hz2?(pl.z<(Q.z0+Q.z1)/2?Q.z0-.55:Q.z1+.55):pl.z;
+     pl.y=Q.D+.02;pl.vy=0;SWIM.block=.9;endCoastalSwimPose();pl.g.position.set(pl.x,pl.y,pl.z);walk(pl.g,pl.t,0,false);sendNow();return true}
+    pl.x=nx;pl.z=nz;if(hx2)SWIM.vx=0;if(hz2)SWIM.vz=0;
+    const tn=performance.now();if(!(SWIM.hintT>tn-6000)){SWIM.hintT=tn;toast('🪜 Tahan Spasi di tepi kolam (dekat permukaan) untuk naik')}}}}
  info=swimWaterInfo(pl.x,pl.z,pl.y);
  if(!info||info.depth<.55){
   SWIM.on=false;SWIM.vx=SWIM.vz=SWIM.vy=0;
@@ -3634,9 +3653,26 @@ function buildHomeExt(){
   for(const z of[264.2,268.2])for(const x of[16.8,19.8,27.2,30.2])desk(x,z);
   screen(6.4,2.4,23.5,BY+2.2,271.78,Math.PI,SM.mA);bx(6.6,2.6,.06,bezel,23.5,BY+2.2,271.82,false);
   sign('PROGRAMMER LAB',3.4,.5,23.5,BY+3.45,271.8,Math.PI,'#38ff7a','#06180c','sudo make coffee');
-  // papan tulis (west)
-  const wb=cvs(256,160,(c,W,H)=>{c.fillStyle='#f4f6f4';c.fillRect(0,0,W,H);c.strokeStyle='#2a6fd6';c.lineWidth=3;c.strokeRect(20,20,60,34);c.strokeRect(100,20,60,34);c.strokeRect(180,20,60,34);c.beginPath();c.moveTo(80,37);c.lineTo(100,37);c.moveTo(160,37);c.lineTo(180,37);c.stroke();c.fillStyle='#1b7a3a';c.font='13px monospace';c.fillText('API',36,42);c.fillText('DB',120,42);c.fillText('UI',200,42);c.fillStyle='#c0392b';for(let i=0;i<5;i++)c.fillText('- TODO item '+(i+1),20,90+i*16)});
-  {const p=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2),BM({map:wb}));p.position.set(14.23,BY+1.9,266.5);p.rotation.y=Math.PI/2;S.add(p);bx(3.4,2.2,.05,mt2,14.2,BY+1.9,266.5,false)}
+  // papan tulis (west): flowchart sederhana + watermark. Penahan papan dulu tertukar sumbu (3,4 m ke arah X) sehingga menjadi sekat abu-abu di depan papan; kini tipis menempel di dinding.
+  const wb=cvs(512,320,(c,W,H)=>{c.fillStyle='#f6f8f6';c.fillRect(0,0,W,H);c.strokeStyle='#c4ccc8';c.lineWidth=6;c.strokeRect(3,3,W-6,H-6);
+   c.fillStyle='#1b2a3a';c.font='bold 22px sans-serif';c.textAlign='left';c.fillText('ALUR PROGRAM',24,40);
+   c.strokeStyle='#1b2a3a';c.lineWidth=2.5;
+   const arr=(x0,y0,x1,y1)=>{c.strokeStyle='#33414f';c.fillStyle='#33414f';c.lineWidth=2.5;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();const a=Math.atan2(y1-y0,x1-x0);c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-10*Math.cos(a-.45),y1-10*Math.sin(a-.45));c.lineTo(x1-10*Math.cos(a+.45),y1-10*Math.sin(a+.45));c.closePath();c.fill()};
+   const rr=(x,y,w,h,r,fill,stroke,txt)=>{c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.lineWidth=3;c.stroke();c.fillStyle='#1b2a3a';c.font='bold 17px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,x+w/2,y+h/2+1)};
+   rr(22,118,92,56,26,'#d6f5df','#1b7a3a','MULAI');
+   arr(114,146,150,146);
+   rr(150,118,100,56,6,'#dbe8ff','#2a6fd6','INPUT');
+   arr(250,146,284,146);
+   c.beginPath();c.moveTo(336,102);c.lineTo(388,146);c.lineTo(336,190);c.lineTo(284,146);c.closePath();c.fillStyle='#fff2cc';c.fill();c.strokeStyle='#c98a00';c.lineWidth=3;c.stroke();c.fillStyle='#1b2a3a';c.font='bold 16px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('VALID?',336,147);
+   arr(388,146,420,146);rr(420,118,82,56,26,'#d6f5df','#1b7a3a','SELESAI');
+   c.fillStyle='#1b7a3a';c.font='bold 14px sans-serif';c.fillText('YA',404,130);
+   arr(336,190,336,232);rr(286,232,100,46,6,'#ffe0dc','#c0392b','PERBAIKI');
+   c.fillStyle='#c0392b';c.font='bold 14px sans-serif';c.textAlign='left';c.fillText('TIDAK',346,214);
+   c.strokeStyle='#33414f';c.lineWidth=2.5;c.beginPath();c.moveTo(286,255);c.lineTo(200,255);c.stroke();arr(200,255,200,176);
+   // watermark: diagonal samar di tengah + tanda tangan kecil di pojok
+   c.save();c.translate(W/2,H/2+6);c.rotate(-.28);c.fillStyle='rgba(20,30,40,.09)';c.font='bold 54px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Ali Fahmi Yusuf',0,0);c.restore();
+   c.fillStyle='rgba(27,42,58,.6)';c.font='italic bold 16px sans-serif';c.textAlign='right';c.textBaseline='alphabetic';c.fillText('© Ali Fahmi Yusuf',W-18,H-14)});
+  {const p=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2),BM({map:wb,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));p.position.set(14.29,BY+1.9,266.5);p.rotation.y=Math.PI/2;S.add(p);bx(.05,2.2,3.4,mt2,14.25,BY+1.9,266.5,false)}
   // pojok kopi + sofa
   bx(1.4,.9,.6,mat('#cfd3d8','#101214'),32.3,BY+.45,263.5);col(32.3,263.5,.7,1.4,BY-.1,BY+.95);bx(.3,.4,.3,bezel,32.3,BY+1.1,263.5,false);
   bx(.9,.9,2.2,mat('#7a3b3b','#140808'),31.8,BY+.45,269.5);bx(.3,1.2,2.2,mat('#7a3b3b','#140808'),32.3,BY+.8,269.5);col(32.05,269.5,.9,2.2,BY-.1,BY+.9);
@@ -8073,12 +8109,13 @@ function update(dt,now){
  updSpeedo(car,dt,fw);GA.update(dt,car,fw);homeSleepTick();try{homeDoorsTick(dt)}catch(e){}try{homeExtTick(dt)}catch(e){console.warn('homeExt',e)}gcamUpdate(dt);try{appUpdate(dt)}catch(e){if(++APP.err>5)APP.dead=true;console.warn('[Horor]',e)}octUpdate(dt);ghostUpdate(dt);updateTreasureBridge(dt);
  const ax=pl.x,az=pl.z,hx=car?car.position.x:pl.x,hz=car?car.position.z:pl.z;
 
+ const wxNear=Math.abs(hx-34)<100&&Math.abs(hz-266)<100;
  if(rainPoints.visible){rainPoints.position.set(hx,0,hz);const arr=rainGeo.attributes.position.array;
-  for(let i=0;i<rainCount;i++){arr[i*3+1]-=48*dt;arr[i*3]-=5*dt;if(arr[i*3+1]<0){arr[i*3+1]=rnd(35,45);arr[i*3]=rnd(-70,70);arr[i*3+2]=rnd(-70,70)}}
+  for(let i=0;i<rainCount;i++){arr[i*3+1]-=48*dt;arr[i*3]-=5*dt;if(arr[i*3+1]<0||(wxNear&&wxSheltered(hx+arr[i*3],arr[i*3+1],hz+arr[i*3+2]))){arr[i*3+1]=rnd(35,45);arr[i*3]=rnd(-70,70);arr[i*3+2]=rnd(-70,70)}}
   rainGeo.attributes.position.needsUpdate=true}
  if(snowPoints.visible){snowPoints.position.set(hx,0,hz);const arr=snowGeo.attributes.position.array;
   for(let i=0;i<snowCount;i++){arr[i*3+1]-=(3.5+(i%5)*.45)*dt;arr[i*3]+=(.8+Math.sin(now*.0003+i)*.45)*dt;arr[i*3+2]+=Math.cos(now*.0002+i)*.2*dt;
-   if(arr[i*3+1]<0){arr[i*3+1]=rnd(32,46);arr[i*3]=rnd(-55,55);arr[i*3+2]=rnd(-55,55)}}
+   if(arr[i*3+1]<0||(wxNear&&wxSheltered(hx+arr[i*3],arr[i*3+1],hz+arr[i*3+2]))){arr[i*3+1]=rnd(32,46);arr[i*3]=rnd(-55,55);arr[i*3+2]=rnd(-55,55)}}
   snowGeo.attributes.position.needsUpdate=true}
  if(!activeSnow){for(const f of snowFootprints){f.life=0;f.mesh.visible=false}}
  else{
@@ -12734,6 +12771,11 @@ function rumah(F){const{A,W,D,k}=F,hw=W/2,hd=D/2;
 function kantor(F){const{A,W,D,k,I}=F,hw=W/2,hd=D/2;
  const glassBox=(w,h,d,x,y,z)=>{const g=A(w,h,d,x,y,z,'#bfe3ff',true);g.material=uGlassMat('#bfe3ff',.28);return g};
  const board=(x,y,z,dir,f,txt)=>{plane(F,labelTex(txt,'#f6f6f2','#2a2a2e',512,256,34),2.6,1.3,x,y,z,dir,f)};
+ /* kaca non-solid (tidak punya collider) + pintu kaca terbuka sebagian di celah dinding kaca ruang rapat */
+ const gpane=(w,h,d,x,y,z)=>{const g=A(w,h,d,x,y,z,'#bfe3ff',false);g.material=uGlassMat('#bfe3ff',.28);return g};
+ const glassDoorN=(xa,xb,zw,hinge)=>{const w=xb-xa,fr='#5c6670';A(.06,2.3,.1,xa,0,zw,fr,false);A(.06,2.3,.1,xb,0,zw,fr,false);A(w+.06,.07,.1,(xa+xb)/2,2.3,zw,fr,false);gpane(w,.3,.08,(xa+xb)/2,2.37,zw);
+  const L=w-.06,th=Math.PI/3,lf=gpane(.05,2.2,L,xa+.03+Math.cos(th)*L/2,0,zw+Math.sin(th)*L/2);lf.rotation.y=Math.PI/2-th;
+  const hd2=A(.03,.2,.03,xa+.03+Math.cos(th)*L*.9,.95,zw+Math.sin(th)*L*.9,'#cfd6dc',false);hd2.rotation.y=Math.PI/2-th};
  if(k===0){
   A(W-.8,.03,D-.8,0,0,0,'#8d949a');A(2.6,.035,D-.8,0,0,0,'#8a96a0');
   // resepsionis
@@ -12753,7 +12795,7 @@ function kantor(F){const{A,W,D,k,I}=F,hw=W/2,hd=D/2;
   A(W-.8,.03,D-.8,0,0,0,'#5c6670');
   for(const x of[-W*.27,W*.27])for(let z=-hd+4.4;z<hd-(x>0?8.0:3.85);z+=5.0){desk(F,x,z,-1,'#d8cdb4');desk(F,x,z+2.0,1,'#d8cdb4');A(1.7,.95,.05,x,0,z+1.0,'#6f98b0',true);A(1.74,.05,.09,x,.95,z+1.0,'#cfd6dc')}
   // ruang rapat kaca (kanan-depan)
-  const mx=hw-3.1,mz=hd-3.1;glassBox(.08,2.6,5,mx-2.5,0,mz);glassBox(5,2.6,.08,mx,0,mz-2.5);A(3.2,.1,1.5,mx,.74,mz,'#8a6a4a',true);A(.3,.7,.3,mx,0,mz,'#4a3426');for(const dx of[-1.1,0,1.1]){chair(F,mx+dx,mz-1.2,1);chair(F,mx+dx,mz+1.2,-1)}plane(F,labelTex('RAPAT','#0d1a22','#9fd8ff',256,96,40),1,.4,mx-2.4,2.3,mz+.0,'x',1);board(mx,1.6,hd-.45,'z',-1,'AGENDA\n1. Target Q4\n2. Anggaran');
+  const mx=hw-3.1,mz=hd-3.1;glassBox(.08,2.6,5,mx-2.5,0,mz);{const g0=mx-2.46,g1=mx-1.46;glassBox(mx+2.5-g1,2.6,.08,(g1+mx+2.5)/2,0,mz-2.5);glassDoorN(g0,g1,mz-2.5)}A(3.2,.1,1.5,mx,.74,mz,'#8a6a4a',true);A(.3,.7,.3,mx,0,mz,'#4a3426');for(const dx of[-1.1,0,1.1]){chair(F,mx+dx,mz-1.2,1);chair(F,mx+dx,mz+1.2,-1)}plane(F,labelTex('RAPAT','#0d1a22','#9fd8ff',256,96,40),1,.4,mx-2.4,2.3,mz+.0,'x',1);board(mx,1.6,hd-.45,'z',-1,'AGENDA\n1. Target Q4\n2. Anggaran');
   // pantry
   counterRow(F,-hw+.6,hd-3.4,4.4,'z','#e8e2d4');A(.4,.8,4.4,-hw+.45,1.7,hd-3.4,'#d9cdb6',true);A(.8,1.9,.8,-hw+.8,0,hd-6.3,'#cfd6dc',true);table(F,-hw+3.2,hd-2.4,1.2,1.2,'#d8d2c4');chair(F,-hw+2.2,hd-2.4,-1);chair(F,-hw+4.2,hd-2.4,1);
   // printer, lemari arsip
@@ -12767,7 +12809,7 @@ function kantor(F){const{A,W,D,k,I}=F,hw=W/2,hd=D/2;
   shelfU(F,-W*.2-3.2,-hd+.5,3.2,'x',2.6,1,true);painting(F,-W*.2+2.4,1.4,-hd+.44,1.6,1.1,'z',1,9);
   A(.7,.9,.5,-hw+.7,0,hd-2.4,'#3a2416',true);A(.4,.5,.4,-hw+.7,.95,hd-2.4,'#d4a83a');lampF(F,-hw+1.2,-hd+7.6);
   // ruang dewan
-  const bx=W*.2,bz=hd-4.2;glassBox(.08,2.6,7,bx-3.6,0,bz);glassBox(7.2,2.6,.08,bx,0,bz-3.5);A(5.6,.12,1.6,bx,.76,bz,'#3a2416',true);A(.5,.74,.5,bx-1.6,0,bz,'#2a1810');A(.5,.74,.5,bx+1.6,0,bz,'#2a1810');
+  const bx=W*.2,bz=hd-4.2;glassBox(.08,2.6,7,bx-3.6,0,bz);{const g0=bx-3.56,g1=bx-2.56;glassBox(bx+3.6-g1,2.6,.08,(g1+bx+3.6)/2,0,bz-3.5);glassDoorN(g0,g1,bz-3.5)}A(5.6,.12,1.6,bx,.76,bz,'#3a2416',true);A(.5,.74,.5,bx-1.6,0,bz,'#2a1810');A(.5,.74,.5,bx+1.6,0,bz,'#2a1810');
   for(let i=0;i<5;i++){const x=bx-2.2+i*1.1;chair(F,x,bz-1.2,1);chair(F,x,bz+1.2,-1)}plane(F,labelTex('PRESENTASI\nLaporan Tahunan','#14202a','#f0e6c8',512,256,50),3,1.5,bx,1.5,hd-.46,'z',-1);
   A(1.2,.1,.8,bx,1.85,bz,'#2a2f38',false);
   // ruang server
