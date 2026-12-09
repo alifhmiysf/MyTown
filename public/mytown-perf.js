@@ -1,11 +1,11 @@
 /* MyTown — profil grafis + utilitas performa bersama (Three.js r128).
-   Dimuat SEBELUM script game. Tier: 0 = Tinggi, 1 = Sedang, 2 = Rendah.
-   Urutan prioritas: ?gfx=low|mid|high|auto  >  tombol "Grafik" (localStorage 'myTownGfx')  >  deteksi otomatis.
+   Dimuat SEBELUM script game. Tier: 0 = Tinggi, 1 = Sedang, 2 = Rendah, 3 = Sangat Rendah (VERY LOW / mode kentang).
+   Urutan prioritas: ?gfx=vlow|low|mid|high|auto  >  tombol "Grafik" (localStorage 'myTownGfx')  >  deteksi otomatis.
    Deteksi otomatis hanya untuk perangkat non-sentuh (laptop/PC); HP tetap memakai optimasi mobile bawaan. */
 (function(){'use strict';
 if(window.MT_PERF)return;
 var cs=document.currentScript,noBtn=!!(cs&&cs.getAttribute('data-btn')==='0'); // data-btn="0": jangan buat tombol melayang (Index4 punya tombolnya sendiri)
-var MAP={high:0,mid:1,low:2},KEYS=['high','mid','low'],NAME=['Tinggi','Sedang','Rendah'],pref=null;
+var MAP={high:0,mid:1,low:2,vlow:3},KEYS=['high','mid','low','vlow'],NAME=['Tinggi','Sedang','Rendah','Sangat Rendah'],pref=null;
 try{var q=new URLSearchParams(location.search).get('gfx');if(q==='auto'){localStorage.removeItem('myTownGfx')}else if(q&&MAP.hasOwnProperty(q)){localStorage.setItem('myTownGfx',q)}}catch(e){}
 try{pref=localStorage.getItem('myTownGfx')}catch(e){}
 if(!MAP.hasOwnProperty(pref))pref=null;
@@ -23,42 +23,51 @@ probe();
 function detect(){
  if(coarse)return 0;
  var gpu=info.gpu,igpu=!info.dgpu&&/Intel|UHD|Iris|HD Graphics|Radeon\(TM\) Graphics|Radeon Graphics|Vega \d+ Graphics|Apple/i.test(gpu);
- if(info.soft||info.mem<=4||info.cores<=2||(igpu&&info.cores<=4))return 2;
+ if(info.soft||info.mem<=2||(igpu&&info.cores<=2))return 3; /* RAM<=2 GB (deviceMemory), renderer perangkat lunak, atau iGPU + 2 core */
+ if(info.mem<=4||info.cores<=2||(igpu&&info.cores<=4))return 2;
  if(igpu||info.cores<=4||(!gpu&&info.mem<=8))return 1;
  return 0}
 
 /* Tabel profil (desktop). pr = batas pixel ratio, min = batas bawah resolusi adaptif, draw = pengali jarak pandang,
    points/spots = jumlah lampu aktif tetap, tiny/shadow = jarak (m) detail kecil & bayangan karakter, low = FPS pemicu turun resolusi. */
 var DESK=[
- {pr:2,  min:1,   shadow:2048,soft:true, draw:1.2, points:14,spots:4,tiny:45,charShadow:60,low:34},
- {pr:1.5,min:.85, shadow:2048,soft:true, draw:1,   points:8, spots:4,tiny:28,charShadow:34,low:40},
- {pr:1,  min:.75, shadow:1024,soft:false,draw:.85, points:5, spots:2,tiny:16,charShadow:20,low:45}];
+ {pr:2,  min:1,   shadow:2048,soft:true, draw:1.2, points:14,spots:4,tiny:45,charShadow:60,low:34,up:56},
+ {pr:1.5,min:.85, shadow:2048,soft:true, draw:1,   points:8, spots:4,tiny:28,charShadow:34,low:40,up:56},
+ {pr:1,  min:.75, shadow:1024,soft:false,draw:.85, points:5, spots:2,tiny:16,charShadow:20,low:45,up:56},
+ /* VERY LOW: tanpa bayangan dinamis (shadow:0 = peta bayangan tidak dibuat sama sekali), resolusi dasar 1x dengan lantai adaptif .7,
+    antialias bawaan (MSAA) tetap dipertahankan karena tanpa render-target/pass tambahan, 3 PointLight + 1 SpotLight, jarak pandang x.62 */
+ {pr:1,  min:.7,  shadow:0,   soft:false,draw:.62, points:3, spots:1,tiny:10,charShadow:0, low:32,up:50}];
 var CACHE=[];
 var dpr=function(){return window.devicePixelRatio||1};
 var rec=detect(),tier=pref?MAP[pref]:1; // Tahap E: bawaan = MEDIUM; hasil deteksi hanya menjadi REKOMENDASI (P.rec), tidak memaksa
-var A={acc:0,n:0,step:0,hold:0,good:0,bad:0,warm:0,ups:0};
+var A={acc:0,n:0,step:0,hold:0,good:0,bad:0,warm:0,ups:0},adaptOn=true;
+try{adaptOn=localStorage.getItem('myTownAdapt')!=='0'}catch(e){}
 var SCALE=[1,.9,.8,.7];
 var subs=[],buildTier=tier;
-var P=window.MT_PERF={rec:rec,tier:tier,name:NAME[tier],auto:!pref,info:info,buildTier:buildTier,
+var P=window.MT_PERF={rec:rec,tier:tier,name:NAME[tier],auto:!pref,info:info,buildTier:buildTier,adaptOn:adaptOn,
  /* antialias ditetapkan saat renderer dibuat: aktif di semua profil desktop (termasuk Rendah) agar tepi tidak bergerigi */
  aa:!coarse&&!info.soft,
  cfg:function(t){ /* di-cache: dipanggil tiap frame, jadi tidak boleh membuat objek baru */
   var i=t==null?P.tier:t;if(CACHE[i])return CACHE[i];var c=Object.assign({},DESK[i]);
   if(i===0&&info.maxTex>=8192)c.shadow=3072; /* HIGH: bayangan 3072 bila GPU mendukung tekstur >=8192 (sebelumnya hanya GPU diskrit; HIGH & MEDIUM sama-sama 2048 di iGPU) */
-  if(coarse){c.pr=1.5;c.min=1;c.shadow=1024;c.soft=true;c.draw=1}
+  if(coarse&&i<3){c.pr=1.5;c.min=1;c.shadow=1024;c.soft=true;c.draw=1}
   return CACHE[i]=c},
  ratio:function(){var c=P.cfg(),base=Math.min(dpr(),c.pr),floor=Math.min(base,c.min);return Math.max(floor,base*SCALE[A.step])},
  get step(){return A.step},
  resetAdapt:function(){A.acc=A.n=A.step=A.hold=A.good=A.bad=A.warm=A.ups=0},
+ scale:function(){return P.adaptOn?SCALE[A.step]:1}, /* pengali resolusi adaptif saat ini (1 = penuh) */
+ /* kontrol eksplisit: pengguna dapat mematikan resolusi adaptif; resolusi kembali penuh dan profil TIDAK pernah diubah otomatis */
+ setAdapt:function(on){on=!!on;try{if(on)localStorage.removeItem('myTownAdapt');else localStorage.setItem('myTownAdapt','0')}catch(e){}
+  P.adaptOn=on;P.resetAdapt();for(var i=0;i<subs.length;i++){try{subs[i](P)}catch(e){console.warn('[MyTown] gagal menerapkan resolusi',e)}}label()},
  /* resolusi adaptif: turun hanya bila DUA jendela berturut-turut lambat, naik setelah tiga jendela lancar + masa tahan (anti kedip) */
  adapt:function(R,dt,rs){
   var now=performance.now();
   if(!A.warm)A.warm=now+5000;
-  if(now<A.warm||document.hidden){A.acc=A.n=0;return}
+  if(!P.adaptOn||now<A.warm||document.hidden){A.acc=A.n=0;return}
   A.acc+=dt;A.n++;if(A.acc<2)return;
   var f=A.n/A.acc;A.acc=A.n=0;var s=A.step,low=P.cfg().low;
   if(f<low){A.good=0;if(++A.bad>=2&&s<SCALE.length-1){s++;A.bad=0;A.ups++;A.hold=now+30000*Math.min(8,A.ups)}}
-  else if(f>56){A.bad=0;if(s>0&&now>A.hold&&++A.good>=3){s--;A.good=0}}
+  else if(f>(P.cfg().up||56)){A.bad=0;if(s>0&&now>A.hold&&++A.good>=3){s--;A.good=0}}
   else{A.bad=0;A.good=0}
   if(s!==A.step){var before=P.ratio();A.step=s;var r=P.ratio();if(Math.abs(r-before)>.001){R.setPixelRatio(r);if(rs)rs()}}},
  /* ganti profil langsung tanpa muat ulang. mode: 'auto'|'low'|'mid'|'high' */
@@ -119,9 +128,14 @@ P.charLod=function(g,dist){
 P.attach=function(o){
  var T=o.THREE,R=o.renderer,S=o.scene,C=o.camera,sun=o.sun,L=P.lights(T,S,C);
  function shadows(){
-  var c=P.cfg(),type=c.soft?T.PCFSoftShadowMap:T.PCFShadowMap;
-  if(sun.shadow.mapSize.width!==c.shadow){sun.shadow.mapSize.set(c.shadow,c.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
-  if(R.shadowMap.type!==type){R.shadowMap.type=type;S.traverse(function(x){var m=x.material;if(!m)return;if(Array.isArray(m))m.forEach(function(y){y.needsUpdate=true});else m.needsUpdate=true})}
+  var c=P.cfg(),type=c.soft?T.PCFSoftShadowMap:T.PCFShadowMap,on=c.shadow>0,dirty=false;
+  if(R.shadowMap.enabled!==on){R.shadowMap.enabled=on;dirty=true}
+  if(sun.castShadow!==on){sun.castShadow=on;dirty=true}
+  if(on){
+   if(sun.shadow.mapSize.width!==c.shadow){sun.shadow.mapSize.set(c.shadow,c.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
+   if(R.shadowMap.type!==type){R.shadowMap.type=type;dirty=true}
+  }else if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null} /* VERY LOW: bebaskan VRAM peta bayangan */
+  if(dirty)S.traverse(function(x){var m=x.material;if(!m)return;if(Array.isArray(m))m.forEach(function(y){y.needsUpdate=true});else m.needsUpdate=true});
   R.shadowMap.needsUpdate=true}
  R.setPixelRatio(P.ratio());shadows();
  /* HP / GPU dengan uniform terbatas: pakai jumlah lampu yang aman untuk shader */
@@ -147,8 +161,10 @@ P.attach=function(o){
 var PRE=[ /* indeks = tier */
  {k:'high',name:'HIGH',tag:'Kualitas maksimal',desc:'Bayangan paling detail, jarak pandang terjauh, lampu dinamis terbanyak. Untuk GPU diskrit atau laptop gaming.'},
  {k:'mid',name:'MEDIUM',tag:'Seimbang · bawaan',desc:'Keseimbangan kualitas dan kelancaran. Cocok untuk kebanyakan laptop.'},
- {k:'low',name:'LOW',tag:'Performa',desc:'Mengutamakan FPS stabil di laptop spesifikasi rendah. Bayangan lebih ringan dan jarak pandang lebih pendek; bentuk dunia tetap sama.'}];
-function facts(t){var c=P.cfg(t);return 'Bayangan '+c.shadow+'px'+(c.soft?' lembut':' standar')+' · resolusi maks ×'+c.pr+' · jarak pandang ×'+c.draw+' · lampu dinamis '+c.points+'+'+c.spots}
+ {k:'low',name:'LOW',tag:'Performa',desc:'Mengutamakan FPS stabil di laptop spesifikasi rendah. Bayangan lebih ringan dan jarak pandang lebih pendek; bentuk dunia tetap sama.'},
+ {k:'vlow',name:'VERY LOW',tag:'Mode kentang · RAM ≈2 GB',desc:'Paling ringan, untuk laptop jadul RAM 2 GB / GPU terintegrasi lama: tanpa bayangan dinamis, jarak pandang pendek, vegetasi & partikel dijarangkan, lampu dinamis minimum. Semua fitur, kendaraan, NPC penting, dan mekanik tetap ada.'}];
+var SHOW=[3,2,1,0]; /* urutan tampil: VERY LOW, LOW, MEDIUM, HIGH */
+function facts(t){var c=P.cfg(t);return (c.shadow?'Bayangan '+c.shadow+'px'+(c.soft?' lembut':' standar'):'Tanpa bayangan dinamis')+' · resolusi maks ×'+c.pr+' · jarak pandang ×'+c.draw+' · lampu dinamis '+c.points+'+'+c.spots}
 function recText(){return 'Rekomendasi untuk perangkat ini: <b>'+PRE[P.rec].name+'</b> (hanya saran, tidak diubah otomatis)'}
 var pickers=[],btns=[],modal=null,mOpen=false,styled=false;
 function css(){if(styled)return;styled=true;var s=document.createElement('style');s.id='mtgCss';
@@ -160,17 +176,22 @@ function css(){if(styled)return;styled=true;var s=document.createElement('style'
  +'.mtgCard b{font:800 14px system-ui;letter-spacing:.1em}.mtgCard i{font-style:normal;font-size:11px;color:#f3c75b;margin-left:8px}.mtgCard .rec{float:right;font-size:10px;font-weight:700;color:#1a1405;background:#7ee08a;border-radius:8px;padding:1px 7px}'
  +'.mtgCard .d{color:#c3d2e0;margin-top:2px}.mtgCard .f{color:#7f93a7;font-size:11px;margin-top:3px}'
  +'.mtgNote{margin-top:8px;font:12px/1.45 system-ui;color:#9fb2c6}.mtgNote button,#mtgClose{font:700 12px system-ui;padding:5px 11px;border-radius:8px;border:1px solid #ffffff40;background:#ffffff10;color:#fff;cursor:pointer;margin-left:6px}'
+ +'.mtgAd{margin-top:10px;padding:8px 10px;border:1px solid #ffffff22;border-radius:10px;background:#ffffff08;font:12px/1.45 system-ui;color:#c3d2e0}.mtgAd label{display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:700;color:#eaf2fb}.mtgAd .st{color:#9fb2c6;margin-top:3px}'
  +'#mtgClose{margin:12px 0 0;width:100%;padding:9px}';
  document.head.appendChild(s)}
-function makePicker(){css();var el=document.createElement('div'),cards=document.createElement('div'),note=document.createElement('div');cards.className='mtgPick';cards.setAttribute('role','radiogroup');cards.setAttribute('aria-label','Kualitas grafis');note.className='mtgNote';
- for(var t=0;t<3;t++)(function(t){var b=document.createElement('button');b.type='button';b.className='mtgCard';b.setAttribute('role','radio');b.setAttribute('data-t',t);
+function makePicker(){css();var el=document.createElement('div'),cards=document.createElement('div'),note=document.createElement('div'),ad=document.createElement('div');cards.className='mtgPick';cards.setAttribute('role','radiogroup');cards.setAttribute('aria-label','Kualitas grafis');note.className='mtgNote';ad.className='mtgAd';
+ ad.innerHTML='<label><input type="checkbox" class="mtgAdOn"> Resolusi adaptif</label><div class="st"></div>';
+ ad.querySelector('input').addEventListener('change',function(e){e.stopPropagation();P.setAdapt(this.checked)});ad.addEventListener('mousedown',function(e){e.stopPropagation()});
+ for(var si=0;si<SHOW.length;si++)(function(t){var b=document.createElement('button');b.type='button';b.className='mtgCard';b.setAttribute('role','radio');b.setAttribute('data-t',t);
   b.innerHTML='<span class="rec" style="display:none">DISARANKAN</span><b>'+PRE[t].name+'</b><i>'+PRE[t].tag+'</i><div class="d">'+PRE[t].desc+'</div><div class="f">'+facts(t)+'</div>';
-  b.addEventListener('click',function(e){e.stopPropagation();P.set(PRE[t].k);b.blur()});b.addEventListener('mousedown',function(e){e.stopPropagation()});cards.appendChild(b)})(t);
- el.appendChild(cards);el.appendChild(note);pickers.push({el:el,cards:cards,note:note});refreshUI();return el}
+  b.addEventListener('click',function(e){e.stopPropagation();P.set(PRE[t].k);b.blur()});b.addEventListener('mousedown',function(e){e.stopPropagation()});cards.appendChild(b)})(SHOW[si]);
+ el.appendChild(cards);el.appendChild(ad);el.appendChild(note);pickers.push({el:el,cards:cards,note:note,ad:ad});refreshUI();return el}
 function refreshUI(){
  for(var i=0;i<pickers.length;i++){var pk=pickers[i],cs2=pk.cards.children;
-  for(var t=0;t<cs2.length;t++){var on=t===P.tier;cs2[t].className='mtgCard'+(on?' on':'');cs2[t].setAttribute('aria-checked',on?'true':'false');cs2[t].querySelector('.rec').style.display=(t===P.rec)?'inline-block':'none';cs2[t].querySelector('.f').textContent=facts(t)}
-  var stale=P.tier!==P.buildTier;pk.note.innerHTML=recText()+(P.auto?' · belum dipilih: bawaan MEDIUM':'')+'<br>Perubahan langsung diterapkan (resolusi, bayangan, jarak pandang, lampu).'+(stale?' Kepadatan dunia &amp; partikel mengikuti profil ini setelah muat ulang.<button type="button" class="mtgReload">Muat ulang</button>':'');
+  for(var ci=0;ci<cs2.length;ci++){var t=+cs2[ci].getAttribute('data-t'),on=t===P.tier;cs2[ci].className='mtgCard'+(on?' on':'');cs2[ci].setAttribute('aria-checked',on?'true':'false');cs2[ci].querySelector('.rec').style.display=(t===P.rec)?'inline-block':'none';cs2[ci].querySelector('.f').textContent=facts(t)}
+  var chk=pk.ad.querySelector('input'),sc=P.scale();chk.checked=P.adaptOn;
+  pk.ad.querySelector('.st').textContent=P.adaptOn?(sc<1?'Aktif · saat ini resolusi diturunkan ke ×'+sc.toFixed(2)+' karena FPS rendah (profil pilihanmu tidak berubah).':'Aktif · resolusi penuh. Hanya menurunkan resolusi bila FPS rendah terus-menerus; tidak pernah mengganti profil.'):'Mati · resolusi selalu penuh sesuai profil.';
+  var stale=P.tier!==P.buildTier;pk.note.innerHTML=recText()+(P.auto?' · belum dipilih: bawaan MEDIUM':'')+'<br>Perubahan langsung diterapkan (resolusi, bayangan, jarak pandang, lampu).'+(stale?' Kepadatan dunia &amp; partikel (pohon, rumput, partikel) mengikuti profil ini setelah muat ulang.<button type="button" class="mtgReload">Muat ulang</button>':'');
   var rb=pk.note.querySelector('.mtgReload');if(rb)rb.onclick=function(e){e.stopPropagation();location.reload()}}
  for(var j=0;j<btns.length;j++)btns[j].textContent=btns[j].getAttribute('data-pre')+PRE[P.tier].name}
 function label(){refreshUI()}
@@ -202,7 +223,7 @@ function ui(){
  var ar=document.getElementById('awayResume');if(ar&&ar.parentNode)P.addButton(ar.parentNode,document.querySelector('#awayResume ~ [data-mtc]')||ar);
  if(coarse||noBtn||document.getElementById('gfxBtn'))return;
  var b=fbtn=document.createElement('button');b.id='gfxBtn';b.type='button';b.setAttribute('data-pre','⚙ Grafik: ');b.textContent='⚙ Grafik: '+PRE[P.tier].name;btns.push(b);
- b.title='Pengaturan grafis (LOW / MEDIUM / HIGH). Shift+klik: muat ulang halaman.';
+ b.title='Pengaturan grafis (VERY LOW / LOW / MEDIUM / HIGH). Shift+klik: muat ulang halaman.';
  b.style.cssText='position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:25;padding:4px 9px;font:600 11px sans-serif;color:#fff;background:#0b1118b3;border:1px solid #ffffff44;border-radius:12px;opacity:.55;cursor:pointer;pointer-events:auto;white-space:nowrap';
  b.onmouseenter=function(){b.style.opacity=1};b.onmouseleave=function(){b.style.opacity=.55};
  b.addEventListener('click',function(e){e.stopPropagation();if(e.shiftKey){location.reload();return}P.openSettings();b.blur()});

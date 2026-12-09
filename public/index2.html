@@ -65,8 +65,8 @@ window.MyTownSecretProgress=window.MyTownSecretProgress||{add(){return{found:0,t
 if(typeof THREE==='undefined'){document.getElementById('loadMsg').textContent='Gagal memuat three.js dari cdnjs. Periksa koneksi internet lalu muat ulang.';return}
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{let t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t)},adf=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const isMobile=matchMedia('(pointer:coarse)').matches;
-/* MyTown-PERF: tier grafis dari mytown-perf.js (0 Tinggi, 1 Sedang, 2 Rendah). PQ(tinggi, nilaiMobile, rendah) */
-const MTP=window.MT_PERF||{tier:0},PQ=(h,m,l)=>{if(MTP.tier>=2)return l;if(isMobile)return m;if(MTP.tier<1)return h;const v=h+(m-h)*.5;return Number.isInteger(h)&&Number.isInteger(m)?Math.round(v):v};if(isMobile||navigator.maxTouchPoints>0)document.documentElement.classList.add('touch');
+/* MyTown-PERF: tier grafis dari mytown-perf.js (0 Tinggi, 1 Sedang, 2 Rendah, 3 Sangat Rendah). PQ(tinggi, nilaiMobile, rendah, sangatRendah) — arg ke-4 opsional; bila kosong, VERY LOW memakai nilai rendah */
+const MTP=window.MT_PERF||{tier:0},PQ=(h,m,l,x)=>{if(MTP.tier>=3)return x===undefined?l:x;if(MTP.tier>=2)return l;if(isMobile)return m;if(MTP.tier<1)return h;const v=h+(m-h)*.5;return Number.isInteger(h)&&Number.isInteger(m)?Math.round(v):v};if(isMobile||navigator.maxTouchPoints>0)document.documentElement.classList.add('touch');
 // ------------------------------------------------------------------ transfer data (from index.html portal)
 const TKEY='myTownP3Transfer',RKEY='myTownP3Return',HKEY='myTownHell';
 let T=null;try{T=JSON.parse(localStorage.getItem(TKEY)||'null')}catch(e){}
@@ -81,7 +81,7 @@ const G={money:Math.max(0,+T.money||0),hp:100,worldMin:+T.worldMin||480,worldDay
 let soundOn=true;try{soundOn=localStorage.getItem('myTownSound')!=='0'}catch(e){}
 $('money').textContent='Rp '+Math.round(G.money).toLocaleString('id-ID');
 // ------------------------------------------------------------------ renderer / scene
-const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:!!MTP.aa&&!isMobile,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio||1,isMobile?1.5:[2,1.5,1][MTP.tier]));R.shadowMap.enabled=true;
+const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:!!MTP.aa&&!isMobile,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio||1,isMobile?1.5:[2,1.5,1,1][MTP.tier]));R.shadowMap.enabled=true;
 const S=new THREE.Scene(),FOGC=0x240705;S.background=new THREE.Color(0x1a0504);S.fog=new THREE.Fog(FOGC,35,isMobile?480:560);
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.25;
 const C=new THREE.PerspectiveCamera(65,1,.2,2600);S.add(C);
@@ -90,7 +90,7 @@ addEventListener('resize',resize);resize();
 const hemi=new THREE.HemisphereLight(0xc4502c,0x45120a,.55);S.add(hemi);
 const PLL=new THREE.PointLight(0xff5a1a,0,34,2);S.add(PLL); // cahaya lava memantul di pemain
 let ltN=8+Math.random()*12,ltF=0;
-const sun=new THREE.DirectionalLight(0xff8a50,1.05);sun.castShadow=true;const SM=(isMobile?1024:[2048,2048,1024][MTP.tier]);sun.shadow.mapSize.set(SM,SM);Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:520});sun.shadow.bias=-.0008;S.add(sun,sun.target);
+const sun=new THREE.DirectionalLight(0xff8a50,1.05);sun.castShadow=true;const SM=(isMobile?1024:[2048,2048,1024,512][MTP.tier]);sun.shadow.mapSize.set(SM,SM);Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:520});sun.shadow.bias=-.0008;S.add(sun,sun.target);
 const PERF3=MTP.attach?MTP.attach({THREE,renderer:R,scene:S,camera:C,sun,resize}):{render:()=>R.render(S,C)};
 const U={t:{value:0}};
 /* detail permukaan berbasis posisi dunia (tanpa UV): butiran batu, retakan, lapisan strata — menggantikan warna rata ala low-poly */
@@ -105,7 +105,7 @@ const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),u=x-xi,v=y-yi,a=u*u*(3-
 const fbm=(x,y,o)=>{let a=.5,f=1,s=0,n=0;for(let i=0;i<o;i++){s+=a*vn(x*f+i*17.3,y*f-i*9.1);n+=a;a*=.5;f*=2.03}return s/n};
 let _s=90210;const rnd=()=>{_s=(Math.imul(_s,1664525)+1013904223)>>>0;return _s/4294967296},rr=(a,b)=>a+rnd()*(b-a);
 // ------------------------------------------------------------------ world layout
-const LAVA=2,HALFW=800,CS=PQ(5,6,8),NG=Math.round(2*HALFW/CS)+1,RMAX=715;
+const LAVA=2,HALFW=800,CS=PQ(5,6,8,10),NG=Math.round(2*HALFW/CS)+1,RMAX=715;
 const VOL=[{x:-420,z:-380,r:270,h:190},{x:470,z:-300,r:230,h:160},{x:70,z:560,r:210,h:140}];
 const RIV=[[[-330,-250],[-210,-130],[-70,-70],[90,-30],[210,50],[340,40],[470,110]],[[-390,300],[-260,230],[-120,270],[-30,390],[120,440]],[[450,-200],[340,-290],[190,-340],[50,-400],[-90,-470]]];
 const BRG=[{a:[175,-27],b:[125,47],w:5},{a:[-176,202],b:[-204,298],w:5}].map(b=>({...b,l2:(b.b[0]-b.a[0])**2+(b.b[1]-b.a[1])**2}));
@@ -187,11 +187,11 @@ function hellFx(dt,t){horrorUpdate(dt,t);const near=clamp(1-(PL.y-LAVA)/16,0,1);
  ltN-=dt;if(ltN<=0){ltN=rr(9,26);ltF=.55}
  if(ltF>0){ltF-=dt;const f=ltF>.4?1:ltF>.32?.15:ltF>.18?.85:0;hemi.intensity=.55+f*1.4;if(P.sky)P.sky.material.color.setScalar(1+f*.9)}else if(hemi.intensity!==.55){hemi.intensity=.55;if(P.sky)P.sky.material.color.setScalar(1)}}
 function buildParticles(){
- P.embers=pointsSys(PQ(300,160,100),1.4,0,true);P.embV=new Float32Array(P.embers.n*3);for(let i=0;i<P.embers.n;i++)P.embers.pos[i*3+1]=-999;
- P.smoke=pointsSys(PQ(170,90,60),34,0,false);P.smA=new Float32Array(P.smoke.n);for(let i=0;i<P.smoke.n;i++){P.smA[i]=rnd();P.smoke.pos[i*3+1]=-999}
- P.fount=pointsSys(PQ(180,90,60),3.2,0,true);P.fnV=new Float32Array(P.fount.n*3);P.fnL=new Float32Array(P.fount.n);
- P.fire=pointsSys(PQ(640,420,260),8,0,true);P.fiV=new Float32Array(P.fire.n*3);P.fiL=new Float32Array(P.fire.n);P.fiT=new Float32Array(P.fire.n);P.fiI=0;for(let i=0;i<P.fire.n;i++)P.fire.pos[i*3+1]=-999;
- P.mist=pointsSys(PQ(110,70,40),70,0,false);P.mist.m.opacity=.22;P.miD=new Float32Array(P.mist.n*3);for(let i=0;i<P.mist.n;i++)P.mist.pos[i*3+1]=-999}
+ P.embers=pointsSys(PQ(300,160,100,40),1.4,0,true);P.embV=new Float32Array(P.embers.n*3);for(let i=0;i<P.embers.n;i++)P.embers.pos[i*3+1]=-999;
+ P.smoke=pointsSys(PQ(170,90,60,24),34,0,false);P.smA=new Float32Array(P.smoke.n);for(let i=0;i<P.smoke.n;i++){P.smA[i]=rnd();P.smoke.pos[i*3+1]=-999}
+ P.fount=pointsSys(PQ(180,90,60,24),3.2,0,true);P.fnV=new Float32Array(P.fount.n*3);P.fnL=new Float32Array(P.fount.n);
+ P.fire=pointsSys(PQ(640,420,260,110),8,0,true);P.fiV=new Float32Array(P.fire.n*3);P.fiL=new Float32Array(P.fire.n);P.fiT=new Float32Array(P.fire.n);P.fiI=0;for(let i=0;i<P.fire.n;i++)P.fire.pos[i*3+1]=-999;
+ P.mist=pointsSys(PQ(110,70,40,14),70,0,false);P.mist.m.opacity=.22;P.miD=new Float32Array(P.mist.n*3);for(let i=0;i<P.mist.n;i++)P.mist.pos[i*3+1]=-999}
 function updateParticles(dt,t){mistUpdate(dt,t);hellFx(dt,t);
  const e=P.embers,cx=C.position.x,cy=C.position.y,cz=C.position.z;
  for(let i=0;i<e.n;i++){const k=i*3;if(e.pos[k+1]<-900||e.pos[k+1]>cy+60||Math.hypot(e.pos[k]-cx,e.pos[k+2]-cz)>90){e.pos[k]=cx+rr(-80,80);e.pos[k+1]=cy+rr(-20,40);e.pos[k+2]=cz+rr(-80,80);P.embV[k]=rr(-1,2);P.embV[k+1]=rr(2,6);P.embV[k+2]=rr(-1,1)}
@@ -240,7 +240,7 @@ function buildHorror(){
  H.avoid=RUINS.map(r=>[r.x,r.z,26*r.sc+10]);H.avoid.push([CAVE.x,CAVE.z,50],[LAIR.x,LAIR.z,50],[SPAWN.x,SPAWN.z,SPAWN.r+6],...XAV);
  const bone=new THREE.MeshLambertMaterial({color:0x8a826c}),iron=new THREE.MeshLambertMaterial({color:0x1c1512}),glowM=new THREE.MeshBasicMaterial({color:0xff3a10});hellDetail(bone,'tri',0);hellDetail(iron,'tri',0);
  // 1) bangkai makhluk raksasa: tulang punggung, rusuk melengkung, tengkorak bertanduk bermata menyala
- const nCar=PQ(4,3,2),rg=new THREE.TorusGeometry(6,.42,6,16,Math.PI),sg=new THREE.CylinderGeometry(.7,.5,1,7);sg.rotateZ(Math.PI/2);
+ const nCar=PQ(4,3,2,1),rg=new THREE.TorusGeometry(6,.42,6,16,Math.PI),sg=new THREE.CylinderGeometry(.7,.5,1,7);sg.rotateZ(Math.PI/2);
  for(let c=0,tr=0;c<nCar&&tr<250;tr++){const x=rr(-RMAX*.75,RMAX*.75),z=rr(-RMAX*.75,RMAX*.75);if(!hOk(x,z,22))continue;c++;
   const g=new THREE.Group(),gs=rr(1,1.8),gy=groundH(x,z),th=rr(0,6.28);g.position.set(x,gy-.2,z);g.rotation.y=th;g.scale.setScalar(gs);
   const sp=new THREE.Mesh(sg,bone);sp.scale.set(30,1,1);sp.position.set(-3,.7,0);g.add(sp);
@@ -250,7 +250,7 @@ function buildHorror(){
   for(const sd of[-1,1]){const hn=new THREE.Mesh(new THREE.ConeGeometry(.7,5,6),bone);hn.position.set(-16,5.2,sd*1.8);hn.rotation.z=.5;g.add(hn);const ey=new THREE.Mesh(new THREE.SphereGeometry(.6,6,5),glowM);ey.position.set(-22.2,3,sd*1.2);g.add(ey)}
   S.add(g);const wx=x+(-18*Math.cos(th))*gs,wz=z+(18*Math.sin(th))*gs;addOB({x0:wx-4*gs,x1:wx+4*gs,z0:wz-4*gs,z1:wz+4*gs,y1:gy+5})}
  // 2) tiang gantungan + kandang besi berayun berisi tengkorak
- const nCg=PQ(14,9,5),cgG=new THREE.CylinderGeometry(.55,.45,1.5,8,3,true),cgM=new THREE.MeshBasicMaterial({color:0x3a2418,wireframe:true}),pG=new THREE.CylinderGeometry(.14,.2,7.5,6),aG=new THREE.BoxGeometry(3,.18,.18),chG=new THREE.CylinderGeometry(.025,.025,2.4,4),skG2=new THREE.SphereGeometry(.2,8,6);
+ const nCg=PQ(14,9,5,2),cgG=new THREE.CylinderGeometry(.55,.45,1.5,8,3,true),cgM=new THREE.MeshBasicMaterial({color:0x3a2418,wireframe:true}),pG=new THREE.CylinderGeometry(.14,.2,7.5,6),aG=new THREE.BoxGeometry(3,.18,.18),chG=new THREE.CylinderGeometry(.025,.025,2.4,4),skG2=new THREE.SphereGeometry(.2,8,6);
  const cpos=[];RUINS.forEach(r=>{const a=rr(0,6.28),d=rr(10,18)*r.sc;cpos.push([r.x+Math.cos(a)*d,r.z+Math.sin(a)*d])});for(let i=0;i<nCg*8&&cpos.length<nCg;i++){const x=rr(-RMAX*.8,RMAX*.8),z=rr(-RMAX*.8,RMAX*.8);if(hOk(x,z,3))cpos.push([x,z])}
  for(let k=0;k<5;k++){const a=rr(0,6.28),d=rr(SPAWN.r+6,SPAWN.r+30);cpos.push([SPAWN.x+Math.cos(a)*d,SPAWN.z+Math.sin(a)*d])}
  for(const [x,z] of cpos.slice(0,nCg+5)){const gy=groundH(x,z);if(gy<lavaY(x,z)+2.5)continue;const g=new THREE.Group();g.position.set(x,gy,z);g.rotation.y=rr(0,6.28);
@@ -258,17 +258,17 @@ function buildHorror(){
   const sw=new THREE.Group();sw.position.set(2.7,7.3,0);const ch=new THREE.Mesh(chG,iron);ch.position.y=-1.2;const cg=new THREE.Mesh(cgG,cgM);cg.position.y=-3;const sl=new THREE.Mesh(skG2,bone);sl.position.y=-3.35;sw.add(ch,cg,sl);g.add(po,ar,sw);S.add(g);H.cages.push({sw,ph:rr(0,6.28)});addOB({x0:x-.3,x1:x+.3,z0:z-.3,z1:z+.3,y1:gy+7})}
  // 3) lingkaran ritual merah menyala + obor api hijau
  const cm=new THREE.MeshBasicMaterial({map:circleTex(),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,color:0xff4020}),cg2=new THREE.PlaneGeometry(14,14),tG=new THREE.CylinderGeometry(.08,.1,1.8,5),flM=new THREE.SpriteMaterial({map:SOFT,color:0x55ff88,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});H.cm=cm;
- const circ=RUINS.slice(0,PQ(8,6,3)).map(r=>{const a=rr(0,6.28),d=17*r.sc;return[r.x+Math.cos(a)*d,r.z+Math.sin(a)*d]});circ.push([SPAWN.x-22,SPAWN.z-10]);
+ const circ=RUINS.slice(0,PQ(8,6,3,2)).map(r=>{const a=rr(0,6.28),d=17*r.sc;return[r.x+Math.cos(a)*d,r.z+Math.sin(a)*d]});circ.push([SPAWN.x-22,SPAWN.z-10]);
  for(const [x,z] of circ){const gy=groundH(x,z);if(gy<lavaY(x,z)+2.5)continue;const m=new THREE.Mesh(cg2,cm);m.rotation.x=-Math.PI/2;m.position.set(x,gy+.12,z);S.add(m);
   for(let i=0;i<3;i++){const a=i*2.094+rr(0,1),tx=x+Math.cos(a)*8,tz=z+Math.sin(a)*8,tg=groundH(tx,tz),t2=new THREE.Mesh(tG,iron);t2.position.set(tx,tg+.9,tz);S.add(t2);const f=new THREE.Sprite(flM);f.scale.set(2.2,3,1);f.position.set(tx,tg+2.3,tz);S.add(f);H.torch.push({s:f,ph:rr(0,6)})}}
  // 4) hujan abu
- H.ash=pointsSys(PQ(500,300,150),.5,0,false);H.ash.m.opacity=.7;H.asV=new Float32Array(H.ash.n);for(let i=0;i<H.ash.n;i++){const k=i*3;H.ash.pos[k]=PL.x+rr(-60,60);H.ash.pos[k+1]=PL.y+rr(-5,40);H.ash.pos[k+2]=PL.z+rr(-60,60);H.asV[i]=rr(1.5,3.5);H.ash.col[k]=.5;H.ash.col[k+1]=.45;H.ash.col[k+2]=.43}H.ash.g.attributes.color.needsUpdate=true;
+ H.ash=pointsSys(PQ(500,300,150,60),.5,0,false);H.ash.m.opacity=.7;H.asV=new Float32Array(H.ash.n);for(let i=0;i<H.ash.n;i++){const k=i*3;H.ash.pos[k]=PL.x+rr(-60,60);H.ash.pos[k+1]=PL.y+rr(-5,40);H.ash.pos[k+2]=PL.z+rr(-60,60);H.asV[i]=rr(1.5,3.5);H.ash.col[k]=.5;H.ash.col[k+1]=.45;H.ash.col[k+2]=.43}H.ash.g.attributes.color.needsUpdate=true;
  // 5) pengintai (siluet tinggi bermata merah, hilang bila didekati) + mata di kegelapan
  const wm=new THREE.MeshBasicMaterial({color:0x020101}),eyM=new THREE.SpriteMaterial({map:SOFT,color:0xff2a10,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});
  const part=(geo,x,y,zz,rz)=>{const m=new THREE.Mesh(geo,wm);m.position.set(x,y,zz);if(rz)m.rotation.z=rz;return m};
  const tors=new THREE.CylinderGeometry(.18,.28,1.6,7),leg=new THREE.CylinderGeometry(.08,.1,.9,5),arm=new THREE.CylinderGeometry(.05,.05,1.6,5),hd=new THREE.SphereGeometry(.22,8,6);
- for(let i=0;i<PQ(6,4,2);i++){const g=new THREE.Group();g.add(part(tors,0,1.6,0),part(leg,-.12,.45,0),part(leg,.12,.45,0),part(arm,-.36,1.4,0,.12),part(arm,.36,1.4,0,-.12),part(hd,0,2.6,0));for(const sd of[-1,1]){const e=new THREE.Sprite(eyM);e.scale.set(.3,.3,1);e.position.set(sd*.09,2.62,.2);g.add(e)}g.visible=false;S.add(g);H.watch.push({g,x:0,z:0,hid:1,cd:rr(2,10)})}
- for(let i=0;i<PQ(28,16,8);i++){const g=new THREE.Group();for(const sd of[-1,1]){const e=new THREE.Sprite(eyM);e.scale.set(.35,.2,1);e.position.x=sd*.22;g.add(e)}g.visible=false;S.add(g);H.eyes.push({g,x:0,z:0,y:-999,ph:rr(0,6.28)})}}
+ for(let i=0;i<PQ(6,4,2,1);i++){const g=new THREE.Group();g.add(part(tors,0,1.6,0),part(leg,-.12,.45,0),part(leg,.12,.45,0),part(arm,-.36,1.4,0,.12),part(arm,.36,1.4,0,-.12),part(hd,0,2.6,0));for(const sd of[-1,1]){const e=new THREE.Sprite(eyM);e.scale.set(.3,.3,1);e.position.set(sd*.09,2.62,.2);g.add(e)}g.visible=false;S.add(g);H.watch.push({g,x:0,z:0,hid:1,cd:rr(2,10)})}
+ for(let i=0;i<PQ(28,16,8,4);i++){const g=new THREE.Group();for(const sd of[-1,1]){const e=new THREE.Sprite(eyM);e.scale.set(.35,.2,1);e.position.x=sd*.22;g.add(e)}g.visible=false;S.add(g);H.eyes.push({g,x:0,z:0,y:-999,ph:rr(0,6.28)})}}
 function beat(){if(!AC)return;const t0=AC.currentTime;for(const off of[0,.22]){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(70,t0+off);o.frequency.exponentialRampToValueAtTime(38,t0+off+.14);g.gain.setValueAtTime(0,t0+off);g.gain.linearRampToValueAtTime(.55,t0+off+.02);g.gain.exponentialRampToValueAtTime(.001,t0+off+.2);o.connect(g);g.connect(AC.destination);o.start(t0+off);o.stop(t0+off+.25)}const h=$('hv');h.style.transform='scale(1.07)';setTimeout(()=>h.style.transform='',140)}
 function ambSound(d){if(!AC||!AUD.buf)return;const r=rnd();if(r<.34)noiseBurst(4.2,140,40,.35,'lowpass');else if(r<.68){for(let i=0;i<4;i++)setTimeout(()=>noiseBurst(.12,3200,1800,.1,'bandpass'),i*140+rr(0,60))}else if(r<.9)noiseBurst(2.8,1600,2400,.07,'bandpass');else noiseBurst(1.6,2600,600,.1*(.5+d),'bandpass')}
 function horrorUpdate(dt,t){const H=HZ;if(!H.ash)return;fortUpdate(dt,t);
@@ -372,7 +372,7 @@ function buildBridges(){
   for(const [d,sd] of[[0,-1],[0,1],[L,-1],[L,1]]){const x=b.a[0]+ux*d+px*sd*5.4,z=b.a[1]+uz*d+pz*sd*5.4,gy=groundH(x,z);if(gy<LAVA+3)continue;const st=new THREE.Mesh(stG,iron0());st.scale.y=3.4;st.position.set(x,gy+1.7,z);S.add(st);const k=new THREE.Mesh(skG,bone);k.position.set(x,gy+3.6,z);S.add(k)}}
  function iron0(){return bone}}
 function buildCorpses(){
- const n=PQ(24,14,6),cloth=new THREE.MeshLambertMaterial({color:0x2a211c}),skin=new THREE.MeshLambertMaterial({color:0x6b625a}),metal=new THREE.MeshLambertMaterial({color:0x1c1512});
+ const n=PQ(24,14,6,3),cloth=new THREE.MeshLambertMaterial({color:0x2a211c}),skin=new THREE.MeshLambertMaterial({color:0x6b625a}),metal=new THREE.MeshLambertMaterial({color:0x1c1512});
  const bG=new THREE.CylinderGeometry(.2,.13,1.8,6),hG=new THREE.SphereGeometry(.2,8,6),aG=new THREE.CylinderGeometry(.05,.04,.9,4),cG=new THREE.CylinderGeometry(.02,.02,1.4,4),sG=new THREE.BoxGeometry(.12,.12,1.6);HZ.corpse=[];let placed=0;
  for(let tr=0;tr<n*80&&placed<n;tr++){const bias=rnd()<.4,x=bias?SPAWN.x+rr(-260,260):rr(-RMAX*.85,RMAX*.85),z=bias?SPAWN.z+rr(-260,260):rr(-RMAX*.85,RMAX*.85);if(Math.hypot(x,z)>RMAX-50||Math.hypot(x-SPAWN.x,z-SPAWN.z)<SPAWN.r+10)continue;
   const gy=groundH(x,z);if(gy<LAVA+6)continue;let bad=0;for(const a of XAV)if(Math.hypot(x-a[0],z-a[1])<a[2]){bad=1;break}if(bad)continue;
@@ -385,7 +385,7 @@ function buildDecay(){
  const avoid=RUINS.map(r=>[r.x,r.z,26*r.sc+10]);avoid.push(...XAV,[CAVE.x,CAVE.z,50],[LAIR.x,LAIR.z,50],[SPAWN.x,SPAWN.z,SPAWN.r+6]);
  const okp=(x,z,rad)=>{const g=groundH(x,z);if(g<lavaY(x,z)+3||Math.hypot(x,z)>RMAX-40)return false;for(const a of avoid)if(Math.hypot(x-a[0],z-a[1])<a[2]+rad)return false;return Math.abs(groundH(x+3,z)-g)<2.2&&Math.abs(groundH(x,z+3)-g)<2.2};
  // pohon hangus tak berdaun (batang + 3 cabang bengkok), batangnya solid
- const nT=PQ(150,90,45),pts=[];for(let i=0;i<nT*6&&pts.length<nT;i++){const x=rr(-RMAX,RMAX),z=rr(-RMAX,RMAX);if(okp(x,z,2))pts.push({x,z,g:groundH(x,z),s:rr(.7,1.5),r:rnd()*6.28})}
+ const nT=PQ(150,90,45,18),pts=[];for(let i=0;i<nT*6&&pts.length<nT;i++){const x=rr(-RMAX,RMAX),z=rr(-RMAX,RMAX);if(okp(x,z,2))pts.push({x,z,g:groundH(x,z),s:rr(.7,1.5),r:rnd()*6.28})}
  const bark=new THREE.MeshLambertMaterial({color:0x14100e});hellDetail(bark,'tri',0);
  const tg=new THREE.CylinderGeometry(.12,.55,1,6);tg.translate(0,.5,0);const bg=new THREE.CylinderGeometry(.04,.16,1,5);bg.translate(0,.5,0);
  const NB=3,tm=new THREE.InstancedMesh(tg,bark,Math.max(1,pts.length)),bm=new THREE.InstancedMesh(bg,bark,Math.max(1,pts.length*NB)),o=new THREE.Object3D(),B=new THREE.Matrix4(),one=new THREE.Vector3(1,1,1);
@@ -395,7 +395,7 @@ function buildDecay(){
   addOB({x0:t.x-.5*t.s,x1:t.x+.5*t.s,z0:t.z-.5*t.s,z1:t.z+.5*t.s,y1:t.g+6})});
  tm.castShadow=bm.castShadow=true;tm.frustumCulled=bm.frustumCulled=false;S.add(tm,bm);
  // gundukan tengkorak + tulang, dan tiang sula bertengkorak (dekat reruntuhan, titik acak, dan area spawn)
- const cl2=[];RUINS.forEach(r=>cl2.push([r.x,r.z,16*r.sc]));const nC=PQ(26,16,8);for(let i=0;i<nC*6&&cl2.length<RUINS.length+nC;i++){const x=rr(-RMAX*.8,RMAX*.8),z=rr(-RMAX*.8,RMAX*.8);if(okp(x,z,3))cl2.push([x,z,5])}
+ const cl2=[];RUINS.forEach(r=>cl2.push([r.x,r.z,16*r.sc]));const nC=PQ(26,16,8,4);for(let i=0;i<nC*6&&cl2.length<RUINS.length+nC;i++){const x=rr(-RMAX*.8,RMAX*.8),z=rr(-RMAX*.8,RMAX*.8);if(okp(x,z,3))cl2.push([x,z,5])}
  for(let k=0;k<7;k++){const a=rr(0,6.28),d=rr(SPAWN.r+8,SPAWN.r+35),x=SPAWN.x+Math.cos(a)*d,z=SPAWN.z+Math.sin(a)*d;if(groundH(x,z)>lavaY(x,z)+3)cl2.push([x,z,4])}
  const sk=[],bn=[],st=[];
  for(const [cx,cz,cr] of cl2){const n=(rr(5,9))|0;for(let i=0;i<n;i++){const a=rr(0,6.28),d=rnd()*cr*.4+.5,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d,g=groundH(x,z);if(g<lavaY(x,z)+2)continue;sk.push({x,y:g+.12+(i>4?.3:0),z,r:rr(0,6.28),s:rr(.85,1.1)});if(i%2===0)bn.push({x:x+rr(-.6,.6),y:g+.05,z:z+rr(-.6,.6),r:rr(0,6.28)})}
@@ -407,7 +407,7 @@ function buildDecay(){
  bn.forEach((t,i)=>{o.position.set(t.x,t.y,t.z);o.rotation.set(0,t.r,Math.PI/2);o.scale.set(1,1,1);o.updateMatrix();boI.setMatrixAt(i,o.matrix)});
  st.forEach((t,i)=>{o.position.set(t.x,t.g-.2,t.z);o.rotation.set(t.lx,0,t.lz);o.scale.set(1,1,1);o.updateMatrix();stI.setMatrixAt(i,o.matrix)});
  for(const im of [skI,eyI,boI,stI]){im.frustumCulled=false;S.add(im)}skI.castShadow=stI.castShadow=true}
-function buildSpires(){const n=PQ(800,420,300),items=[],avoid=RUINS.map(r=>[r.x,r.z,26*r.sc+8]);avoid.push([CAVE.x,CAVE.z,48],[LAIR.x,LAIR.z,48],...XAV);for(let i=0;i<n*3&&items.length<n;i++){const x=rr(-RMAX,RMAX),z=rr(-RMAX,RMAX),h=groundH(x,z);if(h<lavaY(x,z)+2.5||Math.hypot(x-SPAWN.x,z-SPAWN.z)<46)continue;if(avoid.some(a=>Math.hypot(x-a[0],z-a[1])<a[2]))continue;items.push({x,z,h,s:rr(.6,2.6),r:rnd()*6})}
+function buildSpires(){const n=PQ(800,420,300,110),items=[],avoid=RUINS.map(r=>[r.x,r.z,26*r.sc+8]);avoid.push([CAVE.x,CAVE.z,48],[LAIR.x,LAIR.z,48],...XAV);for(let i=0;i<n*3&&items.length<n;i++){const x=rr(-RMAX,RMAX),z=rr(-RMAX,RMAX),h=groundH(x,z);if(h<lavaY(x,z)+2.5||Math.hypot(x-SPAWN.x,z-SPAWN.z)<46)continue;if(avoid.some(a=>Math.hypot(x-a[0],z-a[1])<a[2]))continue;items.push({x,z,h,s:rr(.6,2.6),r:rnd()*6})}
  const geo=new THREE.ConeGeometry(1.1,1,5);geo.translate(0,.5,0);const im=new THREE.InstancedMesh(geo,obsid,items.length),d=new THREE.Object3D();
  items.forEach((t,i)=>{const ht=t.s*rr(3,9),rb=t.s*.95;let mn=t.h;for(let a=0;a<4;a++){const q=groundH(t.x+Math.cos(a*1.5708)*rb,t.z+Math.sin(a*1.5708)*rb);if(q<mn)mn=q}const base=mn-.4,tot=ht+(t.h-mn)+.4;d.position.set(t.x,base,t.z);d.rotation.set(rr(-.12,.12),t.r,rr(-.12,.12));d.scale.set(t.s,tot,t.s);d.updateMatrix();im.setMatrixAt(i,d.matrix);if(ht>3.2)addOB({x0:t.x-t.s*.7,x1:t.x+t.s*.7,z0:t.z-t.s*.7,z1:t.z+t.s*.7,y1:t.h+ht*.6})});im.castShadow=true;im.frustumCulled=false;S.add(im)}
 function buildCrystals(){P.crystals=[];const sites=[[-200,-180],[-380,-100],[400,-260],[120,330],[-100,420]];sites.forEach((s,i)=>{const p=(P.crysSite&&P.crysSite[i])||landNear(s[0]+9,s[1]+9,LAVA+5),y=groundH(p.x,p.z),g=new THREE.Group(),cm=new THREE.MeshBasicMaterial({color:0xffa13a});

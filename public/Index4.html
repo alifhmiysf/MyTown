@@ -55,7 +55,7 @@ canvas#g{position:fixed;inset:0;width:100%;height:100%}
 <div class="hud" id="ammo"><div id="wn" style="font-size:15px"></div><span id="am"></span></div>
 <div id="gp" onclick="cycGfx()"></div>
 <div class="ov" id="menu"><div class="mtop"><div class="mlogo">GOR ARENA <b>TAKTIS</b><small>HUTAN HOROR · MALAM</small></div><div class="minfo"><span>30 vs 30</span><span>ZOMBIE AKTIF</span><span>FIRST TO 40 KILL</span></div></div>
-<select id="gfx" style="display:none"><option value="0">Low</option><option value="1" selected>Medium</option><option value="2">High</option></select>
+<select id="gfx" style="display:none"><option value="0">Very Low</option><option value="1">Low</option><option value="2" selected>Medium</option><option value="3">High</option></select>
 <div class="mmid"><div class="mh">PILIH TIM</div><div class="teams"><div class="tc red" onclick="start(0)"><div class="tk">1</div><svg class="tl" viewBox="0 0 100 100"><path d="M50 6 88 20V50C88 72 70 88 50 95 30 88 12 72 12 50V20Z" fill="none" stroke="currentColor" stroke-width="4"/><path d="M50 26 58 44H78L62 55 68 74 50 62 32 74 38 55 22 44H42Z" fill="currentColor"/></svg><div class="tn">RED TEAM</div><div class="ts">PENYERANG · 30 PEMAIN</div><div class="dots"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><button class="tb" type="button">GABUNG</button></div><div class="tc blue" onclick="start(1)"><div class="tk">2</div><svg class="tl" viewBox="0 0 100 100"><path d="M50 6 88 20V50C88 72 70 88 50 95 30 88 12 72 12 50V20Z" fill="none" stroke="currentColor" stroke-width="4"/><path d="M50 26 58 44H78L62 55 68 74 50 62 32 74 38 55 22 44H42Z" fill="currentColor"/></svg><div class="tn">BLUE TEAM</div><div class="ts">PERTAHANAN · 30 PEMAIN</div><div class="dots"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><button class="tb" type="button">GABUNG</button></div></div>
 <div class="wps"><div><b>PISTOL</b><i>DMG 28 · MAG 12</i></div><div><b>SNIPER</b><i>DMG 130 · MAG 5</i></div><div><b>AK-47</b><i>DMG 22 · MAG 30 · AUTO</i></div></div></div>
 <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Jalan</span><span><kbd>SHIFT</kbd> Lari</span><span><kbd>SPACE</kbd> Lompat</span><span><kbd>KLIK KIRI</kbd> Tembak</span><span><kbd>KLIK KANAN</kbd> Scope</span><span><kbd>R</kbd> Reload</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Senjata</span><span><kbd>V</kbd> Kamera</span><span><kbd>L</kbd> Senter</span><span><kbd>T</kbd> Hujan</span><span><kbd>F</kbd> Layar penuh</span><span><kbd>ESC</kbd> Pause</span></div>
@@ -71,7 +71,8 @@ canvas#g{position:fixed;inset:0;width:100%;height:100%}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),R=Math.random,PI=Math.PI,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-const Q=[{tr:220,zom:8,fog:.034,pr:Math.min(devicePixelRatio,.9),min:.75,fl:70,gr:1500,sh:0,mist:8},{tr:380,zom:14,fog:.028,pr:1,min:.85,fl:95,gr:2800,sh:1024,mist:16},{tr:560,zom:22,fog:.022,pr:Math.min(devicePixelRatio,1.5),min:1,fl:125,gr:4500,sh:2048,mist:16}];
+const Q=[{tr:140,zom:8,fog:.042,pr:Math.min(devicePixelRatio,.8),min:.7,fl:55,gr:650,sh:0,mist:4},/* 0 = VERY LOW (potato) */
+ {tr:220,zom:8,fog:.034,pr:Math.min(devicePixelRatio,.9),min:.75,fl:70,gr:1500,sh:0,mist:8},{tr:380,zom:14,fog:.028,pr:1,min:.85,fl:95,gr:2800,sh:1024,mist:16},{tr:560,zom:22,fog:.022,pr:Math.min(devicePixelRatio,1.5),min:1,fl:125,gr:4500,sh:2048,mist:16}];
 let GND,GNDT,flOn=true,ZOM=14;
 let MIST=[],sz=18,tp=0,SUN,sky,lamp,FL,gt2=0,q,state='menu',myTeam=0,score=[0,0],kills=0,deaths=0,keys={},mouse=0,aim=0,yaw=0,pitch=0,shake=0,time=0,frame=0;
 const W=110,rend=new THREE.WebGLRenderer({canvas:$('g'),antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
@@ -281,7 +282,7 @@ function dirHit(by){if(!by||by===P||by.x===undefined)return;const dx=by.x-P.x,dz
 function fxUpdate(dt){
  for(let i=0;i<NP;i++){if(fxL[i]<=0)continue;fxL[i]-=dt;const k=i*3;if(fxL[i]<=0){fxP[k+1]=-999;continue}fxV[k+1]-=12*dt;fxP[k]+=fxV[k]*dt;fxP[k+1]+=fxV[k+1]*dt;fxP[k+2]+=fxV[k+2]*dt;if(fxP[k+1]<.02){fxP[k+1]=.02;fxV[k]=fxV[k+1]=fxV[k+2]=0}}
  PT.geometry.attributes.position.needsUpdate=true;
- const nr=rainOn?[0,300,700][qi]:0;RN.visible=nr>0;
+ const nr=rainOn?[0,0,300,700][qi]:0;RN.visible=nr>0;
  if(nr){RN.position.set(P.x,0,P.z);const a=RN.geometry.attributes.position.array,d=dt*24;for(let i=0;i<nr;i++){const j=i*6;a[j+1]-=d;a[j+4]-=d;if(a[j+1]<0){a[j+1]+=22;a[j+4]+=22}}RN.geometry.attributes.position.needsUpdate=true;RN.geometry.setDrawRange(0,nr*2);
   ltT-=dt;if(ltT<=0){ltT=18+R()*30;ltF=.45}}
  if(ltF>0){ltF-=dt;const f=ltF>.3?1:ltF>.22?.1:ltF>.1?.8:0;LTL.intensity=f*1.6;scene.background.setHex(f>.5?0x23324f:0x050a14)}else if(LTL.intensity){LTL.intensity=0;scene.background.setHex(0x050a14)}
@@ -301,14 +302,14 @@ function minimap(){mc.clearRect(0,0,130,130);mc.save();mc.beginPath();mc.arc(65,
  for(const u of units){if(u.dead)continue;const dx=(u.x-P.x)*k,dz=(u.z-P.z)*k;if(dx*dx+dz*dz>4100)continue;mc.fillStyle=u.team===0?'#f44':u.team===1?'#48f':'#7c4';mc.fillRect(dx-1.5,dz-1.5,3,3)}
  mc.restore();mc.fillStyle='#fff';mc.beginPath();mc.moveTo(65,58);mc.lineTo(69,70);mc.lineTo(61,70);mc.fill()}
 // ---------- game flow ----------
-let qi=1;
+let qi=2;
 function applyGfx(){qi=$('gfx').value|0;q=Q[qi];rs0=1;slow=fast=0;applyRatio();
- $('grain').style.display=qi?'':'none';
+ $('grain').style.display=qi>=2?'':'none';
  if(!scene.fog)return;
  const sh=q.sh>0;rend.shadowMap.enabled=sh;scene.fog.density=q.fog;
  if(sh&&SUN.shadow.mapSize.width!==q.sh){SUN.shadow.mapSize.set(q.sh,q.sh);if(SUN.shadow.map){SUN.shadow.map.dispose();SUN.shadow.map=null}}
  MIST.forEach((m,i)=>m.visible=i<q.mist);
- GND.material.bumpMap=qi?GNDT:null;
+ GND.material.bumpMap=qi>=2?GNDT:null;
  for(const u of units)u.g.traverse(o=>{if(o.isMesh&&o.material===CM)o.castShadow=SHAD()});
  scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
 function start(t){myTeam=t;q=Q[$('gfx').value|0];ZOM=q.zom;P.team=t;cam.far=320;cam.updateProjectionMatrix();rend.shadowMap.type=THREE.PCFShadowMap;buildWorld();initFX();applyGfx();FL=new THREE.SpotLight(0xdfe8ff,1.5,45,.5,.6,1.2);FL.target.position.set(0,0,-5);cam.add(FL,FL.target);
@@ -327,7 +328,7 @@ let last=0,bob=0,camTD=-1,fov=75,hudT=0,fpsN=0,fpsV=60,miniT=0,_scopeD='';
 /* resolusi adaptif: turun hanya setelah ±3 dtk lambat, naik setelah ±10 dtk lancar */
 let rs0=1,slow=0,fast=0;
 function applyRatio(){rend.setPixelRatio(Math.max(Math.min(q.pr,q.min),q.pr*rs0));size()}
-function adapt(f){if(time<5)return;if(f<40){fast=0;if(++slow>=6&&rs0>.7){rs0-=.1;slow=0;applyRatio()}}else if(f>56){slow=0;if(++fast>=20&&rs0<1){rs0=Math.min(1,rs0+.1);fast=0;applyRatio()}}else slow=fast=0}
+function adapt(f){if(window.MT_PERF&&MT_PERF.adaptOn===false)return;if(time<5)return;if(f<40){fast=0;if(++slow>=6&&rs0>.7){rs0-=.1;slow=0;applyRatio()}}else if(f>56){slow=0;if(++fast>=20&&rs0<1){rs0=Math.min(1,rs0+.1);fast=0;applyRatio()}}else slow=fast=0}
 function loop(){if(state==='over')return;requestAnimationFrame(loop);const now=performance.now();let dt=Math.min(.05,(now-last)/1000);last=now;if(state!=='play')return;time+=dt;frame++;
  if(P.dead){P.rt-=dt;if(P.rt<=0)respawnP()}
  else{const run=keys.ShiftLeft&&keys.KeyW&&!exh,sp=(run?7.5:4.2)*(aim?.55:1);if(run&&!aim){stam-=dt*.2;if(stam<=0){stam=0;exh=1}}else{stam=Math.min(1,stam+dt*.14);if(stam>.3)exh=0}let fx=(keys.KeyW?1:0)-(keys.KeyS?1:0),sx=(keys.KeyD?1:0)-(keys.KeyA?1:0);const l=Math.hypot(fx,sx)||1;fx/=l;sx/=l;
@@ -358,15 +359,15 @@ function loop(){if(state==='over')return;requestAnimationFrame(loop);const now=p
  gt2-=dt;if(gt2<=0){gt2=2+R()*3;let nd=900,f=0;for(const u of units)if(u.team===2&&!u.dead){const dd=(u.x-P.x)**2+(u.z-P.z)**2;if(dd<nd){nd=dd;f=1}}if(f)snd(70+R()*40,.9,'sawtooth',Math.max(.02,.12-Math.sqrt(nd)*.003),.5)}
  if(frame%4===0)for(const o of trs)if(o.l.visible){o.t-=dt*4;if(o.t<=0)o.l.visible=false}
  hudT+=dt;fpsN++;if(hudT>=.5){fpsV=Math.round(fpsN/hudT);adapt(fpsV);hudT=fpsN=0;$('info').textContent='Zombie: '+zc+'  ·  FPS '+fpsV+'  ·  V kamera · F layar penuh · L senter · ESC pause'}
- fxUpdate(dt);miniT+=dt;if(miniT>=(qi?.05:.1)){miniT=0;minimap()}
+ fxUpdate(dt);miniT+=dt;if(miniT>=(qi>=2?.05:qi?.1:.16)){miniT=0;minimap()}
  rend.render(scene,cam)}
-const GN=['Rendah','Sedang','Tinggi'];
+const GN=['Sangat Rendah','Rendah','Sedang','Tinggi'];
 function gp(){const g=$('gp');g.textContent='⚙ Grafik: '+GN[$('gfx').value|0];g.className=state==='menu'||state==='pause'?'':'lock'}
 function cycGfx(){if(state!=='menu'&&state!=='pause')return;if(window.MT_PERF&&MT_PERF.openSettings){MT_PERF.openSettings();return} // panel LOW/MEDIUM/HIGH bersama (mytown-perf.js)
- $('gfx').value=((($('gfx').value|0)+1)%3);try{localStorage.setItem('myTownGfx',['low','mid','high'][$('gfx').value|0])}catch(e){}if(state==='pause')applyGfx();gp()}
-try{const i=['low','mid','high'].indexOf(localStorage.getItem('myTownGfx'));if(i>=0)$('gfx').value=i}catch(e){}
-if(window.MT_PERF){$('gfx').value=2-MT_PERF.tier; // sumber tunggal: pilihan yang sama dengan pulau lain (Q[0]=LOW, Q[2]=HIGH; MT_PERF tier 2=LOW, 0=HIGH)
- MT_PERF.onChange(function(P){const i=2-P.tier;if(($('gfx').value|0)===i)return;$('gfx').value=i;if(state==='pause')applyGfx();gp()})}
+ $('gfx').value=((($('gfx').value|0)+1)%4);try{localStorage.setItem('myTownGfx',['vlow','low','mid','high'][$('gfx').value|0])}catch(e){}if(state==='pause')applyGfx();gp()}
+try{const i=['vlow','low','mid','high'].indexOf(localStorage.getItem('myTownGfx'));if(i>=0)$('gfx').value=i}catch(e){}
+if(window.MT_PERF){$('gfx').value=3-MT_PERF.tier; // sumber tunggal: pilihan yang sama dengan pulau lain (Q[0]=VERY LOW, Q[3]=HIGH; MT_PERF tier 3=VERY LOW, 0=HIGH)
+ MT_PERF.onChange(function(P){if(P.adaptOn===false&&rs0!==1){rs0=1;slow=fast=0;applyRatio()}const i=3-P.tier;if(($('gfx').value|0)===i)return;$('gfx').value=i;if(state==='pause')applyGfx();gp()})}
 (function(){const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d'),d=x.createImageData(96,96);for(let i=0;i<d.data.length;i+=4){const v=R()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);$('grain').style.backgroundImage='url('+c.toDataURL()+')'})();
 gp();
 addEventListener('keydown',e=>{if(state==='menu'&&!e.repeat){if(e.code==='Digit1')start(0);else if(e.code==='Digit2')start(1)}});
