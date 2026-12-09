@@ -1,68 +1,324 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>MyTown — Akses Ditolak</title>
-<script>try{if(new URLSearchParams(location.search).get('r')==='mobile'){document.documentElement.setAttribute('data-mode','mobile');document.title='MyTown — Akses Ditolak (PC/Laptop saja)'}}catch(e){}</script>
-<style>
-:root{color-scheme:dark;--bg1:#05080d;--bg2:#12202e;--red:#ff4d5e;--gold:#f3c75b;--ink:#eaf2fb;--mut:#9fb2c6}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
- background:radial-gradient(ellipse at 50% 0%,#1d3550 0%,var(--bg2) 38%,var(--bg1) 100%)}
-.card{width:min(560px,100%);padding:34px 30px 28px;border-radius:18px;background:#0b1118d9;border:1px solid #ffffff22;box-shadow:0 20px 60px #000a,0 0 0 1px #ff4d5e33 inset;text-align:center}
-.logo{font:800 14px/1 system-ui,sans-serif;letter-spacing:.32em;color:var(--gold);margin-bottom:18px}
-.icon{width:74px;height:74px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:#ff4d5e22;border:2px solid var(--red)}
-h1{margin:0 0 12px;font-size:clamp(22px,5.2vw,32px);line-height:1.15;color:var(--red);letter-spacing:.02em}
-p{margin:0 0 12px;line-height:1.55;color:var(--ink)}
-.sub{color:var(--mut);font-size:14px}
-ul{margin:16px auto 22px;padding:0;list-style:none;max-width:420px;text-align:left;color:var(--mut);font-size:14px}
-li{padding:7px 0 7px 26px;position:relative;border-top:1px solid #ffffff12}
-li:before{content:"✕";position:absolute;left:4px;color:var(--red);font-weight:700}
-li.ok:before{content:"➜";color:var(--gold)}
-a.btn{display:inline-block;padding:12px 26px;border-radius:12px;background:var(--gold);color:#1a1405;font-weight:800;text-decoration:none;letter-spacing:.02em}
-a.btn:hover,a.btn:focus{filter:brightness(1.1);outline:2px solid #fff6}
-.foot{margin-top:16px;font-size:12px;color:#6f8296}
-.mob{display:none}
-html[data-mode=mobile] .viol{display:none}
-html[data-mode=mobile] .mob{display:block}
-html[data-mode=mobile] ul.mob{display:block}
-.pc{width:112px;height:92px;margin:0 auto 16px;position:relative}
-.pc .scr{position:absolute;left:8px;right:8px;top:0;height:64px;border-radius:8px 8px 4px 4px;background:linear-gradient(160deg,#16314d,#0b1118);border:3px solid var(--gold);display:grid;place-items:center;font-size:26px}
-.pc .bas{position:absolute;left:0;right:0;bottom:6px;height:9px;border-radius:2px 2px 10px 10px;background:var(--gold)}
-.pc .stand{position:absolute;left:44px;right:44px;top:64px;height:14px;background:var(--gold);opacity:.8}
-button.btn{display:inline-block;padding:12px 26px;border-radius:12px;border:0;background:var(--gold);color:#1a1405;font:800 16px system-ui,sans-serif;letter-spacing:.02em;cursor:pointer}
-button.btn:hover,button.btn:focus{filter:brightness(1.1);outline:2px solid #fff6}
-.mob h1{color:var(--red)}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#171916">
+  <title>MyTown — Akses Ditolak</title>
+  <script>
+    try {
+      if (new URLSearchParams(location.search).get("r") === "mobile") {
+        document.documentElement.dataset.mode = "mobile";
+        document.title = "MyTown — PC atau Laptop Saja";
+      }
+    } catch (_) {}
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #171916;
+      --panel: #1d201c;
+      --line: #383c35;
+      --text: #eceee7;
+      --muted: #a1a69b;
+      --quiet: #73796e;
+      --accent: #d6e36a;
+      --danger: #e17a6c;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: Inter, "Segoe UI", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 32px 22px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .shell {
+      width: min(100%, 960px);
+      border: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    .topbar {
+      min-height: 64px;
+      padding: 0 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .19em;
+    }
+    .brand-mark {
+      width: 13px;
+      height: 13px;
+      border: 2px solid var(--accent);
+      transform: rotate(45deg);
+    }
+    .top-meta, .eyebrow, .status-code, .foot {
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .11em;
+    }
+    .top-meta { color: var(--quiet); font-size: 10px; }
+
+    .content {
+      display: grid;
+      grid-template-columns: 245px minmax(0, 1fr);
+      min-height: 410px;
+    }
+    .side {
+      padding: 34px 30px;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--danger);
+      font: 11px var(--mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--danger);
+      border-radius: 50%;
+    }
+    .status-code {
+      margin-top: 24px;
+      color: #596055;
+      font-size: clamp(58px, 8vw, 86px);
+      line-height: .9;
+      letter-spacing: -.09em;
+      font-weight: 700;
+    }
+    .side-note {
+      max-width: 160px;
+      color: var(--quiet);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+    .main {
+      padding: 58px clamp(28px, 6vw, 70px) 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .eyebrow {
+      margin: 0 0 18px;
+      color: var(--accent);
+      font-size: 10px;
+    }
+    h1 {
+      max-width: 560px;
+      margin: 0;
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.04;
+      letter-spacing: -.055em;
+      font-weight: 680;
+    }
+    .description {
+      max-width: 510px;
+      margin: 22px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.8;
+    }
+    .rule {
+      width: 100%;
+      height: 1px;
+      margin: 32px 0 22px;
+      background: var(--line);
+    }
+    .instruction {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      max-width: 510px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .instruction-mark {
+      flex: 0 0 20px;
+      color: var(--accent);
+      font-family: var(--mono);
+    }
+    .actions { margin-top: 30px; }
+    .btn {
+      min-height: 46px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 0 19px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #1b1d16;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: .025em;
+      cursor: pointer;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
+    }
+    .btn:hover, .btn:focus-visible {
+      background: transparent;
+      color: var(--accent);
+      outline: none;
+    }
+    .btn-arrow { font-size: 17px; line-height: 1; }
+    .footer {
+      min-height: 48px;
+      padding: 0 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--line);
+      color: var(--quiet);
+      font: 10px var(--mono);
+      letter-spacing: .07em;
+    }
+
+    .mobile-art {
+      width: 88px;
+      height: 70px;
+      margin: 0 0 30px;
+      color: var(--accent);
+    }
+    .mobile-art svg { display: block; width: 100%; height: 100%; }
+    .mobile-only { display: none; }
+    .desktop-only { display: block; }
+    html[data-mode="mobile"] .desktop-only { display: none; }
+    html[data-mode="mobile"] .mobile-only { display: block; }
+    html[data-mode="mobile"] .content { grid-template-columns: 1fr; min-height: 0; }
+    html[data-mode="mobile"] .side { display: none; }
+    html[data-mode="mobile"] .main { padding-top: 48px; }
+    html[data-mode="mobile"] h1 { max-width: 500px; }
+    .close-note {
+      display: none;
+      max-width: 420px;
+      margin: 15px 0 0;
+      color: var(--quiet);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 620px) {
+      body { padding: 14px; }
+      .topbar { min-height: 56px; padding: 0 19px; }
+      .top-meta { font-size: 9px; }
+      .content { grid-template-columns: 1fr; min-height: 0; }
+      .side { display: none; }
+      .main { padding: 42px 24px 36px; }
+      h1 { font-size: clamp(34px, 10vw, 46px); }
+      .description { font-size: 14px; }
+      .footer { min-height: 54px; padding: 0 19px; font-size: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
 </head>
 <body>
-<main class="card" role="alert">
- <div class="logo">MYTOWN</div>
- <div class="viol">
- <div class="icon" aria-hidden="true">⛔</div>
- <h1>ANDA MELAKUKAN PELANGGARAN!</h1>
- <p>Sistem mendeteksi percobaan akses halaman atau wilayah yang tidak memiliki izin. Akses Anda telah ditolak.</p>
- <ul>
-  <li>Akses ke halaman atau wilayah tersebut telah ditolak.</li>
-  <li class="ok">Kembali melalui navigasi resmi game (portal, dermaga, atau menu di dalam game).</li>
- </ul>
- <a class="btn" href="/">Kembali ke Halaman Utama</a>
- <p class="foot">Percobaan akses tercatat untuk keperluan keamanan.</p>
- </div>
- <div class="mob" id="mobBlock">
- <div class="pc" aria-hidden="true"><div class="scr">🖥️</div><div class="stand"></div><div class="bas"></div></div>
- <h1>AKSES DITOLAK!</h1>
- <p>Maaf, MyTown saat ini hanya dapat dimainkan melalui PC atau laptop. Penggunaan perangkat HP dan tablet belum didukung.</p>
- <p class="sub">Silakan buka kembali MyTown menggunakan komputer atau laptop untuk melanjutkan permainan.</p>
- <button type="button" class="btn" id="backBtn">Kembali / Tutup Halaman</button>
- <p class="foot" id="closeNote" style="display:none">Halaman tidak bisa ditutup otomatis oleh browser ini — silakan tutup tab secara manual.</p>
- </div>
-<script>(function(){var b=document.getElementById('backBtn');if(!b)return;b.addEventListener('click',function(){
- try{window.close()}catch(e){}
- setTimeout(function(){if(!window.closed){if(history.length>1){history.back();setTimeout(function(){var n=document.getElementById('closeNote');if(n)n.style.display='block'},400)}else{var n=document.getElementById('closeNote');if(n)n.style.display='block'}}},150)})})();</script>
-</main>
+  <main class="shell" role="alert">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span> MYTOWN</div>
+      <div class="top-meta">SYSTEM ACCESS / 01</div>
+    </header>
+
+    <section class="content desktop-only">
+      <aside class="side" aria-hidden="true">
+        <div>
+          <div class="status-line"><span class="status-dot"></span> Access restricted</div>
+          <div class="status-code">403</div>
+        </div>
+        <div class="side-note">Permintaan tidak dapat dilanjutkan melalui jalur akses ini.</div>
+      </aside>
+      <div class="main">
+        <p class="eyebrow">Pembatasan akses</p>
+        <h1>Halaman ini tidak dapat diakses.</h1>
+        <p class="description">Sistem MyTown membatasi akses ke halaman atau wilayah yang tidak tersedia melalui jalur ini.</p>
+        <div class="rule"></div>
+        <div class="instruction">
+          <span class="instruction-mark">01</span>
+          <span>Kembali ke permainan dan gunakan navigasi resmi, seperti portal, dermaga, atau menu di dalam game.</span>
+        </div>
+        <div class="actions">
+          <a class="btn" href="/">Kembali ke MyTown <span class="btn-arrow" aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="content mobile-only" id="mobBlock">
+      <div class="main">
+        <div class="mobile-art" aria-hidden="true">
+          <svg viewBox="0 0 88 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="5" y="4" width="78" height="49" rx="2" stroke="currentColor" stroke-width="2"/>
+            <path d="M34 61H54M44 53V61M19 45H69" stroke="currentColor" stroke-width="2"/>
+            <path d="M37 20L51 34M51 20L37 34" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/>
+          </svg>
+        </div>
+        <p class="eyebrow">Device not supported</p>
+        <h1>MyTown dimainkan di PC atau laptop.</h1>
+        <p class="description">Perangkat HP dan tablet belum didukung. Buka MyTown melalui komputer atau laptop untuk mendapatkan pengalaman bermain yang sesuai.</p>
+        <div class="actions">
+          <button type="button" class="btn" id="backBtn">Kembali / tutup halaman <span class="btn-arrow" aria-hidden="true">↗</span></button>
+          <p class="close-note" id="closeNote">Browser tidak mengizinkan halaman ini ditutup otomatis. Silakan tutup tab secara manual.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>MYTOWN / SYSTEM MESSAGE</span>
+      <span>ACCESS CONTROL</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var button = document.getElementById("backBtn");
+      if (!button) return;
+      button.addEventListener("click", function () {
+        try { window.close(); } catch (_) {}
+        setTimeout(function () {
+          if (!window.closed) {
+            if (history.length > 1) {
+              history.back();
+              setTimeout(function () {
+                var note = document.getElementById("closeNote");
+                if (note) note.style.display = "block";
+              }, 400);
+            } else {
+              var note = document.getElementById("closeNote");
+              if (note) note.style.display = "block";
+            }
+          }
+        }, 150);
+      });
+    })();
+  </script>
 </body>
 </html>
