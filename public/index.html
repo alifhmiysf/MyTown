@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <script>
+/* Roda mouse prioritas: listener capture PERTAMA di window. Mode khusus (mis. teleskop) memasang window.__wheelHook; bila hook mengembalikan true, event tidak diteruskan ke handler lain. */
+addEventListener('wheel',function(e){var h=window.__wheelHook;if(h){var r=false;try{r=h(e)}catch(_){}if(r){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()}}},{passive:false,capture:true});
+</script>
+<script>
 /* MyTown: gerbang perangkat. Hanya PC/laptop. Dijalankan SEBELUM unduhan bumi.glb, three.js, audio, dan multiplayer.
    Deteksi = gabungan User-Agent (+ userAgentData) , iPadOS (UA "Macintosh" tetapi layar sentuh), dan perangkat sentuh-saja
    (tidak ada mouse/touchpad). Ukuran layar/jendela TIDAK dipakai, jadi laptop dengan jendela kecil tidak salah terdeteksi. */
@@ -839,7 +843,8 @@ const deckAt=(x,z,y)=>{if(y===undefined)return-1;const s=deckY(x,z);if(s>.3&&y>=
 const deckIn=(x,z,m)=>{const r=FLY.q(x,z);return !!r&&r.d<FLY.HW-m};
 function deckClamp(o,m){const r=FLY.q(o.x,o.z);if(!r)return 0;const lim=FLY.HW-m;if(r.d<=lim||r.d<1e-6)return 0;const k=lim/r.d;o.x=r.px+(o.x-r.px)*k;o.z=r.pz+(o.z-r.pz)*k;return r.d-lim}
 // area terlarang untuk pohon/dekorasi: dek tol layang + jalan tol datar (z=TZ)
-const tollNear=(x,z,m)=>{const r=FLY.q(x,z);if(r&&r.d<FLY.HW+m)return true;return Math.abs(z-(C0+HALF+24))<6+m&&x>-12&&x<620};
+const tollNear=(x,z,m)=>{const r=FLY.q(x,z);if(r&&r.d<FLY.HW+m)return true;const tz=C0+HALF+24;if(Math.abs(z-tz)<14+m&&(Math.abs(x-70)<30+m||Math.abs(x-(SZ-70))<30+m))return true; // plaza gerbang tol yang lebih lebar
+ return Math.abs(z-tz)<6+m&&x>-12&&x<620};
 var HOMEF=null;
 // ===== TAHAP 4: strip tanah distrik gunung (pengganti aspal yang tertimbun) + permukaan pijak (platform/tangga kayu) =====
 const SOIL_STRIPS=[{x0:68,x1:84,z0:464,z1:600},{x0:8,x1:68,z0:524,z1:540},{x0:84,x1:144,z0:524,z1:540}],SOIL_Y=.125;
@@ -2296,7 +2301,8 @@ function jpWallRun(cx,cz,L,rot,H,top){
  const pl2=new THREE.Mesh(pg,jpStone());pl2.position.set(0,H/2,.06);pl2.rotation.x=-a;g.add(pl2);
  if(top){const wl=new THREE.Mesh(boxUV(L,1.5,.6),jpPlaster());wl.position.set(0,H+.75,-.75);wl.castShadow=true;g.add(wl);
   const cp=new THREE.Mesh(new THREE.BoxGeometry(L+.2,.3,1.1),mat('#2b3138'));cp.position.set(0,H+1.65,-.75);g.add(cp);
-  for(let k=-Math.floor(L/4);k<=Math.floor(L/4);k++){const sl=new THREE.Mesh(new THREE.BoxGeometry(.5,.6,.1),mat('#1b2229'));sl.position.set(k*4,H+.85,-.43);g.add(sl)}}
+  const nS=Math.floor((L/2-.8)/4); // FIX: dulu memakai L/4 sehingga celah panah (kotak hitam) muncul jauh di luar ujung dinding = kotak melayang
+  for(let k=-nS;k<=nS;k++){const sl=new THREE.Mesh(new THREE.BoxGeometry(.5,.6,.1),mat('#1b2229'));sl.position.set(k*4,H+.85,-.43);g.add(sl)}}
  const nx=Math.round(Math.sin(rot)),nz=Math.round(Math.cos(rot)),wx=cx-nx*.75,wz=cz-nz*.75;
  addWallCollider(wx,wz,nx?t:L,nx?L:t,top?H+1.9:H+.4)}
 function jpYagura(x,z){
@@ -4854,17 +4860,62 @@ const tolCv=document.createElement('canvas');{const cv=tolCv;cv.width=128;cv.hei
  x.fillStyle='#f5c518';x.fillRect(0,45,128,2);x.fillRect(0,50,128,2);x.fillStyle='#dddddd';for(const yy of[23,71])x.fillRect(0,yy,64,2);
  const tx=new THREE.CanvasTexture(cv);tx.wrapS=THREE.RepeatWrapping;tx.repeat.set((SZ+16)/10,1);
  const rd=mesh(new THREE.PlaneGeometry(SZ+16,12),new THREE.MeshLambertMaterial({map:tx}),C0,.03,TZ);rd.rotation.x=-Math.PI/2;rd.receiveShadow=true;
- mesh(new THREE.BoxGeometry(SZ+16,.5,.5),mat('#bfc2c8'),C0,.25,TZ);
- for(const k of[-6.3,6.3])mesh(new THREE.BoxGeometry(SZ+16,.45,.12),mat('#a9adb5'),C0,.5,TZ+k);
- for(let px=10;px<SZ;px+=48){mesh(new THREE.CylinderGeometry(.1,.1,6,6),mat('#555a63'),px,3,TZ);mesh(new THREE.SphereGeometry(.28,8,6),LAMPFX.bulb,px,6.1,TZ);LAMPFX.pts.push(px,6.1,TZ)}
- for(const gx of[70,SZ-70]){
-  for(const k of[-6.8,6.8])mesh(new THREE.BoxGeometry(1,6,1),mat('#e8e8ee'),gx,3,TZ+k);
-  mesh(new THREE.BoxGeometry(1.2,1.3,15),mat('#2e7d4f'),gx,6.4,TZ);
-  const sg=ftext('🛣️ GERBANG TOL',9,2.25,0);sg.position.set(gx,8.4,TZ);S.add(sg);
-  mesh(new THREE.BoxGeometry(2.2,2.4,3.4),mat('#f3f3f5'),gx,1.2,TZ);mesh(new THREE.BoxGeometry(2.8,.25,4),mat('#e0533c'),gx,2.55,TZ);
-  addWallCollider(gx,TZ,2.4,3.6,2.5);const arms=[];
-  for(const lz of[TZ-4.5,TZ-1.5,TZ+1.5,TZ+4.5]){const pv=new THREE.Group();pv.position.set(gx,1.2,lz-1.4);S.add(pv);
-   const a=new THREE.Mesh(new THREE.BoxGeometry(.12,.14,2.8),mat('#e03c3c'));a.position.z=1.4;pv.add(a);arms.push(pv)}
+ // ===== GERBANG TOL (plaza realistis): kanopi lebar + papan nama, pulau beton, gardu kaca, pembaca e-toll, palang per lajur =====
+ const GX=[70,SZ-70],TGAP=28;
+ {const xa=C0-(SZ+16)/2,xb=C0+(SZ+16)/2,segs=[];let x0=xa;for(const g of GX.slice().sort((a,b)=>a-b)){if(g-TGAP>x0)segs.push([x0,g-TGAP]);x0=g+TGAP}if(xb>x0)segs.push([x0,xb]);
+  for(const[a,b]of segs){mesh(new THREE.BoxGeometry(b-a,.5,.5),mat('#bfc2c8'),(a+b)/2,.25,TZ);for(const k of[-6.3,6.3])mesh(new THREE.BoxGeometry(b-a,.45,.12),mat('#a9adb5'),(a+b)/2,.5,TZ+k)}}
+ for(let px=10;px<SZ;px+=48){if(GX.some(g=>Math.abs(px-g)<TGAP))continue;mesh(new THREE.CylinderGeometry(.1,.1,6,6),mat('#555a63'),px,3,TZ);mesh(new THREE.SphereGeometry(.28,8,6),LAMPFX.bulb,px,6.1,TZ);LAMPFX.pts.push(px,6.1,TZ)}
+ const tolTex=(w,h,fn)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
+ const fTx=tolTex(1024,96,(x,w,h)=>{x.fillStyle='#0d6b3d';x.fillRect(0,0,w,h);x.fillStyle='#f5c518';x.fillRect(0,h-9,w,9);x.fillStyle='#e8f3ec';x.fillRect(0,0,w,4);
+  x.font='bold 52px Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText('GERBANG TOL MYTOWN',w/2,h/2-2);for(const[cx,d]of[[60,-1],[w-60,1]]){x.beginPath();x.moveTo(cx+d*16,h/2-2);x.lineTo(cx-d*12,h/2-20);x.lineTo(cx-d*12,h/2+16);x.closePath();x.fill()}});
+ const fasciaM=new THREE.MeshLambertMaterial({map:fTx,emissiveMap:fTx,emissive:0x6a6a6a});
+ const lTx=tolTex(128,96,(x,w,h)=>{x.fillStyle='#14171c';x.fillRect(0,0,w,h);x.strokeStyle='#3a3f47';x.lineWidth=6;x.strokeRect(3,3,w-6,h-6);x.fillStyle='#39e27a';x.beginPath();x.moveTo(w/2-20,14);x.lineTo(w/2+20,14);x.lineTo(w/2+20,36);x.lineTo(w/2+32,36);x.lineTo(w/2,62);x.lineTo(w/2-32,36);x.lineTo(w/2-20,36);x.closePath();x.fill();
+  x.font='bold 19px Arial';x.textAlign='center';x.fillStyle='#fff';x.fillText('E-TOLL',w/2,84)});
+ const laneM=new THREE.MeshLambertMaterial({map:lTx,emissiveMap:lTx,emissive:0xaaaaaa});
+ const stripeM=new THREE.MeshLambertMaterial({map:tolTex(64,64,(x,w,h)=>{x.fillStyle='#f2c230';x.fillRect(0,0,w,h);x.fillStyle='#16181c';for(let k=-2;k<4;k++){x.beginPath();x.moveTo(k*24,0);x.lineTo(k*24+12,0);x.lineTo(k*24+12+h,h);x.lineTo(k*24+h,h);x.fill()}})});
+ const armM=new THREE.MeshLambertMaterial({map:tolTex(128,8,(x,w,h)=>{for(let k=0;k<8;k++){x.fillStyle=k%2?'#f4f4f4':'#d8262b';x.fillRect(k*16,0,16,h)}}),emissive:0x220606});
+ const glassM=new THREE.MeshLambertMaterial({color:0x9fd8ff,emissive:0x123a52,transparent:true,opacity:.78});
+ const readerM=mat('#262a31'),screenM=mat('#6dff98',0x2fbf4f),litM=mat('#fff8e6',0xfff0c8);
+ const plazaM=new THREE.MeshLambertMaterial({color:0x2b2d33,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const ISL=[[0,1.6],[5.9,1.4],[-5.9,1.4],[11.35,.7],[-11.35,.7]],LANES=[[3,.8],[8.8,6.6],[-3,-5.2],[-8.8,-11]]; // lajur bersih 4.4 m (sebelumnya 2.8 m)
+ for(const gx of GX){const Z=TZ;
+  // aspal plaza yang melebar (12 m -> 19 m) dengan transisi miring
+  {const sh=new THREE.Shape();sh.moveTo(-28,-6);sh.lineTo(-11,-13.6);sh.lineTo(11,-13.6);sh.lineTo(28,-6);sh.lineTo(28,6);sh.lineTo(11,13.6);sh.lineTo(-11,13.6);sh.lineTo(-28,6);sh.closePath();
+   const pz=mesh(new THREE.ShapeGeometry(sh),plazaM,gx,.036,Z);pz.rotation.x=-Math.PI/2;pz.receiveShadow=true}
+  for(const s of[-1,1]){mbox('#f2c230',13,.012,.13,gx+s*15,.05,Z-.25);mbox('#f2c230',13,.012,.13,gx+s*15,.05,Z+.25);
+   for(const iz of[-5.9,5.9])for(let k=0;k<4;k++)mbox('#e9e9e9',2,.012,.13,gx+s*(9.8+k*3.4),.05,Z+iz);
+}
+  for(const ez of[-13.1,13.1])mbox('#e9e9e9',30,.012,.13,gx,.05,Z+ez);
+  // pulau beton + bantalan tabrak bergaris kuning-hitam
+  for(const[iz,iw]of ISL){mbox('#c4c7cc',16,.28,iw,gx,.14,Z+iz);for(const e of[-1,1])mbox('#f2c230',16,.02,.09,gx,.29,Z+iz+e*(iw/2-.05));
+   for(const s of[-1,1]){const cu=new THREE.Mesh(new THREE.BoxGeometry(.9,.85,iw*.9),stripeM);cu.position.set(gx+s*8.45,.43,Z+iz);cu.castShadow=true;S.add(cu)}
+   addWallCollider(gx,Z+iz,17.8,iw,.9)}
+  // tiang kanopi
+  for(const[iz]of ISL)for(const xs of[-4.6,4.6]){mbox('#9aa0a8',.66,.3,.66,gx+xs,.43,Z+iz);mcyl('#d5d9de',.27,gx+xs,.5,Z+iz,gx+xs,6.52,Z+iz,12)}
+  // kanopi + papan nama hijau di kedua sisi (bercahaya malam hari)
+  {const rf=mesh(new THREE.BoxGeometry(13,.5,27.4),mat('#e3e6ea'),gx,6.75,Z);rf.castShadow=true;rf.receiveShadow=true}
+  mbox('#b9bec5',13.3,.1,27.7,gx,7.05,Z);
+  for(const s of[-1,1]){mbox('#0d6b3d',.3,1.5,27.8,gx+s*6.66,6.55,Z);const fp=new THREE.Mesh(new THREE.PlaneGeometry(27.6,1.4),fasciaM);fp.position.set(gx+s*6.83,6.55,Z);fp.rotation.y=s*Math.PI/2;S.add(fp)}
+  // lampu plafon + rambu lajur E-TOLL
+  for(const[lc]of LANES){const lp=new THREE.Mesh(new THREE.BoxGeometry(9.5,.06,.55),litM);lp.position.set(gx,6.47,Z+lc);S.add(lp);LAMPFX.pts.push(gx,6.2,Z+lc);
+   for(const s of[-1,1]){mbox('#1a1d22',.16,1.02,1.38,gx+s*6.6,5.28,Z+lc);const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.3,.95),laneM);sg.position.set(gx+s*6.69,5.28,Z+lc);sg.rotation.y=s*Math.PI/2;S.add(sg)}}
+  // gardu tol berkaca di pulau tengah & pulau pemisah
+  for(const[iz,iw]of ISL.slice(0,3)){const bw=iw-.3,yb=.28;
+   mbox('#2c5fa0',2.6,1.0,bw,gx,yb+.5,Z+iz);
+   const gl=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.15,bw-.04),glassM);gl.position.set(gx,yb+1.6,Z+iz);S.add(gl);
+   mbox('#2a2f36',2.62,.06,bw+.02,gx,yb+1.02,Z+iz);mbox('#2a2f36',2.62,.06,bw+.02,gx,yb+2.18,Z+iz);
+   for(const sx of[-1.27,1.27])for(const sz of[-1,1])mbox('#2a2f36',.07,1.2,.07,gx+sx,yb+1.6,Z+iz+sz*(bw/2-.02));
+   mbox('#f4f5f7',2.95,.2,bw+.4,gx,yb+2.32,Z+iz);mbox('#d8262b',2.95,.08,bw+.42,gx,yb+2.2,Z+iz);
+   addWallCollider(gx,Z+iz,2.95,bw+.4,2.5)}
+  // palang otomatis + kabinet + pembaca kartu e-toll + polisi tidur per lajur
+  const arms=[];
+  for(const[lc,le]of LANES){const dir=lc>0?1:-1,ax=gx+2.4*dir,rx=gx-2.6*dir,cz=Z+le-.21;
+   mbox('#f2c230',.42,1.0,.42,ax,.78,cz);mbox('#2a2f36',.46,.08,.46,ax,1.32,cz);mbox('#2a2f36',.3,.3,.06,ax,.95,cz+.22);
+   const pv=new THREE.Group();pv.position.set(ax,1.16,Z+le);S.add(pv);
+   const a=new THREE.Mesh(new THREE.BoxGeometry(.1,.12,4.3),armM);a.position.z=2.2;a.castShadow=true;pv.add(a);arms.push(pv);
+   mbox('#3a3f47',.16,1.1,.16,rx,.83,cz);const hd=new THREE.Mesh(new THREE.BoxGeometry(.34,.44,.36),readerM);hd.position.set(rx,1.55,Z+le+.05);S.add(hd);
+   const sc=new THREE.Mesh(new THREE.PlaneGeometry(.24,.18),screenM);sc.position.set(rx-.18*dir,1.6,Z+le+.05);sc.rotation.y=-dir*Math.PI/2;S.add(sc);
+   mbox('#f2c230',.4,.06,4.3,rx-1.6*dir,.065,Z+lc)}
   GATES.push({x:gx,cool:0,open:0,arms})}}
 {const pm=mat('#c9ccd2'),rm=mat('#a9adb5'),{P0,S0,HW,elev}=FLY,n=P0.length,tg=[];
  for(let i=0;i<n;i++){const a=P0[Math.max(0,i-1)],b=P0[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;tg.push([dx/l,dz/l])}
@@ -8202,6 +8253,8 @@ function drawBigMap(){mapDrawn=performance.now();const cv=$('bigmap'),x=cv.getCo
  if(featureActors.police){const pc=featureActors.police.car.position,X=qxv(pc.x),Z=qzv(pc.z);x.fillStyle='#ffdf35';x.strokeStyle='#132033';x.lineWidth=3;x.beginPath();x.arc(X,Z,13,0,6.3);x.fill();x.stroke();x.font='18px serif';x.fillStyle='#111';x.fillText('🚓',X,Z+1);x.font='bold 11px Arial';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=3;x.strokeText('POLISI',X,Z-18);x.fillText('POLISI',X,Z-18)}
  marks.forEach((m,i)=>{const X=qxv(m.x),Z=qzv(m.z);x.fillStyle='#ea4335';x.beginPath();x.arc(X,Z-22,11,0,6.3);x.fill();x.beginPath();x.moveTo(X-6,Z-14);x.lineTo(X+6,Z-14);x.lineTo(X,Z-2);x.fill();x.fillStyle='#fff';x.font='bold 13px Arial';x.fillText(i+1,X,Z-22)});
  if(jobTarget){const X=qxv(jobTarget.x),Z=qzv(jobTarget.z);x.fillStyle='#19a95b';x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(X,Z,12,0,6.3);x.fill();x.stroke();x.fillStyle='#fff';x.font='bold 12px Arial';x.fillText('₽',X,Z+1)}
+ {const v=LASTRIDE.get();if(v){const X=qxv(v.x),Z=qzv(v.z);x.fillStyle='#ff8a1f';x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(X,Z,14,0,6.3);x.fill();x.stroke();x.font='17px serif';x.fillStyle='#000';x.fillText(v.e,X,Z+1);
+  x.font='bold 11px Arial';x.lineWidth=3;x.strokeStyle='#000d';x.fillStyle='#ffd9b0';const lb=v.n.toUpperCase()+' TERAKHIR';x.strokeText(lb,X,Z+25);x.fillText(lb,X,Z+25)}}
  x.fillStyle='#3fa7ff';for(const k in remotes){x.beginPath();x.arc(qxv(remotes[k].x),qzv(remotes[k].z),7,0,6.3);x.fill();x.strokeStyle='#fff';x.lineWidth=2;x.stroke()}
  const me=pl.car?pl.car.position:pl;x.fillStyle='#2f7df633';x.beginPath();x.arc(qxv(me.x),qzv(me.z),22,0,6.3);x.fill();x.save();x.translate(qxv(me.x),qzv(me.z));x.rotate(-(pl.car?pl.car.rotation.y:pl.ang)+Math.PI);x.fillStyle='#1769e0';x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(0,-11);x.lineTo(8,8);x.lineTo(-8,8);x.closePath();x.fill();x.stroke();x.restore();x.restore()}
 let awayOpen=false;
@@ -8213,9 +8266,9 @@ $('awayResume').onclick=closeAwayMenu;$('awayExit').onclick=()=>{try{leaveMultip
 
 const openMap=()=>{if(st==='title'||mapOpen)return;mapOpen=true;mapSync();mapLast=0;document.body.classList.add('mapOpen');clearKeys();document.exitPointerLock?.();$('mapModal').style.display='flex';drawBigMap();setTimeout(hiMap,80)},closeMap=()=>{if(!mapOpen)return;mapOpen=false;document.body.classList.remove('mapOpen');$('mapModal').style.display='none';if(fps.active)requestGamePointerLock();else relock()};
 {const d=document.createElement('div');d.id='mapModal';d.style.cssText='position:fixed;inset:0;background:#070b12fa;will-change:transform;contain:strict;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;z-index:13;padding:10px;font-family:sans-serif;pointer-events:auto';
- d.innerHTML='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><b style="color:#ffd23f;font:20px Impact,sans-serif">🗺️ MYTOWN MAP</b><button class="bBtn" id="mapClr">Hapus tujuan</button><button class="bBtn" id="mapZin" title="Zoom in">＋</button><button class="bBtn" id="mapZout" title="Zoom out">－</button><button class="bBtn" id="mapCtr" title="Ke posisiku">📍</button><button class="bBtn" id="mapX">Tutup (M · ESC)</button></div><canvas id="bigmap" width="1100" height="1100" style="width:min(94vw,66vh);height:min(94vw,66vh);touch-action:none;border:2px solid #b9ddf5a8;border-radius:12px;cursor:crosshair;background:#132638;opacity:.94;box-shadow:0 12px 40px #0009"></canvas><div id="mapLeg" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(92vw,720px);max-height:min(18vh,90px);overflow-y:auto"></div><div style="color:#e1eaf2;font-size:12px;text-align:center">Klik: tujuan · scroll / cubit: zoom · seret atau ← ↑ ↓ →: geser · + / −: zoom · garis biru = rute</div>';
+ d.innerHTML='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><b style="color:#ffd23f;font:20px Impact,sans-serif">🗺️ MYTOWN MAP</b><button class="bBtn" id="mapClr">Hapus tujuan</button><button class="bBtn" id="mapRide" title="Buat rute ke kendaraan yang terakhir kamu pakai">🚗 Kendaraanku</button><button class="bBtn" id="mapZin" title="Zoom in">＋</button><button class="bBtn" id="mapZout" title="Zoom out">－</button><button class="bBtn" id="mapCtr" title="Ke posisiku">📍</button><button class="bBtn" id="mapX">Tutup (M · ESC)</button></div><canvas id="bigmap" width="1100" height="1100" style="width:min(94vw,66vh);height:min(94vw,66vh);touch-action:none;border:2px solid #b9ddf5a8;border-radius:12px;cursor:crosshair;background:#132638;opacity:.94;box-shadow:0 12px 40px #0009"></canvas><div id="mapLeg" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(92vw,720px);max-height:min(18vh,90px);overflow-y:auto"></div><div style="color:#e1eaf2;font-size:12px;text-align:center">Klik: tujuan · scroll / cubit: zoom · seret atau ← ↑ ↓ →: geser · + / −: zoom · garis biru = rute</div>';
  document.body.appendChild(d);const L=$('mapLeg');for(const p of POIS){const b=document.createElement('button');b.className='chip';b.textContent=p.e+' '+p.n;b.onclick=()=>togglePoi(p);L.appendChild(b)}
- $('mapX').onclick=closeMap;$('mapClr').onclick=()=>{marks.length=0};$('mini').onclick=openMap;$('mini').style.cursor='pointer';
+ $('mapX').onclick=closeMap;$('mapClr').onclick=()=>{marks.length=0};$('mapRide').onclick=()=>LASTRIDE.route();$('mini').onclick=openMap;$('mini').style.cursor='pointer';
  const bigmap=$('bigmap');
  bigmap.addEventListener('wheel',e=>{e.preventDefault();const r=bigmap.getBoundingClientRect(),S=bigmap.width,px=(e.clientX-r.left)*S/r.width,py=(e.clientY-r.top)*S/r.height,dy=clamp(e.deltaY*(e.deltaMode===1?33:1),-240,240);
   mapZoomAt(px,py,mapGoal.scale*Math.exp(-dy*.0022));
@@ -8243,7 +8296,7 @@ const navEl=document.createElement('div');navEl.style.cssText='position:fixed;le
 const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,70,10,1,true),new THREE.MeshBasicMaterial({color:0x3fa7ff,transparent:true,opacity:.35,fog:false,depthWrite:false,side:THREE.DoubleSide}));pillar.visible=false;S.add(pillar);
 function mapTick(dt,hx,hz,car){
  for(const g of GATES){g.cool=Math.max(0,g.cool-dt);
-  if(car&&pl.seat===0&&g.cool<=0&&Math.abs(hx-g.x)<3&&Math.abs(hz-TZ)<6){g.cool=10;money=Math.max(0,money-5000);toast('🛣️ Tol dibayar Rp 5.000 — selamat jalan!');beep(660,.1)}
+  if(car&&pl.seat===0&&g.cool<=0&&Math.abs(hx-g.x)<3&&Math.abs(hz-TZ)<13.2){g.cool=10;money=Math.max(0,money-5000);toast('🛣️ Tol dibayar Rp 5.000 — selamat jalan!');beep(660,.1)}
   g.open+=((g.cool>5?1:0)-g.open)*Math.min(1,dt*4);for(const a of g.arms)a.rotation.x=-g.open*1.3}
  if(marks.length&&Math.hypot(marks[0].x-hx,marks[0].z-hz)<8){toast('📍 Sampai di '+marks[0].n+'!');beep(784,.15);setTimeout(()=>beep(1046,.2),120);marks.shift()}
  const destination=marks[0]|| (jobActive?jobTarget:null);
@@ -8946,6 +8999,18 @@ function drawRaceMini(s){
  mb.fillStyle='#fff';mb.fillRect(RACE_START.x-1.3/s,RACE_START.z-5/s,2.6/s,10/s);mb.strokeStyle='#0a121c';mb.lineWidth=1/s;mb.strokeRect(RACE_START.x-1.3/s,RACE_START.z-5/s,2.6/s,10/s);
  mb.restore()}
 function mapCar(c,g,X,Z,u,col,hx,hz){if(!g||!g.visible||hx!==undefined&&Math.hypot(g.position.x-hx,g.position.z-hz)>MINI_R)return;c.save();c.translate(X,Z);c.rotate(-g.rotation.y);c.fillStyle=col;c.strokeStyle='#fff';c.lineWidth=1*u;c.beginPath();if(c.roundRect)c.roundRect(-2.8*u,-4.8*u,5.6*u,9.6*u,2*u);else c.rect(-2.8*u,-4.8*u,5.6*u,9.6*u);c.fill();c.stroke();c.fillStyle='#fff';c.fillRect(-1.8*u,1.4*u,3.6*u,1.5*u);c.restore()}
+// ===== KENDARAAN TERAKHIR: mobil / sepeda / kuda yang terakhir dipakai ditandai di minimap & peta besar =====
+const LASTRIDE={cur:null,last:null,hint:false,
+ KIND:{car:{e:'🚗',n:'Mobil'},bike:{e:'🚲',n:'Sepeda'},horse:{e:'🐎',n:'Kuda'}},
+ now(){if(pl.car&&!pl.boat&&pl.seat===0)return{k:'car',o:pl.car};const H=window.__HM;if(H&&H.h)return{k:'horse',o:H.h};const B=window.DHS&&DHS.BK;if(B&&B.on&&B.cur)return{k:'bike',o:B.cur};return null},
+ pos(r){if(!r||!r.o)return null;const o=r.o;if(r.k==='car')return o.parent?o.position:null;if(typeof o.x==='number')return o;return o.g&&o.g.parent?o.g.position:null},
+ tick(){const n=this.now(),c=this.cur;
+  if(n){if(!c||c.o!==n.o)this.cur=n;if(this.last&&this.last.o===n.o)this.last=null}
+  else if(c){this.cur=null;if(this.pos(c)){this.last=c;if(!this.hint){this.hint=true;try{toast(this.KIND[c.k].e+' Lokasi '+this.KIND[c.k].n.toLowerCase()+' terakhir ditandai di minimap & peta (M)')}catch(e){}}}}
+  if(this.last&&!this.pos(this.last))this.last=null},
+ get(){if(this.cur||!this.last)return null;const p=this.pos(this.last);if(!p)return null;return{x:p.x,z:p.z,e:this.KIND[this.last.k].e,n:this.KIND[this.last.k].n}},
+ route(){const v=this.get();if(!v){toast('Belum ada kendaraan yang kamu tinggalkan');return}
+  for(let i=marks.length-1;i>=0;i--)if(marks[i].ride)marks.splice(i,1);marks.unshift({x:v.x,z:v.z,n:v.n+' terakhir',ride:true});beep(700,.08);toast('📍 Rute ke '+v.n.toLowerCase()+' terakhirmu')}};
 function drawMini(hx,hz,car){
  if(!miniSized){sizeMini();miniSized=true}const W=mini.width;if(!W)return;const s=W/(2*MINI_R);
  mb.setTransform(1,0,0,1,0,0);mb.fillStyle='#2e9cc0';mb.fillRect(0,0,W,W);
@@ -8966,6 +9031,7 @@ function drawMini(hx,hz,car){
  for(const k in remotes){const r=remotes[k],e=miniEdge(r.x,r.z,hx,hz);dot(e[0],e[1],4,'#3fa7ff',true)}
  for(const m of marks){const e=miniEdge(m.x,m.z,hx,hz);dot(e[0],e[1],4.5,'#ea4335',true)}
  if(jobTarget){const e=miniEdge(jobTarget.x,jobTarget.z,hx,hz);dot(e[0],e[1],4.5,'#19a95b',true)}
+ {const v=LASTRIDE.get();if(v&&Math.hypot(v.x-hx,v.z-hz)>3){const e=miniEdge(v.x,v.z,hx,hz),pu=.75+.25*Math.sin(performance.now()*.006);mb.save();mb.globalAlpha=.35;dot(e[0],e[1],10*pu,'#ff8a1f');mb.globalAlpha=1;dot(e[0],e[1],7.5,'#ff8a1f',true);mb.font=(10/s)+'px serif';mb.fillText(v.e,e[0]-ME0,e[1]-ME0+.6/s);mb.restore()}} // kendaraan terakhir (menempel di tepi bila jauh)
  mc.setTransform(1,0,0,1,0,0);mc.clearRect(0,0,W,W);mc.save();mc.beginPath();mc.arc(W/2,W/2,W/2-1,0,6.3);mc.clip();
  mc.drawImage(miniBuf,0,0);
  const g=mc.createRadialGradient(W/2,W/2,W*.38,W/2,W/2,W/2);g.addColorStop(0,'#0a121c00');g.addColorStop(.8,'#0a121c00');g.addColorStop(1,'#0a121c66');mc.fillStyle=g;mc.fillRect(0,0,W,W);mc.restore();
@@ -9247,10 +9313,22 @@ function charLodTick(now){if(!MTP.charLod||now-_lodAt<250)return;_lodAt=now;cons
  for(const k in remotes){const g=remotes[k].g;if(g.visible)MTP.charLod(g,c.distanceTo(g.position))}}
 let _shF=0,_shOn=false,_shLX=0,_shLZ=0,_shLY=0,_shMv=0;
 let mapRender=0;
+// MENU: kamera kota di latar menu dibuat halus — waktu kamera memakai dt yang dihaluskan (tidak meloncat saat ada frame berat),
+// resolusi render di belakang overlay menu sedikit diturunkan, dan peta bayangan statis tidak dirender ulang tiap frame.
+// Tidak menyentuh proses loading (bumi.glb / gate tetap sama) dan dipulihkan otomatis saat game dimulai.
+const TCAM={t:0,sdt:1/60,pr0:0,low:0,on:false,f:0};
+function titleCamTick(dt){
+ if(!TCAM.on){TCAM.on=true;TCAM.f=0;try{TCAM.pr0=R.getPixelRatio();TCAM.low=Math.min(TCAM.pr0,isMobile?.75:.85);if(TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.low);if(typeof rs==='function')rs()}}catch(e){}}
+ else if(TCAM.low&&R.getPixelRatio()!==TCAM.low){try{TCAM.pr0=R.getPixelRatio();TCAM.low=Math.min(TCAM.pr0,isMobile?.75:.85);if(TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.low);if(typeof rs==='function')rs()}}catch(e){}} // grafik diganti di menu
+ TCAM.f++;R.shadowMap.autoUpdate=false;if(TCAM.f<4||TCAM.f%45===0)R.shadowMap.needsUpdate=true; // bayangan kota statis: cukup diperbarui sesekali
+ const d=dt>0&&dt<.1?dt:TCAM.sdt;TCAM.sdt+=(d-TCAM.sdt)*.08;TCAM.t+=TCAM.sdt;return TCAM.sdt}
+function titleCamEnd(){if(!TCAM.on)return;TCAM.on=false;R.shadowMap.autoUpdate=true;R.shadowMap.needsUpdate=true;
+ try{if(TCAM.pr0&&R.getPixelRatio()===TCAM.low&&TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.pr0);if(typeof rs==='function')rs()}}catch(e){}}
+window.__titleResRestore=titleCamEnd;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;
- if(st==='title'){GA.pauseAll();const a=t/6000;seaTick(t*.001);for(const cl of clouds){cl.g.position.x+=cl.sp*dt;if(cl.g.position.x>SZ+220)cl.g.position.x=-220}
-  if(giantBall)giantBall.rotation.y+=dt*.8;C.position.set(C0+Math.sin(a)*170,75,C0+Math.cos(a)*170);C.lookAt(C0,10,C0)}
- else{if(!awayOpen)update(dt,t);else GA.pauseAll();stepBilliard(dt);adaptRes(dt)}
+ if(st==='title'){GA.pauseAll();const sd=titleCamTick(dt),a=TCAM.t/6;seaTick(TCAM.t);for(const cl of clouds){cl.g.position.x+=cl.sp*sd;if(cl.g.position.x>SZ+220)cl.g.position.x=-220}
+  if(giantBall)giantBall.rotation.y+=sd*.8;C.position.set(C0+Math.sin(a)*170,75+Math.sin(a*1.7)*2.5,C0+Math.cos(a)*170);C.lookAt(C0,10,C0)}
+ else{if(TCAM.on)titleCamEnd();try{LASTRIDE.tick()}catch(e){}if(!awayOpen)update(dt,t);else GA.pauseAll();stepBilliard(dt);adaptRes(dt)}
  // HP: peta bayangan diperbarui tiap 2 frame (hemat GPU). Saat intro sinematik dibiarkan seperti semula.
  {const _dm=Math.abs(pl.x-_shLX)+Math.abs(pl.z-_shLZ)+Math.abs(pl.y-_shLY);_shLX=pl.x;_shLZ=pl.z;_shLY=pl.y;if(_dm>.003||pl.tumble||(window.DHS&&DHS.BK&&DHS.BK.on))_shMv=.6;else if(_shMv>0)_shMv-=dt} // bayangan karakter/kuda/sepeda diperbarui TIAP frame saat bergerak (tidak patah-patah)
  if((isMobile||MTP.tier>=2||dprTier>=2||PERF4.mtn)&&st!=='title'&&!document.body.classList.contains('introOn')&&!(pl.car||pl.funRide||pl.running)&&_shMv<=0){_shF^=1;R.shadowMap.autoUpdate=!_shF;_shOn=true}
@@ -11451,8 +11529,10 @@ safe('obs',()=>{const ox=322,oz=-725,y=Y(ox,oz),g=P3.group(ox,oz,40,600),yT=y+7.
  // penyangga di bawah tangga
  for(let k=1;k<=3;k++){const x=sx0+L*k/4;for(const sd of[-1,1])P3.cyl(g,.12,.14,Math.max(.1,sH(x)-yB),WD,x,yB,oz+sd*1.0,5,false)}
  // ===== TELESKOP PUNCAK: model detail + mode pandang (roda mouse maju = zoom in, mundur = zoom out) =====
- const TX=ox-.8,TZ=oz,PYW=yT+1.42,SC={on:false,yaw:Math.atan2(C0-(ox-.8),C0-oz),pit:.05,M:2.2,Mc:1,sav:null,f:40,fr:0,dist:-1,probeT:0};
- const tg=new THREE.Group();tg.position.set(TX,yT,TZ);g.add(tg);
+ const TPD=.4,TX=ox-.8,TZ=oz,PYW=yT+TPD+1.75,SC={on:false,yaw:Math.atan2(C0-(ox-.8),C0-oz),pit:.05,M:2.2,Mc:1,sav:null,f:40,fr:0,dist:-1,probeT:0,pk:{l:0,r:0,u:0,d:0}};
+ const tg=new THREE.Group();tg.position.set(TX,yT+TPD,TZ);g.add(tg);
+ // alas kayu: teleskop dinaikkan agar lensa berada di atas pagar platform
+ P3.box(g,1.6,TPD,1.6,'#5e4c3a',TX,yT,TZ,{col:false});P3.box(g,1.75,.06,1.75,'#7a6a52',TX,yT+TPD-.03,TZ,{col:false});
  const mNavy=P3.mat('#1c2940'),mBr=P3.mat('#a88338'),mMet=P3.mat('#3b4048'),mBlk=P3.mat('#0e1012'),mGlass=new THREE.MeshLambertMaterial({color:0x4a86c4,emissive:0x0c2a4a,transparent:true,opacity:.85});
  const tcyl=(par,r1,r2,len,x,y,z,m,seg)=>{const ge=new THREE.CylinderGeometry(r1,r2,len,seg||16);ge.rotateX(Math.PI/2);const me=new THREE.Mesh(ge,m);me.position.set(x,y,z);me.castShadow=true;par.add(me);return me};
  // kaki tripod + nampan + kepala
@@ -11477,7 +11557,8 @@ safe('obs',()=>{const ox=322,oz=-725,y=Y(ox,oz),g=P3.group(ox,oz,40,600),yT=y+7.
   // pencari kecil di atas tabung
   tcyl(TP,.03,.03,.4,0,.185,-.12,mBlk,10);tcyl(TP,.036,.036,.07,0,.185,.1,mBlk,10);
   for(const z of[-.25,.08]){const br=new THREE.Mesh(new THREE.BoxGeometry(.03,.1,.03),mMet);br.position.set(0,.12,z);TP.add(br)}}
- const aim=()=>{thY.rotation.y=SC.yaw;TP.rotation.x=SC.pit};aim();
+ const TREST=-.32; // pose diam: lensa objektif menghadap sedikit ke atas (positif = menunduk)
+ const aim=()=>{thY.rotation.y=SC.yaw;TP.rotation.x=SC.on?SC.pit:TREST};aim();
  // ---------- UI lensa ----------
  const sty=document.createElement('style');sty.textContent='#p3scope{position:fixed;inset:0;display:none;z-index:8;pointer-events:none;overflow:hidden;font-family:system-ui,sans-serif;color:#e8f0f8}'
   +'#p3scope .ring{position:absolute;left:50%;top:50%;width:min(92vw,92vh);height:min(92vw,92vh);transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 120vmax #000,inset 0 0 6vmin 1.5vmin rgba(0,0,0,.65),inset 0 0 0 .5vmin #2a2d33,0 0 0 .9vmin #6f5a2a}'
@@ -11491,27 +11572,31 @@ safe('obs',()=>{const ox=322,oz=-725,y=Y(ox,oz),g=P3.group(ox,oz,40,600),yT=y+7.
  ui.innerHTML='<div class="ring"></div><svg viewBox="0 0 200 200"><g stroke="#0a0a0a" stroke-width=".35" fill="none"><path d="M6 100H92M108 100H194M100 6V92M100 108V194"/><circle cx="100" cy="100" r="1.1"/></g>'
   +'<g stroke="#0a0a0a" stroke-width=".3">'+[1,2,3,4,5,6,7,8].map(i=>{const o=i*10,h=i%2?1.6:2.6;return'<path d="M'+(100-o)+' '+(100-h)+'v'+2*h+'M'+(100+o)+' '+(100-h)+'v'+2*h+'M'+(100-h)+' '+(100-o)+'h'+2*h+'M'+(100-h)+' '+(100+o)+'h'+2*h+'"/>'}).join('')+'</g></svg>'
   +'<div class="top">🔭 TELESKOP PUNCAK</div><div class="hud" id="p3scHud"></div>'
-  +'<div class="hint">Gerakkan mouse = melihat sekeliling · Roda mouse maju = zoom in · mundur = zoom out · E / Esc = keluar</div>'
+  +'<div class="hint">Mouse / A D / ← → = geser kiri-kanan · W S / ↑ ↓ = atas-bawah · Roda mouse = zoom · Shift + roda = geser · E / Esc = keluar</div>'
   +'<div class="bt"><button data-a="o" aria-label="Zoom out">−</button><button data-a="i" aria-label="Zoom in">+</button><button data-a="x" aria-label="Keluar" style="font-size:14px;padding:0 12px">✕ Keluar</button></div>';
  document.body.appendChild(ui);const hudEl=ui.querySelector('#p3scHud');
  const zoomBy=f=>{SC.M=clamp(SC.M*f,1,40)};
  ui.querySelector('.bt').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const a=e.target.dataset&&e.target.dataset.a;if(a==='i')zoomBy(1.35);else if(a==='o')zoomBy(1/1.35);else if(a==='x')leave()});
  const compass=d=>['U','TL','T','TG','S','BD','B','BL'][Math.round(d/45)%8]; // arah mata angin (Utara/Timur Laut/Timur/Tenggara/Selatan/Barat Daya/Barat/Barat Laut)
  function enter(){if(SC.on||P3.busy||!P3.onFoot())return;
-  SC.on=true;P3.busy=true;SC.sav={yaw,pitch,far:C.far,near:C.near,vis:pl.g.visible};SC.M=2.2;SC.Mc=1;SC.dist=-1;SC.probeT=0;
+  SC.on=true;P3.busy=true;SC.pit=.05;SC.hid=[];for(const o of g.children){if(o!==tg&&o.visible){o.visible=false;SC.hid.push(o)}} // pagar, tiang, atap, tangga disembunyikan: pandangan lensa bersih
+  SC.sav={yaw,pitch,far:C.far,near:C.near,vis:pl.g.visible};SC.M=2.2;SC.Mc=1;SC.dist=-1;SC.probeT=0;SC.pk.l=SC.pk.r=SC.pk.u=SC.pk.d=0;
   try{clearKeys()}catch(e){}pl.running=false;thY.visible=false;pl.g.visible=false;ui.style.display='block';
   try{requestGamePointerLock()}catch(e){}try{beep(380,.1,'sine',.04);setTimeout(()=>beep(560,.12,'sine',.04),90)}catch(e){}
   if(!P3.flags.sawFog){P3.flags.sawFog=true;P3.saveFlags();setTimeout(()=>{if(SC.on)P3.say('TELESKOP','Di barat daya, jauh di tengah laut, pulau diselimuti kabut yang tak pernah hilang.',6200)},900)}
   setTimeout(()=>{try{P3.reward('obs-tele',150000,'Binokular lama menyimpan beberapa lembar uang.')}catch(e){}},1500)}
- function leave(){if(!SC.on)return;SC.on=false;P3.busy=false;ui.style.display='none';thY.visible=true;aim();
+ function leave(){if(!SC.on)return;SC.on=false;P3.busy=false;ui.style.display='none';thY.visible=true;aim();if(SC.hid){for(const o of SC.hid)o.visible=true;SC.hid=null}
   if(SC.sav){yaw=SC.sav.yaw;pitch=SC.sav.pitch;C.far=SC.sav.far;C.near=SC.sav.near;pl.g.visible=SC.sav.vis}
   fov=BASEFOV;C.fov=BASEFOV;C.updateProjectionMatrix();try{beep(300,.1,'sine',.03)}catch(e){}}
  // ---------- kamera: dipasang SETELAH kamera biasa di tiap frame ----------
  P3.post.push((dt,now)=>{if(!SC.on)return;
   if(!P3.onFoot()||Math.hypot(pl.x-TX,pl.z-TZ)>7||Math.abs(pl.y-yT)>4){leave();return}
+  {const pr=Math.max(.02,SC.f/65)*1.6*dt;SC.yaw+=(SC.pk.l-SC.pk.r)*pr;SC.pit=clamp(SC.pit+(SC.pk.d-SC.pk.u)*pr*.6,-1.2,1.1)}
   SC.Mc+=(SC.M-SC.Mc)*Math.min(1,dt*8);const f=2*Math.atan(Math.tan(65*Math.PI/360)/SC.Mc)*180/Math.PI;SC.f=f;
   const sw=.00045*Math.min(SC.Mc,18),yw=SC.yaw+Math.sin(now*.0013)*sw,pt=SC.pit+Math.sin(now*.0017+1)*sw,cp=Math.cos(pt),dx=Math.sin(yw)*cp,dy=-Math.sin(pt),dz=Math.cos(yw)*cp;
-  C.far=4200;C.near=.5;C.position.set(TX-dx*.3,PYW-dy*.3,TZ-dz*.3);C.lookAt(TX+dx*30,PYW+dy*30,TZ+dz*30);fov=f;C.fov=f;C.updateProjectionMatrix();
+  C.far=4200;C.near=1;if(SC.hid)for(const o of SC.hid)o.visible=false;C.position.set(TX-dx*.3,PYW-dy*.3,TZ-dz*.3); 
+  /* near 1: pagar, tiang & atap pos pengamat tidak menutupi lensa */
+  C.lookAt(TX+dx*30,PYW+dy*30,TZ+dz*30);fov=f;C.fov=f;C.updateProjectionMatrix();
   pl.g.visible=false;
   // kabut dijarangkan agar pemandangan sampai ujung kota terlihat (tetap ada kabut tipis sebagai kesan jarak)
   S.fog.near=Math.max(S.fog.near*4,420);S.fog.far=Math.max(S.fog.far*5,3000);try{seaUniforms.uFogNear.value=S.fog.near+20;seaUniforms.uFogFar.value=S.fog.far+90}catch(e){}
@@ -11527,10 +11612,16 @@ safe('obs',()=>{const ox=322,oz=-725,y=Y(ox,oz),g=P3.group(ox,oz,40,600),yT=y+7.
  {const _j=jump;jump=function(){if(SC.on)return;return _j.apply(this,arguments)}}
  {const _u=update,MV=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight'];
   update=function(dt,now){if(!SC.on)return _u(dt,now);const sv=MV.map(k=>K[k]),tx=tv.x,ty=tv.y;MV.forEach(k=>K[k]=false);tv.x=tv.y=0;try{return _u(dt,now)}finally{MV.forEach((k,i)=>K[k]=sv[i]);tv.x=tx;tv.y=ty}}}
- addEventListener('wheel',e=>{if(!SC.on)return;e.preventDefault();e.stopPropagation();const d=e.deltaMode===1?e.deltaY*33:e.deltaY;zoomBy(Math.exp(-clamp(d,-400,400)*.0024))},{passive:false,capture:true}); // deltaY<0 (roda ke depan) = zoom in
+ const scWheel=e=>{if(!SC.on)return false;const u=e.deltaMode===1?33:e.deltaMode===2?400:1;let d=e.deltaY*u,h=e.deltaX*u;
+  if(e.shiftKey&&!h){h=d;d=0} // Shift + roda = geser kiri/kanan
+  if(h)SC.yaw-=clamp(h,-300,300)*.0016*Math.max(.02,SC.f/65)*1.6;
+  if(d)zoomBy(Math.exp(-clamp(d,-300,300)*.0028));return true}; // deltaY<0 (roda ke depan) = zoom in, ke belakang = zoom out
+ {const prev=window.__wheelHook;window.__wheelHook=e=>scWheel(e)||(prev?prev(e):false)}
+ addEventListener('keyup',e=>{const c=e.code;if(c==='KeyA'||c==='ArrowLeft')SC.pk.l=0;else if(c==='KeyD'||c==='ArrowRight')SC.pk.r=0;else if(c==='KeyW'||c==='ArrowUp')SC.pk.u=0;else if(c==='KeyS'||c==='ArrowDown')SC.pk.d=0},true);
  addEventListener('keydown',e=>{if(!SC.on)return;const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
   if(e.code==='KeyE'||e.code==='KeyQ'||e.code==='Escape'||e.code==='Backspace'){e.preventDefault();e.stopImmediatePropagation();leave();return}
-  if(e.code==='Equal'||e.code==='NumpadAdd'||e.code==='PageUp'){zoomBy(1.3)}else if(e.code==='Minus'||e.code==='NumpadSubtract'||e.code==='PageDown'){zoomBy(1/1.3)}
+  {const v=e.type==='keydown'?1:0,c=e.code;if(c==='KeyA'||c==='ArrowLeft')SC.pk.l=v;else if(c==='KeyD'||c==='ArrowRight')SC.pk.r=v;else if(c==='KeyW'||c==='ArrowUp')SC.pk.u=v;else if(c==='KeyS'||c==='ArrowDown')SC.pk.d=v}
+  if(e.repeat&&(e.code==='Equal'||e.code==='NumpadAdd'||e.code==='PageUp'||e.code==='Minus'||e.code==='NumpadSubtract'||e.code==='PageDown')){}else if(e.code==='Equal'||e.code==='NumpadAdd'||e.code==='PageUp'){zoomBy(1.3)}else if(e.code==='Minus'||e.code==='NumpadSubtract'||e.code==='PageDown'){zoomBy(1/1.3)}
   if(/^(Key|Digit|Space|Arrow|Shift|Tab|Numpad|Equal|Minus|Page)/.test(e.code)){e.preventDefault();e.stopImmediatePropagation()}},true);
  P3.spot({id:'obs-tele',x:TX,z:TZ,r:4.5,y:yT,label:'Gunakan teleskop',fn:enter});
  P3.note(ox-1.6,oz+1.8,'Buku Pengamat','\"Tiap malam ada kilatan merah dari arah laut barat daya. Bukan petir.\"',{r:3.2,y:yT});
@@ -14518,6 +14609,7 @@ if(typeof origStart==='function'){
   if(I.on)return;
   let skip=false;try{skip=!!(window.P3&&window.P3.pendingReturn)||/[?&]nointro\b/.test(location.search)}catch(e){}
   if(!skip&&!window.__MT_READY){try{toast('Tunggu sebentar, dunia masih dimuat…')}catch(e){}return}
+  try{if(window.__titleResRestore)window.__titleResRestore()}catch(e){} // pulihkan resolusi/bayangan menu SEBELUM intro mencatat resolusi asli
   if(!skip)begin();
   return origStart.apply(this,arguments)};
  const go=gid('go');if(go)go.onclick=()=>window.startGame();
@@ -15575,7 +15667,7 @@ function build(){
 }
 
 /* ---------- naik / turun ---------- */
-const HM={h:null,lx:0,lz:0,warn:0};
+const HM={h:null,lx:0,lz:0,warn:0};window.__HM=HM;
 const hint=document.createElement('div');hint.style.cssText='position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:9;display:none;padding:8px 16px;border-radius:999px;background:#1a2438ee;border:1px solid #fff6;color:#fff;font:600 14px sans-serif;pointer-events:none;white-space:nowrap';document.body.appendChild(hint);
 const free=()=>st==='play'&&!pl.car&&!pl.boat&&!pl.ride&&!pl.funRide&&!pl.lying&&!pl.fishing&&!fps.active&&pl.movieSeat<0&&!pl.chairSeat&&!P3.inRoom&&!P3.busy&&BF.lock<=0&&!balloonPassenger&&railPassenger<0;
 function nearHorse(){let b=null,bd=3.4;for(const h of horses){if(h===HM.h)continue;const d=dist(h.x,h.z,pl.x,pl.z);if(d<bd){bd=d;b=h}}return b}
@@ -16609,7 +16701,7 @@ function bake(){
  /* rel, tol, tol layang, dermaga */
  {const z=RAIL_STATIONS[0].z,a=RAIL_STATIONS[0].x,b=RAIL_STATIONS[1].x;line([[a,z],[b,z]],5,'#8b8378');line([[a,z],[b,z]],3.2,'#f7f4ec',[3,3])}
  rr(-8,TZ-6.6,SZ+16,13.2,2,'#5c626d');line([[-8,TZ],[SZ+8,TZ]],.8,'#f5c518');for(const o of[-3,3])line([[-8,TZ+o],[SZ+8,TZ+o]],.4,'#ffffffaa',[5,5]);
- for(const g of GATES)rr(g.x-2,TZ-8,4,16,1,'#2e7d4f','#fff');
+ for(const g of GATES)rr(g.x-2,TZ-13.8,4,27.6,1,'#2e7d4f','#fff');
  x.globalAlpha=.62;line(FLY.P0,FLY.HW*2+3,'rgba(30,25,20,.28)');line(FLY.P0,FLY.HW*2,'#c4802c');line(FLY.P0,FLY.HW*2-2.4,'#ffb455');line(FLY.P0,.6,'#fff6e0',[6,5]);x.globalAlpha=1;
  for(const d of dockFloors){if(d.x<MAP.x0||d.x>MAP.x0+MAP.w||d.z>MAP.z0+MAP.h)continue;rr(d.x-d.halfWidth,d.z-d.halfLength,d.halfWidth*2,d.halfLength*2,1,'#a47c55','#6a4b36');for(let t=d.z-d.halfLength+2;t<d.z+d.halfLength;t+=2.4)line([[d.x-d.halfWidth,t],[d.x+d.halfWidth,t]],.35,'#6a4b36')}
 }
