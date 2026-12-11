@@ -9316,17 +9316,22 @@ let mapRender=0;
 // MENU: kamera kota di latar menu dibuat halus — waktu kamera memakai dt yang dihaluskan (tidak meloncat saat ada frame berat),
 // resolusi render di belakang overlay menu sedikit diturunkan, dan peta bayangan statis tidak dirender ulang tiap frame.
 // Tidak menyentuh proses loading (bumi.glb / gate tetap sama) dan dipulihkan otomatis saat game dimulai.
-const TCAM={t:0,sdt:1/60,pr0:0,low:0,on:false,f:0};
-function titleCamTick(dt){
- if(!TCAM.on){TCAM.on=true;TCAM.f=0;try{TCAM.pr0=R.getPixelRatio();TCAM.low=Math.min(TCAM.pr0,isMobile?.75:.85);if(TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.low);if(typeof rs==='function')rs()}}catch(e){}}
- else if(TCAM.low&&R.getPixelRatio()!==TCAM.low){try{TCAM.pr0=R.getPixelRatio();TCAM.low=Math.min(TCAM.pr0,isMobile?.75:.85);if(TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.low);if(typeof rs==='function')rs()}}catch(e){}} // grafik diganti di menu
- TCAM.f++;R.shadowMap.autoUpdate=false;if(TCAM.f<4||TCAM.f%45===0)R.shadowMap.needsUpdate=true; // bayangan kota statis: cukup diperbarui sesekali
+const TCAM={t:0,sdt:1/60,pr0:0,low:0,on:false,f:0,k:1,acc:0,n:0,far0:0,bad:0};
+function _tcLow(){return Math.max(.5,Math.min(TCAM.pr0,isMobile?.75:.85)*TCAM.k)}
+function titleCamTick(dt,raw){
+ if(!TCAM.on){TCAM.on=true;TCAM.f=0;TCAM.acc=TCAM.n=TCAM.bad=0;try{TCAM.pr0=R.getPixelRatio();TCAM.low=_tcLow();if(TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.low);if(typeof rs==='function')rs()}
+  if(C.far>700){TCAM.far0=C.far;C.far=640;C.updateProjectionMatrix()}}catch(e){}} // kabut menutup total di ~470-565 m: objek di luar 640 m tidak perlu digambar
+ else if(TCAM.low&&R.getPixelRatio()!==TCAM.low){try{TCAM.pr0=R.getPixelRatio();TCAM.low=_tcLow();if(TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.low);if(typeof rs==='function')rs()}}catch(e){}} // grafik diganti di menu
+ TCAM.f++;R.shadowMap.autoUpdate=false;if(TCAM.f<4)R.shadowMap.needsUpdate=true; // kota di latar menu statis: peta bayangan dirender sekali saja (dulu ulang tiap 45 frame = hentakan periodik)
+ // governor resolusi menu: bila rata-rata FPS < 46 selama 2 jendela berturut (1,5 dtk), turunkan resolusi bertahap sampai x0,5. Hanya berlaku di menu; dipulihkan saat PLAY.
+ if(TCAM.f>90&&raw>0&&raw<.25){TCAM.acc+=raw;TCAM.n++;if(TCAM.acc>=1.5){const f=TCAM.n/TCAM.acc;TCAM.acc=TCAM.n=0;
+  if(f<46){if(++TCAM.bad>=2&&TCAM.k>.62){TCAM.bad=0;TCAM.k*=.85;try{const nl=_tcLow();if(nl!==TCAM.low){TCAM.low=nl;R.setPixelRatio(nl);if(typeof rs==='function')rs()}}catch(e){}}}else TCAM.bad=0}}
  const d=dt>0&&dt<.1?dt:TCAM.sdt;TCAM.sdt+=(d-TCAM.sdt)*.08;TCAM.t+=TCAM.sdt;return TCAM.sdt}
 function titleCamEnd(){if(!TCAM.on)return;TCAM.on=false;R.shadowMap.autoUpdate=true;R.shadowMap.needsUpdate=true;
- try{if(TCAM.pr0&&R.getPixelRatio()===TCAM.low&&TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.pr0);if(typeof rs==='function')rs()}}catch(e){}}
+ try{if(TCAM.far0){C.far=TCAM.far0;TCAM.far0=0;C.updateProjectionMatrix()}if(TCAM.pr0&&R.getPixelRatio()===TCAM.low&&TCAM.low!==TCAM.pr0){R.setPixelRatio(TCAM.pr0);if(typeof rs==='function')rs()}}catch(e){}}
 window.__titleResRestore=titleCamEnd;
-function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;
- if(st==='title'){GA.pauseAll();const sd=titleCamTick(dt),a=TCAM.t/6;seaTick(TCAM.t);for(const cl of clouds){cl.g.position.x+=cl.sp*sd;if(cl.g.position.x>SZ+220)cl.g.position.x=-220}
+function loop(t){requestAnimationFrame(loop);const raw=(t-last)/1000||0,dt=Math.min(.05,raw);last=t;
+ if(st==='title'){GA.pauseAll();const sd=titleCamTick(dt,raw),a=TCAM.t/6;seaTick(TCAM.t);for(const cl of clouds){cl.g.position.x+=cl.sp*sd;if(cl.g.position.x>SZ+220)cl.g.position.x=-220}
   if(giantBall)giantBall.rotation.y+=sd*.8;C.position.set(C0+Math.sin(a)*170,75+Math.sin(a*1.7)*2.5,C0+Math.cos(a)*170);C.lookAt(C0,10,C0)}
  else{if(TCAM.on)titleCamEnd();try{LASTRIDE.tick()}catch(e){}if(!awayOpen)update(dt,t);else GA.pauseAll();stepBilliard(dt);adaptRes(dt)}
  // HP: peta bayangan diperbarui tiap 2 frame (hemat GPU). Saat intro sinematik dibiarkan seperti semula.
@@ -9414,7 +9419,7 @@ const PERF4=(()=>{
  function verCheck(){for(const rec of [...done.values()]){const im=rec.im;if(im.instanceMatrix.version!==rec.ver||im.count!==rec.cnt){undo(rec);im.userData.__noChunk=0;im.userData.__seen=undefined}}}
  return{get mtn(){return mtn},
   tick(){
-   frame++;if(typeof st!=='undefined'&&st==='title')return;
+   frame++;
    const cp=C.position;
    if(frame-lastScan>300||frame===30){lastScan=frame;scan();collectLightsAndSmall()}
    if(frame%24===0||frame===31)lightPass(cp);

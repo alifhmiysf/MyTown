@@ -32,7 +32,7 @@ function detect(){
    points/spots = jumlah lampu aktif tetap, tiny/shadow = jarak (m) detail kecil & bayangan karakter, low = FPS pemicu turun resolusi. */
 var DESK=[
  {pr:2,  min:1,   shadow:2048,soft:true, draw:1.2, points:14,spots:4,tiny:45,charShadow:60,low:34,up:56},
- {pr:1.5,min:.85, shadow:2048,soft:true, draw:1,   points:8, spots:4,tiny:28,charShadow:34,low:40,up:56},
+ {pr:1.25,min:.8, shadow:1536,soft:false,draw:.95, points:6, spots:3,tiny:28,charShadow:34,low:46,up:57},
  {pr:1,  min:.75, shadow:1024,soft:false,draw:.85, points:5, spots:2,tiny:16,charShadow:20,low:45,up:56},
  /* VERY LOW: tanpa bayangan dinamis (shadow:0 = peta bayangan tidak dibuat sama sekali), resolusi dasar 1x dengan lantai adaptif .7,
     antialias bawaan (MSAA) tetap dipertahankan karena tanpa render-target/pass tambahan, 3 PointLight + 1 SpotLight, jarak pandang x.62 */
