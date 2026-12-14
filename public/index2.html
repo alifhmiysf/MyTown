@@ -57,6 +57,7 @@ html.touch .tb{display:block}
 <script src="mytown-nav.js"></script>
 <script src="mytown-secret-progress.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="mytown-fashion.js"></script>
 <script>/* cadangan: bila mytown-secret-progress.js tidak ada (mis. file dibuka sendirian/di preview), pakai penghitung kosong agar dunia tetap termuat */
 window.MyTownSecretProgress=window.MyTownSecretProgress||{add(){return{found:0,total:0}},getProgress(){return{found:0,total:0}},subscribe(){return function(){}}};</script>
 <script>
@@ -1053,7 +1054,13 @@ function boot(){
   await step('Menyalakan api dan abu…',()=>{buildParticles()});
   await step('Membangun reruntuhan dan batu obsidian…',()=>{buildRuins();buildSpires();buildDecay();buildHorror();buildFort();buildBridges();buildCorpses();buildCrystals();buildReturnPortal();buildCave();buildGuardians();buildHealFires();buildHorse();if(HELL.crystals.length>=3)unlockHorse(false)});
   await step('Membangunkan sang naga…',()=>{buildDragon()});
-  hm=makeHuman(T.shirt,T.gender);hm.g.rotation.order='YXZ';S.add(hm.g);updCrys();updHorse();
+  hm=makeHuman(T.shirt,T.gender);hm.g.rotation.order='YXZ';S.add(hm.g);
+  try{ /* samakan baju dengan index.html: baca lemari yang sama (localStorage myTownWardrobe) */
+   const ws=JSON.parse(localStorage.getItem('myTownWardrobe')||'null');
+   if(ws&&ws.worn&&window.MT_FASHION){const worn={},colors={};
+    for(const s in ws.worn){const it=MT_FASHION.get(ws.worn[s]);if(it&&it.slot===s)worn[s]=it.id}
+    if(ws.colors)for(const k in ws.colors){const c=MT_FASHION.hex(ws.colors[k]);if(c)colors[k]=c}
+    MT_FASHION.dress(hm.g,worn,{colors,glassesOff:!!ws.glassesOff})}}catch(e){console.warn('[hell] baju tidak terpasang',e)}updCrys();updHorse();
   HELL.visits++;persist();
   $('load').style.display='none';$('startMsg').textContent=standalone?'Dibuka langsung tanpa portal — progres MyTown tidak terhubung.':'Selamat datang, '+(T.name||'Pemain')+'. Uang, inventori, dan posisimu aman.';
   $('startBtn').onclick=beginPlay;

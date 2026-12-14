@@ -91,6 +91,10 @@ P.lights=function(T,scene,camera){
  if(proto&&!proto.add.__mt){var add0=proto.add,hooked=function(){for(var i=0;i<arguments.length;i++){var a=arguments[i];if(a&&(a.isPointLight||a.isSpotLight)&&!a.__mtDummy)a.layers.mask=0}return add0.apply(this,arguments)};hooked.__mt=1;proto.add=hooked}
  var started=false;
  function scan(){scene.traverse(function(o){if((o.isPointLight||o.isSpotLight)&&!known.has(o)&&!dummies.has(o)){known.add(o);list.push(o);o.layers.mask=0}})}
+ /* pemindaian lampu berkala dibuat bertahap (tanpa hitch pada scene 47.000 objek) */
+ var scanI=-1,scanN=0;
+ function scanVisit(o){scanN++;if((o.isPointLight||o.isSpotLight)&&!known.has(o)&&!dummies.has(o)){known.add(o);list.push(o);o.layers.mask=0}}
+ function scanStep(){if(scanI<0)return;var ch=scene.children;scanN=0;while(scanI<ch.length&&scanN<3000)ch[scanI++].traverse(scanVisit);if(scanI>=ch.length)scanI=-1}
  function effective(l){var o=l;while(o){if(!o.visible)return false;if(o===scene)return true;o=o.parent}return false}
  function dummy(k,i){var a=dum[k];while(a.length<=i){var l=k==='p'?new T.PointLight(0x000000,0,1):new T.SpotLight(0x000000,0,1);l.__mtDummy=true;dummies.add(l);scene.add(l);a.push(l)}return a[i]}
  function pick(k,cap){
@@ -109,7 +113,8 @@ P.lights=function(T,scene,camera){
   ensure:function(){if(!started)this.update(performance.now())}, /* dipanggil sebelum compile/render pertama agar jumlah lampu shader sudah tetap */
   update:function(now){
    started=true;var c=P.cfg(),caps=this.caps||c;
-   if(now-lastScan>(scans<8?1000:4000)){lastScan=now;scans++;scan()}
+   if(now-lastScan>(scans<8?1000:4000)){lastScan=now;scans++;if(scans<=8)scan();else scanI=0}
+   scanStep();
    if(now-lastSort>250){lastSort=now;camera.getWorldPosition(cp);pick('p',caps.points);pick('s',caps.spots)}
    apply('p',caps.points);apply('s',caps.spots)},
   count:function(){return list.length}

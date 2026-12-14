@@ -24,7 +24,7 @@ const MAX_PER_IP_ROOM = Math.max(1, Number(process.env.MAX_PER_IP_ROOM) || 8);  
 const WS_REQUIRE_SESSION = process.env.WS_REQUIRE_SESSION !== '0';                    // [audit keamanan] WebSocket hanya untuk klien yang pernah memuat halaman (cookie sesi sah)
 const PAY_MAX = Math.max(1, Number(process.env.PAY_MAX) || 1e10);                      // [audit keamanan] batas jumlah satu pembayaran yang direlay
 const MAX_MSG = 32768, MAX_MSG_PER_SEC = 80, MAX_BUF = 1 << 20;
-const SEAT_GRACE_MS = 8000;                                                       // kursi pemain putus dianggap kosong setelah ini
+const SEAT_GRACE_MS = 20000;                                                       // kursi pemain putus dianggap kosong setelah ini
 const ENFORCE_ACCESS = process.env.ENFORCE_ACCESS !== '0';                        // 0 = matikan gerbang akses (hanya untuk debugging lokal)
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';                              // 1 jika di belakang proxy/tunnel yang memasang X-Forwarded-*
 const DIAG_TOKEN = process.env.DIAG_TOKEN || '';
@@ -429,7 +429,7 @@ function cleanState(m, info, room, id) {
   const o = {}, now = Date.now();
   o.n = str(m.n, 14) || 'Pemain'; o.pid = id;
   o.sh = /^#[0-9a-fA-F]{3,8}$/.test(m.sh) ? m.sh : '#3fa7ff';
-  o.gd = str(m.gd, 12); o.x = num(m.x, -3000, 3000, 0); o.z = num(m.z, -3000, 3000, 0); o.y = num(m.y, -200, 1500, 0.12); o.a = num(m.a, -100, 100, 0);
+  o.gd = str(m.gd, 12); o.x = num(m.x, -3000, 3000, 0); o.z = num(m.z, -3000, 3000, 0); o.y = num(m.y, -200, 1500, 0.12); { const a = num(m.a, -1e6, 1e6, 0); o.a = Math.atan2(Math.sin(a), Math.cos(a)); }
   o.rn = m.rn ? 1 : 0; o.ly = m.ly ? 1 : 0; o.ba = m.ba ? 1 : 0; o.fm = m.fm ? 1 : 0; o.sa = m.sa ? 1 : 0;
   o.ms = Number.isInteger(m.ms) ? num(m.ms, -1, 500, -1) : -1; o.cs = Number.isInteger(m.cs) ? num(m.cs, -1, 500, -1) : -1; o.ic = num(m.ic, 0, 99, 0) | 0;
   o.lv = num(m.lv, 0, 9999, 0) | 0; o.em = num(m.em, 0, 4e12, 0); o.ems = str(m.ems, 8); o.jt = num(m.jt, 0, 4e12, 0);
@@ -437,9 +437,9 @@ function cleanState(m, info, room, id) {
   o.rd = arrN(m.rd, 4); o.rt = arrN(m.rt, 2);
   o.col = Array.isArray(m.col) ? m.col.slice(0, 300).map((x) => num(x, 0, 1e6, 0) | 0) : [];
   // kendaraan: cr=[idx,x,z,ry,seat,v]  bt (kapal)=[seat,x,z,ry,v]
-  let cr = arrN(m.cr, 6), bt = arrN(m.bt, 5);
+  let cr = arrN(m.cr, 6), bt = arrN(m.bt, 8);
   if (cr && cr.length === 6) { cr[0] = cr[0] | 0; if (cr[0] < 0 || cr[0] > 63) cr = null; } else cr = null;
-  if (bt && bt.length === 5) { bt[0] = bt[0] | 0 ? 1 : 0; } else bt = null;
+  if (bt && bt.length >= 5) { bt[0] = bt[0] | 0 ? 1 : 0; } else bt = null;
   // arbitrasi kursi: satu pengemudi per mobil, satu pengemudi & satu penumpang per kapal
   let notify = null;
   if (cr && cr[4] === 0) {
@@ -448,17 +448,21 @@ function cleanState(m, info, room, id) {
     else room.cars.set(cr[0], id);
   }
   for (const [k, v] of room.cars) if (v === id && !(cr && cr[4] === 0 && cr[0] === k)) room.cars.delete(k);
-  if (bt) {
+  if (bt && bt[0] === 0) {   // hanya nakhoda yang eksklusif; penumpang boleh banyak
     let seat = bt[0], holder = room.boat[seat];
     if (holder && holder !== id && seatAlive(room, holder)) {
       const other = seat ^ 1, h2 = room.boat[other];
       stats.seatConflicts++;
-      if (!h2 || h2 === id || !seatAlive(room, h2)) { seat = other; bt[0] = seat; notify = { k: 'bt', s: seat }; } else { bt = null; notify = { k: 'bt', s: -1 }; }
+      seat = other; bt[0] = seat; notify = { k: 'bt', s: seat };
     }
-    if (bt) { if (room.boat[seat ^ 1] === id) room.boat[seat ^ 1] = null; room.boat[seat] = id; }
+    if (seat === 0) { if (room.boat[seat ^ 1] === id) room.boat[seat ^ 1] = null; room.boat[seat] = id; }
   }
-  if (!bt) { if (room.boat[0] === id) room.boat[0] = null; if (room.boat[1] === id) room.boat[1] = null; }
+  if (!bt || bt[0] !== 0) { if (room.boat[0] === id) room.boat[0] = null; if (room.boat[1] === id) room.boat[1] = null; }
   o.cr = cr; o.bt = bt;
+  // [sinkron tampilan] baju (wd), animasi pintu mobil (dr), jatuh/terguling (tb), makan (ea), senjata (wp), obor (tc), api flamethrower (fx), mobil meledak (wk)
+  o.wd = str(m.wd, 1500); o.dr = arrN(m.dr, 10); o.tb = arrN(m.tb, 6); o.ea = num(m.ea, 0, 7, 0) | 0;
+  o.wp = /^[a-z0-9_]{0,32}$/.test(m.wp) ? m.wp : ''; o.tc = m.tc ? 1 : 0; o.fx = m.fx ? 1 : 0;
+  o.wk = Array.isArray(m.wk) ? m.wk.slice(0, 24).map((x) => x | 0).filter((x) => x >= 0 && x < 64) : [];
   if (Array.isArray(m.pa)) o.pa = m.pa.slice(0, 30).map((x) => str(x, 40));
   if (Array.isArray(m.pays)) o.pays = m.pays.slice(0, 6).filter(isObj).filter((p) => { if (+p.amt > PAY_MAX) { logLine('violations.log', { kind: 'pay-over-cap', route: 'ws:pays', ip: info.ip || null, sid: String(id).slice(0, 8), amt: +p.amt || null }); return false; } return true; }).map((p) => ({ id: str(p.id, 40), to: str(p.to, 80), amt: num(p.amt, 0, PAY_MAX, 0), from: str(p.from, 14), t: num(p.t, 0, 4e12, 0) }));
   // objek sekali-pakai / sinkron: dibatasi ukuran, kunci prototype dibuang
@@ -478,6 +482,7 @@ function cleanState(m, info, room, id) {
     if (!same && now - (info.lastChatAt || 0) < 700) stats.chatDropped++;                  // anti-spam chat: maks ~1 pesan baru / 0,7 dtk
     else { if (!same) { info.lastChatId = c.id; info.lastChatAt = now; } o.chat = { id: str(c.id, 40), from: str(c.from, 14), text: str(c.text, 90) }; }
   }
+  const ch = lim(m.chs, 9000); if (ch) o.chs = ch;   // catur multiplayer
   const g = lim(m.gift, 600); if (g) o.gift = g;
   const b = lim(m.billi, 8000); if (b) o.billi = b;
   const r = lim(m.rom, 4000); if (r) o.rom = r;
@@ -601,7 +606,7 @@ const heartbeat = setInterval(() => {
   for (const ws of wss.clients) {
     if (ws.readyState !== OPEN) continue;
     if (ws.isAlive === false) {
-      if (++ws._missed >= 2) { stats.pingTimeouts++; logLine('connections.log', { ev: 'ping-timeout', durSec: Math.round((Date.now() - ws._t0) / 1000), rtt: ws._rtt || null, pid: ws._id && String(ws._id).slice(0, 12) }); ws.terminate(); continue; }
+      if (++ws._missed >= 4) { stats.pingTimeouts++; logLine('connections.log', { ev: 'ping-timeout', durSec: Math.round((Date.now() - ws._t0) / 1000), rtt: ws._rtt || null, pid: ws._id && String(ws._id).slice(0, 12) }); ws.terminate(); continue; }
     } else ws._missed = 0;
     ws.isAlive = false;
     try { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(Date.now())); ws.ping(b); } catch { /* abaikan */ }
