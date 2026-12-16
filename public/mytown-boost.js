@@ -21,6 +21,8 @@ var SETTLE=4000;        // ms tanpa perubahan sebelum grup boleh di-cull
 var SHADOW_SAFE=230;    // m: caster dalam jarak ini dari kamera tetap digambar (volume bayangan matahari ±72 x 320 m)
 var FOG_MARGIN=40;      // m di luar batas kabut baru boleh dibuang
 var MIN_MESH=6,MAX_NODES=6000,BUILD_PER_FRAME=3;
+var CAM_SAFE=16;        // m: tanpa bayangan dinamis (VERY LOW) cukup margin kecil di sekitar kamera; grup di luar frustum langsung dilewati
+function shadowSafe(){var P=window.MT_PERF;try{var c=P&&P.cfg&&P.cfg();if(c&&c.shadow===0)return CAM_SAFE}catch(e){}return SHADOW_SAFE}
 
 /* ---------- A) dirty-check matriks ---------- */
 function mark(o){var t=o;while(t.parent&&t.parent.parent)t=t.parent;t._mtMv=nowMs}
@@ -42,7 +44,7 @@ O.updateMatrixWorld=function(force){
  var ch=this.children;for(var i=0,l=ch.length;i<l;i++)ch[i].updateMatrixWorld(force)};
 
 /* ---------- B) culling grup statis ---------- */
-var mainScene=null,mainCam=null,list=[],listAt=-1e9,hidden=[],prevHid=new Set(),buildQ=0;
+var mainScene=null,mainCam=null,list=[],listAt=-1e9,hidden=[],prevHid=new Set(),curHid=new Set(),planOut=[],buildQ=0;
 var pm=new T.Matrix4(),fr=new T.Frustum(),sp=new T.Sphere(),v3=new T.Vector3(),cp=new T.Vector3();
 var noop=T.Object3D.prototype.onBeforeRender;
 
@@ -75,12 +77,12 @@ function rescan(sc){
  listAt=nowMs}
 
 function plan(cam){ // -> daftar grup yang boleh disembunyikan untuk kamera ini (tanpa mengubah apa pun)
- var sc=mainScene,out=[];if(!sc)return out;
+ var sc=mainScene,out=planOut;out.length=0;if(!sc)return out;
  cam.updateMatrixWorld();pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);fr.setFromProjectionMatrix(pm);
  var e=cam.matrixWorld.elements;cp.set(e[12],e[13],e[14]);
  var f=sc.fog,far=(f&&!f.isFogExp2&&f.far>120&&f.far<1e5)?f.far+FOG_MARGIN:1e9;
  if(nowMs-listAt>1500)rescan(sc);
- var built=0;
+ var built=0,safe=shadowSafe();
  for(var i=0;i<list.length;i++){var g=list[i];
   if(g.visible===false||g.parent!==sc)continue;
   var mv=g._mtMv;if(mv===undefined||nowMs-mv<SETTLE)continue;
@@ -91,16 +93,16 @@ function plan(cam){ // -> daftar grup yang boleh disembunyikan untuk kamera ini 
   if(b===null)continue;
   var dx=b.x-cp.x,dy=b.y-cp.y,dz=b.z-cp.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz)-b.r;
   if(d>far){out.push(g);continue}
-  if(d>SHADOW_SAFE){sp.center.set(b.x,b.y,b.z);sp.radius=b.r*1.05+4;if(!fr.intersectsSphere(sp))out.push(g)}}
+  if(d>safe){sp.center.set(b.x,b.y,b.z);sp.radius=b.r*1.05+4;if(!fr.intersectsSphere(sp))out.push(g)}}
  return out}
 
 function begin(cam){
  nowMs=performance.now();
- var list2=plan(cam),cur=new Set();
+ var list2=plan(cam),cur=curHid;cur.clear();
  for(var i=0;i<list2.length;i++){var g=list2[i];cur.add(g);g._mtV=g.visible;g.visible=false;g._mtSkip=1;hidden.push(g)}
  // grup yang baru muncul kembali: matriksnya dilewati selama tersembunyi -> segarkan penuh sebelum digambar
- prevHid.forEach(function(g){if(!cur.has(g))g.updateMatrixWorld(true)});
- prevHid=cur}
+ if(prevHid.size){var it=prevHid.values(),n=it.next();while(!n.done){if(!cur.has(n.value))n.value.updateMatrixWorld(true);n=it.next()}}
+ curHid=prevHid;prevHid=cur}
 function end(){for(var i=0;i<hidden.length;i++){var g=hidden[i];g.visible=g._mtV;g._mtSkip=0}hidden.length=0}
 
 /* three r128: render() adalah method per-instance (this.render=...), bukan prototype -> bungkus konstruktor dan pasang hook pada tiap renderer baru */
@@ -129,7 +131,7 @@ function verify(root){ // bandingkan matrixWorld sekarang dengan hitungan penuh 
  return{objects:n,mismatch:bad,worstErr:worst,sample:sample}}
 window.MT_BOOST={
  enable:function(v){on=!!v;if(!on)end();try{if(on)localStorage.removeItem('myTownBoost');else localStorage.setItem('myTownBoost','0')}catch(e){}},
- get on(){return on},verify:verify,plan:function(cam){nowMs=performance.now();return plan(cam||mainCam)},
+ get on(){return on},verify:verify,plan:function(cam){nowMs=performance.now();return plan(cam||mainCam).slice()},
  stats:function(){var m=0,k=0;for(var i=0;i<list.length;i++){var b=list[i]._mtB;if(b){k++;m+=b.meshes}}
   return{aktif:on,grupKandidat:list.length,grupTerukur:k,meshTerukur:m,disembunyikanFrameIni:hidden.length,matriksBersih:S.clean,matriksKotor:S.dirty,dilewati:S.skipped,frame:S.frames}},
  _orig:origUMW};

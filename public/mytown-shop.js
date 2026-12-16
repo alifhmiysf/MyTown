@@ -126,6 +126,9 @@ UI.open=function(o){
  el.title.textContent=wardrobe?'👔 Rak Baju':'🛍️ '+((s&&s.label)||'Toko MyTown');
  isOpen=true;shopOpen=true;{const t=document.getElementById('toast');if(t)t.style.zIndex=1600}wardrobeSession=true;clearKeys();try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}
  root.style.display='block';initPreview();autoView();yaw=.35;refreshFigure();render();cancelAnimationFrame(raf);loop()};
-UI.hide=function(){if(!isOpen)return;isOpen=false;cancelAnimationFrame(raf);root.style.display='none'};
+UI.hide=function(){if(!isOpen)return;isOpen=false;cancelAnimationFrame(raf);root.style.display='none';
+ /* lepas figur pratinjau (material, geometri, tekstur baju) agar tidak menetap di RAM/VRAM selama bermain; dibuat ulang saat toko dibuka lagi */
+ try{if(fig&&scene){F().release(fig);scene.remove(fig);fig.traverse(function(o){if(o.geometry)o.geometry.dispose()});fig=null;figKey=''}}catch(e){console.warn('[toko] bersihkan pratinjau',e)}
+ if(R&&R.renderLists)try{R.renderLists.dispose()}catch(e){}};
 UI.isOpen=()=>isOpen;
 })();

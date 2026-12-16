@@ -126,9 +126,9 @@ const anim=[];
  im.frustumCulled=false;im.userData.__noChunk=true;im.castShadow=im.receiveShadow=true;G.add(im)}
 // petak 1x1 m
 const PX=CX-18,PZ=CZ-28,pos=i=>[PX+(i%COLS)*1.25,PZ+Math.floor(i/COLS)*1.25];
-const soil=new THREE.InstancedMesh(U.b,new THREE.MeshLambertMaterial(),N);soil.frustumCulled=false;soil.userData.__noChunk=true;G.add(soil);
+const soil=new THREE.InstancedMesh(U.b,new THREE.MeshLambertMaterial({polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),N);soil.frustumCulled=false;soil.userData.__noChunk=true;G.add(soil);
 const dm=new THREE.Object3D(),col=new THREE.Color();
-const cells=F.plots.map((p,i)=>{const[x,z]=pos(i),y=Y(x,z);dm.position.set(x,y,z);dm.scale.set(1,.1,1);dm.updateMatrix();soil.setMatrixAt(i,dm.matrix);return{x,y,z,g:null,k:''}});
+const cells=F.plots.map((p,i)=>{const[x,z]=pos(i),y=Y(x,z);dm.position.set(x,y-.2,z);dm.scale.set(1.255,.5,1.255);dm.updateMatrix();soil.setMatrixAt(i,dm.matrix);return{x,y,z,g:null,k:''}});
 const PG={},PMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 function cropGeo(c,ripe,stage){const extra=PL&&PL.has(c);if(extra&&stage===undefined)stage=ripe?3:2;const key=c+(extra?':'+stage:ripe?'+':'');if(PG[key])return PG[key];if(extra)return PG[key]=PL.geo(c,stage);
  const P=[],Nn=[],C=[],o=new THREE.Object3D(),v=new THREE.Vector3(),nm=new THREE.Matrix3(),cl=new THREE.Color();
@@ -531,6 +531,7 @@ function mount(){if(ta||riding||!P3.onFoot())return;const p=trAt(),c=Math.cos(p.
  [pl.x,pl.z]=toW(1.9,-.35);pl.ang=p.r-Math.PI/2}
 function dismount(){if(ta||!riding)return;F.trPos={x:pl.x,z:pl.z,r:pl.ang};riding=false;ta={out:true,t:0};syncDriver();lockP(true);[pl.x,pl.z]=toW(1.9,-.35);engine(70)}
 off.onclick=()=>{dismount();off.blur()};
+window.MT_TRACTOR={active:()=>riding||!!ta,driving:()=>riding&&!ta};
 const trSpot=P3.spot({x:PARK[0],z:PARK[1],r:3,label:'Naik traktor',when:()=>F.tractor&&!riding&&!ta,fn:()=>mount()});
 addEventListener('keydown',e=>{if((riding||ta)&&e.code==='KeyE'){e.stopImmediatePropagation();e.preventDefault();if(!e.repeat&&riding)dismount()}},true);
 const sm01=(a,b,t)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)};

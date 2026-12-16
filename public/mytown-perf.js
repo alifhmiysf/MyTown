@@ -31,12 +31,12 @@ function detect(){
 /* Tabel profil (desktop). pr = batas pixel ratio, min = batas bawah resolusi adaptif, draw = pengali jarak pandang,
    points/spots = jumlah lampu aktif tetap, tiny/shadow = jarak (m) detail kecil & bayangan karakter, low = FPS pemicu turun resolusi. */
 var DESK=[
- {pr:2,  min:1,   shadow:2048,soft:true, draw:1.2, points:14,spots:4,tiny:45,charShadow:60,low:34,up:56},
- {pr:1.25,min:.8, shadow:1536,soft:false,draw:.95, points:6, spots:3,tiny:28,charShadow:34,low:46,up:57},
- {pr:1,  min:.75, shadow:1024,soft:false,draw:.85, points:5, spots:2,tiny:16,charShadow:20,low:45,up:56},
+ {pr:2,  min:1,   shadow:2048,soft:true, draw:1.2, points:14,spots:4,tiny:45,charShadow:60,low:34,up:56,aniso:16},
+ {pr:1.25,min:.8, shadow:1536,soft:false,draw:.95, points:6, spots:3,tiny:28,charShadow:34,low:46,up:57,aniso:8},
+ {pr:1,  min:.75, shadow:1024,soft:false,draw:.85, points:5, spots:2,tiny:16,charShadow:20,low:45,up:56,aniso:4},
  /* VERY LOW: tanpa bayangan dinamis (shadow:0 = peta bayangan tidak dibuat sama sekali), resolusi dasar 1x dengan lantai adaptif .7,
     antialias bawaan (MSAA) tetap dipertahankan karena tanpa render-target/pass tambahan, 3 PointLight + 1 SpotLight, jarak pandang x.62 */
- {pr:1,  min:.7,  shadow:0,   soft:false,draw:.62, points:3, spots:1,tiny:10,charShadow:0, low:32,up:50}];
+ {pr:1,  min:.7,  shadow:0,   soft:false,draw:.62, points:3, spots:1,tiny:10,charShadow:0, low:32,up:50,aniso:1}];
 var CACHE=[];
 var dpr=function(){return window.devicePixelRatio||1};
 var rec=detect(),tier=pref?MAP[pref]:1; // Tahap E: bawaan = MEDIUM; hasil deteksi hanya menjadi REKOMENDASI (P.rec), tidak memaksa
@@ -149,6 +149,29 @@ P.attach=function(o){
   if(dirty)S.traverse(function(x){var m=x.material;if(!m)return;if(Array.isArray(m))m.forEach(function(y){y.needsUpdate=true});else m.needsUpdate=true});
   R.shadowMap.needsUpdate=true}
  R.setPixelRatio(P.ratio());shadows();
+ /* Anisotropic filtering mengikuti preset: nilai yang diminta kode game (4/8) dibatasi oleh batas preset; tekstur yang sudah terunggah memakai nilai baru
+    saat diunggah ulang (muat ulang / tekstur baru). Satu accessor di prototype -> tidak ada duplikasi per-tekstur dan tidak ada pekerjaan per frame. */
+ if(T.Texture&&!Object.getOwnPropertyDescriptor(T.Texture.prototype,'anisotropy')){
+  Object.defineProperty(T.Texture.prototype,'anisotropy',{configurable:true,enumerable:true,
+   get:function(){var w=this._mtAn===undefined?1:this._mtAn,cap=P.cfg().aniso||1;return w<cap?w:cap},
+   set:function(v){this._mtAn=v}})}
+ /* ---------- Pemanasan tekstur: unggah ke GPU sedikit demi sedikit di latar, bukan saat objek pertama kali terlihat ----------
+    Tekstur diunggah (texImage2D + mipmap) pada render pertama yang memakainya -> hentakan sesaat setiap memasuki area baru. Di sini seluruh tekstur scene
+    didaftar bertahap (pindai berkala, tanpa hitch) lalu diunggah dengan anggaran ~1,5 ms/frame, hanya saat frame sedang sehat. VERY LOW dilewati (hemat VRAM). */
+ var W={q:[],h:0,seen:new WeakSet(),i:-1,n:0,next:0,rounds:0,done:0,last:0},WK=['map','emissiveMap','normalMap','roughnessMap','metalnessMap','alphaMap','aoMap','bumpMap','lightMap'];
+ function wmat(m){if(!m)return;for(var k=0;k<WK.length;k++){var t=m[WK[k]];if(t&&!W.seen.has(t)){W.seen.add(t);W.q.push(t)}}}
+ function wvisit(o){W.n++;var m=o.material;if(!m)return;if(Array.isArray(m)){for(var j=0;j<m.length;j++)wmat(m[j])}else wmat(m)}
+ function warmStep(now){
+  if(P.tier>=3||!R.initTexture||document.hidden)return;
+  var gap=now-W.last;W.last=now;if(gap>34||gap<=0)return; /* frame lambat/baru kembali dari tab lain: jangan menambah beban */
+  var t0=performance.now();
+  if(W.i<0&&now>W.next){W.i=0;W.next=now+(W.rounds<6?5000:30000);W.rounds++}
+  if(W.i>=0){var ch=S.children;W.n=0;while(W.i<ch.length&&W.n<2500)ch[W.i++].traverse(wvisit);if(W.i>=ch.length)W.i=-1}
+  while(W.h<W.q.length&&performance.now()-t0<1.5){
+   var t=W.q[W.h++],im=t.image;
+   if(!im||t.isVideoTexture||t.isCubeTexture||t.isCompressedTexture||(im.complete===false)||im.width===0||im.videoWidth===0){W.seen.delete(t);continue} /* belum siap: daftarkan ulang pada pemindaian berikutnya */
+   try{R.initTexture(t);W.done++}catch(e){}}
+  if(W.h>=W.q.length&&W.h>0){W.q.length=0;W.h=0}}
  /* HP / GPU dengan uniform terbatas: pakai jumlah lampu yang aman untuk shader */
  var gl=R.getContext(),mx=Math.min(gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)||256,gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)||256);
  var lim=mx>=1024?(coarse?{points:6,spots:4}:null):mx>=512?{points:6,spots:4}:mx>=256?{points:4,spots:2}:{points:2,spots:1};
@@ -160,10 +183,10 @@ P.attach=function(o){
  R.compile=function(sc,cm){if(sc===S)L.ensure();return rc0.call(this,sc,cm)};
  R.render=function(sc,cm){if(sc===S)L.ensure();return rr0.call(this,sc,cm)};
  return{
-  lights:L,
+  lights:L,warm:W,
   /* render dengan jarak pandang sesuai profil. Nilai fog milik game dipulihkan setelah render, jadi efek cuaca/ruangan tidak berubah. */
   render:function(now,extraUniforms){
-   L.update(now);
+   L.update(now);warmStep(now);
    var f=S.fog,k=P.cfg().draw,far,den,u=0;
    if(f&&k!==1){
     if(f.isFogExp2){den=f.density;if(den<.004)f.density=den/k}
