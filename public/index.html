@@ -690,6 +690,7 @@ html:not(.touch) body.playing #hudRight > #inventoryTools{display:none!important
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="mytown-boost.js"></script>
 <script src="mytown-realism.js"></script>
+<script src="mytown-body.js"></script>
 <script src="mytown-motif.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js" onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js';document.head.appendChild(s)})()"></script>
 <script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_decoder.js"></script>
@@ -13790,6 +13791,55 @@ function rimFace(sd){if(_RF[sd])return _RF[sd]; // velg 10 jari + baut + pentil,
  const nut=new THREE.BoxGeometry(.02,.026,.026);for(let i=0;i<5;i++){const a=i/5*6.2832;add(nut,.216,Math.cos(a)*.105,Math.sin(a)*.105,a,0,0,0x8b929c)}
  add(new THREE.BoxGeometry(.03,.05,.03),.19,.225,0,0,0,0,0xe8b400);
  return _RF[sd]=mergeParts(parts)}
+/* ---------- 3a. BODI MULUS (loft): hidung, bagasi & atap berbentuk lengkung, menggantikan balok+papan datar ----------
+   Penampang super-ellipse digeser sepanjang sumbu Z dari ujung (dibulatkan) ke sambungan kabin. Satu geometri per model, dipakai bersama semua mobil.
+   Mati-kan: ?smoothcar=0 di URL (tersimpan) · ?smoothcar=1 menyalakan lagi. Bila model tidak cocok / galat -> otomatis memakai bodi lama. */
+const SMC=(()=>{let on=true;try{const q=location.search;if(/[?&]smoothcar=0\b/.test(q))localStorage.setItem('myTownSmoothCar','0');else if(/[?&]smoothcar=1\b/.test(q))localStorage.removeItem('myTownSmoothCar');on=localStorage.getItem('myTownSmoothCar')!=='0'}catch(e){}return{on}})();
+const _SG={},sgn=v=>v<0?-1:1;
+function loftGeo(st,o){ // st: [{z,a,y0,y1,cw}] urut dari ujung; o:{n,M,cap:+1|-1|0}
+ const M=o.M||40,N=st.length,e=2/(o.n||3.5),P=new Float32Array(N*M*3);
+ for(let i=0;i<N;i++){const s=st[i],a=Math.max(s.a,1e-4),mid=(s.y0+s.y1)/2,b=Math.max((s.y1-s.y0)/2,1e-4);
+  for(let j=0;j<M;j++){const th=j/M*Math.PI*2,c=Math.cos(th),sn=Math.sin(th),x=a*sgn(c)*Math.pow(Math.abs(c),e),
+    y=mid+b*sgn(sn)*Math.pow(Math.abs(sn),e)+(sn>0?s.cw*(1-Math.min(1,x*x/(a*a))):0),k=(i*M+j)*3;P[k]=x;P[k+1]=y;P[k+2]=s.z}}
+ const I=[];for(let i=0;i<N-1;i++)for(let j=0;j<M;j++){const a=i*M+j,b=i*M+(j+1)%M,c=(i+1)*M+j,d=(i+1)*M+(j+1)%M;I.push(a,b,c,b,d,c)}
+ // arah belitan: normal segitiga di puncak penampang tengah harus menghadap ke atas (+Y)
+ {const i=N>>1,j=M>>2,a=i*M+j,b=i*M+(j+1)%M,c=(i+1)*M+j;const u=[P[b*3]-P[a*3],P[b*3+1]-P[a*3+1],P[b*3+2]-P[a*3+2]],v=[P[c*3]-P[a*3],P[c*3+1]-P[a*3+1],P[c*3+2]-P[a*3+2]];
+  if(u[2]*v[0]-u[0]*v[2]<0)for(let k=0;k<I.length;k+=3){const t=I[k+1];I[k+1]=I[k+2];I[k+2]=t}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
+ if(!o.cap)return g;
+ // tutup datar di sambungan (ring terakhir) menghadap ke arah kabin
+ const L=(N-1)*M,pos=Array.from(g.attributes.position.array),nor=Array.from(g.attributes.normal.array),idx=Array.from(g.index.array),base=pos.length/3,s=st[N-1],mid=(s.y0+s.y1)/2;
+ for(let j=0;j<M;j++){const k=(L+j)*3;pos.push(P[k],P[k+1],P[k+2]);nor.push(0,0,o.cap)}
+ pos.push(0,mid+s.cw*.5,s.z);nor.push(0,0,o.cap);const cc=base+M;
+ for(let j=0;j<M;j++){const a=base+j,b=base+(j+1)%M;if(o.cap>0)idx.push(cc,a,b);else idx.push(cc,b,a)}
+ const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g2.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g2.setIndex(idx);return g2}
+/* ujung dibulatkan: f=0 di ujung -> 1 setelah jarak r (profil super-ellipse), dipakai menskalakan lebar & tinggi penampang */
+const endF=(d,r)=>{if(d>=r)return 1;const k=1-Math.max(0,d)/r;return Math.pow(1-k*k*k,1/3)};
+function shellGeo(o){ // o:{zt,zj,a0,tp,r,cw,y0,top(z),N}
+ const N=o.N||16,L=Math.abs(o.zj-o.zt),dir=Math.sign(o.zj-o.zt),st=[];
+ for(let i=0;i<=N;i++){const t=i/N,d=L*Math.pow(t,1.55),z=o.zt+dir*d,u=d/L,f=endF(d,o.r),top=o.top(z),mid=(o.y0+top)/2,hh=(top-o.y0)/2*f,a=o.a0*(1-o.tp*(1-u)*(1-u));
+  st.push({z,a:a*f,y0:mid-hh,y1:mid+hh,cw:o.cw*f})}
+ return loftGeo(st,{n:o.n||3.6,M:o.M||28,cap:dir>0?1:-1})}
+function roofGeo(o){ // o:{z0,z1,a,y,th,cw,r}
+ const N=o.N||10,L=o.z1-o.z0,st=[];
+ for(let i=0;i<=N;i++){const d=L*i/N,f=Math.min(endF(d,o.r),endF(L-d,o.r));st.push({z:o.z0+d,a:o.a*f,y0:o.y-o.th*.55*f,y1:o.y+o.th*.45*f,cw:o.cw*f})}
+ return loftGeo(st,{n:3.2,M:20,cap:0})}
+/* kembalikan {front,rear,roof,fz,rz,roofz,...} atau null bila profil model tidak masuk akal / fitur khusus (pickup, terbuka, roda terbuka) */
+function smoothBody(id,M,lowTop){
+ const F=M.feat||{};if(!SMC.on||F.f1||F.exposed||F.bed)return null;
+ const[zf,yf,zw,yw,zr1,yr,zr2,zb,yb,zt,yt]=M.prof,W=M.W;
+ if(![zf,yf,zw,yw,zr1,yr,zr2,zb,yb,zt,yt,W].every(Number.isFinite)||!(zf>zw+.4&&zw>zb+.6&&zb>zt+.15&&yr>Math.max(yw,yb)&&W>1.4))return null;
+ const key=id+'|'+M.prof.join(',')+'|'+W+'|'+(F.open?1:0);if(_SG[key])return _SG[key];
+ const y0=.3,topF=z=>yf+(yw-yf)*(zf-z)/(zf-zw)-.035,topR=z=>yb+(yt-yb)*(zb-z)/(zb-zt)+.03,
+  front=shellGeo({zt:zf,zj:zw,a0:W/2,tp:.05,r:.32,cw:0,y0,top:topF}),rear=shellGeo({zt:zt,zj:zb,a0:W/2,tp:.07,r:.28,cw:.025,y0,top:topR}),
+  roof=F.open?null:roofGeo({z0:zr2-.05,z1:zr1+.05,a:(W-.2)/2,y:yr,th:.07,cw:.025,r:.12});
+ // pusatkan geometri pada mesh (z tengah, y tengah): hitbox/penyok/pelepasan bagian di modul kerusakan memakai posisi mesh
+ const cen=g=>{if(!g)return null;g.computeBoundingBox();const b=g.boundingBox,cy=(b.min.y+b.max.y)/2,cz=(b.min.z+b.max.z)/2;g.translate(0,-cy,-cz);g.computeBoundingSphere();g.computeBoundingBox();return{g,y:cy,z:cz}};
+ // kap: panel tipis melengkung sendiri (bisa menekuk/terlepas di modul kerusakan), dimiringkan mengikuti garis kap
+ const ang=Math.atan2(yw-yf,zf-zw),zA=zw+.02,zB=zf-.25,zc=(zA+zB)/2,yc=yf+(yw-yf)*(zf-zc)/(zf-zw),hl=(zB-zA)/Math.cos(ang)/2,
+  hg=cen(roofGeo({z0:-hl,z1:hl,a:(W-.1)/2,y:0,th:.09,cw:.015,r:.14}));
+ const hood=hg?{g:hg.g,y:yc,z:zc,rx:ang}:null;
+ return _SG[key]={front:cen(front),rear:cen(rear),roof:cen(roof),hood}}
 function bodyParts(id,cm,full){
  const M=MODELS[id],[zf,yf,zw,yw,zr1,yr,zr2,zb,yb,zt,yt]=M.prof,W=M.W,g=new THREE.Group(),hide=[];
  const hlM=new THREE.MeshLambertMaterial({color:0xfff8c4,emissive:0x8a8460}),tm=new THREE.MeshLambertMaterial({color:0x8a0a1c,emissive:0x2a0004}),rvM=new THREE.MeshLambertMaterial({color:0x9aa0a8,emissive:0x000000}),mSL=new THREE.MeshLambertMaterial({color:0x5b3b00,emissive:0x120a00}),mSR=mSL.clone();
@@ -13797,53 +13847,63 @@ function bodyParts(id,cm,full){
  const P=(w,h,d,x,y,z,m,rx,keep)=>{const o=new THREE.Mesh(rbox(w,h,d,.11),m||cm);o.position.set(x,y,z);if(rx)o.rotation.x=rx;o.castShadow=true;g.add(o);if(!keep)return o;return o};
  const sl=(w,a,b,m,th,x,hd)=>{const dz=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dz,dy),o=P(w,L,th,x||0,(a[1]+b[1])/2,(a[0]+b[0])/2,m,Math.atan2(dz,dy));if(hd)hide.push(o);return o};
  const lowTop=Math.min(M.belt,yf,yt);
+ let NB=null;try{NB=window.MT_BODY?MT_BODY.build(M,id,{rbox}):null}catch(err){NB=null;try{console.warn('[body]',id,err)}catch(x){}}
+ let SM=null;if(!NB)try{SM=smoothBody(id,M,lowTop)}catch(err){SM=null;try{console.warn('[smoothcar]',id,err)}catch(x){}}
+ const MK=(ge,m,sh)=>{if(!ge)return null;const o=new THREE.Mesh(ge,m);o.castShadow=!!sh;g.add(o);return o},NM=(c,m,sh)=>{if(!c)return null;const o=new THREE.Mesh(c.g,m||cm);o.position.set(c.x,c.y,c.z);o.castShadow=!!sh;g.add(o);return o},HP=o=>{if(o)hide.push(o);return o};
+ const SH=(c,m)=>{const o=new THREE.Mesh(c.g,m||cm);o.position.set(0,c.y,c.z);o.castShadow=true;g.add(o);return o};
  const ys=Math.min(yw,yb),lh=lowTop-.3,fl=M.fpp.cabin.floor;                  // bodi bawah: berongga di kabin (tidak menutupi interior)
- P(W,lh,zf-zw,0,(lowTop+.3)/2,(zf+zw)/2);P(W,lh,zb-zt,0,(lowTop+.3)/2,(zb+zt)/2);
- for(const sd of[-1,1]){P(.14,lh,zw-zb,sd*(W/2-.07),(lowTop+.3)/2,(zw+zb)/2);P(.12,ys-lowTop,zw-zb,sd*(W/2-.06),(lowTop+ys)/2,(zw+zb)/2)}
+ if(!NB){if(SM)P(W-.3,lh,zf-zw-.4,0,(lowTop+.3)/2,(zf+zw)/2-.2);   // bodi mulus: balok kecil ini hanya terlihat dari kokpit (kap disembunyikan)
+ else{P(W,lh,zf-zw,0,(lowTop+.3)/2,(zf+zw)/2);P(W,lh,zb-zt,0,(lowTop+.3)/2,(zb+zt)/2)}
+ for(const sd of[-1,1]){P(.14,lh,zw-zb,sd*(W/2-.07),(lowTop+.3)/2,(zw+zb)/2);P(.12,ys-lowTop,zw-zb,sd*(W/2-.06),(lowTop+ys)/2,(zw+zb)/2)}}
  P(W-.3,.04,zw-zb,0,fl-.02,(zw+zb)/2,darkM);
- const hood=sl(W-.08,[zf,yf],[zw,yw],cm,.1,0,true);                        // kap mesin
- P(W-.04,yf-.3,.14,0,(yf+.3)/2,zf-.02);P(W-.04,yt-.3,.14,0,(yt+.3)/2,zt+.02);   // fascia depan/belakang
- if(!F.bed)sl(W-.08,[zb,yb],[zt,yt],cm,.1,0,false);                         // bagasi
- sl(W-.16,[zw,yw],[zr1,yr],carGlass,.05,0,true);                              // kaca depan
- if(!F.open){sl(W-.2,[zr1,yr],[zr2,yr],cm,.06,0,true);                       // atap
+ let hood;if(NB){HP(NM(NB.front,cm,true));hood=HP(NM(NB.hood,cm,true));NM(NB.rear,cm,true);NM(NB.midR,cm,true);NM(NB.midL,cm,true);HP(NM(NB.glassTop,carGlass));HP(NM(NB.sideR,carGlass));HP(NM(NB.sideL,carGlass));HP(NM(NB.roof,cm,true));HP(MK(NB.pil,cm));MK(NB.mir,cm);MK(NB.dark,darkM);MK(NB.chrome,chromePh);MK(NB.lamp,hlM);MK(NB.tail,tm);MK(NB.rev,rvM);MK(NB.plate,plateM);MK(NB.sigP,mSL);MK(NB.sigN,mSR);if(!hood){hood=new THREE.Mesh(UB,cm);hood.scale.set(.001,.001,.001);hood.position.set(0,yf,(zf+zw)/2);g.add(hood);hide.push(hood)}}
+  else if(SM&&SM.front){hide.push(SH(SM.front));if(SM.hood){hood=new THREE.Mesh(SM.hood.g,cm);hood.position.set(0,SM.hood.y,SM.hood.z);hood.rotation.x=SM.hood.rx;hood.castShadow=true;g.add(hood)}else{hood=new THREE.Mesh(UB,cm);hood.scale.set(.001,.001,.001);hood.position.set(0,yf,(zf+zw)/2);g.add(hood)}hide.push(hood)}   // kap = bagian depan bodi mulus (disembunyikan di FPP); 'hood' kecil dipertahankan untuk efek penyok/material FPP
+ else hood=sl(W-.08,[zf,yf],[zw,yw],cm,.1,0,true);                        // kap mesin
+ if(!SM&&!NB){P(W-.04,yf-.3,.14,0,(yf+.3)/2,zf-.02);P(W-.04,yt-.3,.14,0,(yt+.3)/2,zt+.02)}   // fascia depan/belakang
+ if(NB){}else if(SM&&SM.rear)SH(SM.rear);else if(!F.bed)sl(W-.08,[zb,yb],[zt,yt],cm,.1,0,false);   // bagasi
+ if(!NB)sl(W-.16,[zw,yw],[zr1,yr],carGlass,.05,0,true);                              // kaca depan
+ if(!F.open&&!NB){if(SM&&SM.roof)hide.push(SH(SM.roof));else sl(W-.2,[zr1,yr],[zr2,yr],cm,.06,0,true);   // atap
  sl(W-.16,[zr2,yr],[zb,yb],carGlass,.05,0,true)}                             // kaca belakang
  const sh=new THREE.Shape();sh.moveTo(-zw,yw);sh.lineTo(-zr1,yr);sh.lineTo(-zr2,yr);sh.lineTo(-zb,yb);sh.lineTo(-zw,yw);
- const sg=new THREE.ExtrudeGeometry(sh,{depth:.03,bevelEnabled:false});
- for(const sd of[-1,1]){if(!F.open){const o=new THREE.Mesh(sg,carGlass);o.rotation.y=Math.PI/2;o.position.x=sd*(W/2-.05);g.add(o);hide.push(o)}
+ const sg=NB?null:new THREE.ExtrudeGeometry(sh,{depth:.03,bevelEnabled:false});
+ if(!NB)for(const sd of[-1,1]){if(!F.open){const o=new THREE.Mesh(sg,carGlass);o.rotation.y=Math.PI/2;o.position.x=sd*(W/2-.05);g.add(o);hide.push(o)}
   hide.push(sl(.07,[zw,yw],[zr1,yr],cm,.07,sd*(W/2-.06)));
   if(!F.open){hide.push(sl(.1,[zr2,yr],[zb,yb],cm,.1,sd*(W/2-.08)));hide.push(P(.06,yr-ys,.07,sd*(W/2-.06),(yr+ys)/2,(zw+zb)/2+.1))}
   P(.14,.1,.22,sd*(W/2+.08),yw+.12,zw-.12);                                 // spion
   P(.03,lowTop-.4,.03,sd*(W/2+.005),(lowTop+.3)/2+.05,.35,darkM);P(.03,lowTop-.4,.03,sd*(W/2+.005),(lowTop+.3)/2+.05,-.8,darkM)}  // garis pintu
- for(const sd of[-1,1]){P(.8,.12,.1,sd*.7,yf-.1,zf+.02,hlM);P(.62,.1,.1,sd*.7,yt-.1,zt-.03,tm)}     // lampu
- P(W*.5,.14,.06,0,yf-.22,zf+.06,grillM);P(W,.07,.3,0,.3,zf+.02,darkM);P(W,.07,.3,0,.3,zt-.02,darkM);       // grill, splitter, diffuser
+ if(!NB)for(const sd of[-1,1]){P(.8,.12,.1,sd*.7,yf-.1,zf+.02,hlM);P(.62,.1,.1,sd*.7,yt-.1,zt-.03,tm)}     // lampu
+ if(!NB){P(W*.5,.14,.06,0,yf-.22,zf+.06,grillM);P(W,.07,.3,0,.3,zf+.02,darkM);P(W,.07,.3,0,.3,zt-.02,darkM);       // grill, splitter, diffuser
  P(.04,.12,zf-zt-1.5,W/2+.01,.38,0,darkM);P(.04,.12,zf-zt-1.5,-W/2-.01,.38,0,darkM);                      // side skirt
- if(id==='sedan'){P(.02,.03,3.2,W/2+.01,lowTop+.08,-.1,chromeM);P(.02,.03,3.2,-W/2-.01,lowTop+.08,-.1,chromeM);P(.1,.06,.06,.5,.42,zt-.05,chromeM);P(.1,.06,.06,-.5,.42,zt-.05,chromeM)}
+ }
+ if(id==='sedan'&&!NB){P(.02,.03,3.2,W/2+.01,lowTop+.08,-.1,chromeM);P(.02,.03,3.2,-W/2-.01,lowTop+.08,-.1,chromeM);P(.1,.06,.06,.5,.42,zt-.05,chromeM);P(.1,.06,.06,-.5,.42,zt-.05,chromeM)}
  if(id==='suv'){const L=zr1-zr2;for(const sd of[-1,1]){hide.push(P(.05,.06,L,sd*(W/2-.18),yr+.07,(zr1+zr2)/2,darkM))}hide.push(P(W-.5,.04,.06,0,yr+.07,zr1-.3,darkM),P(W-.5,.04,.06,0,yr+.07,zr2+.3,darkM));
-  for(const sd of[-1,1])for(const z of[1.6,-1.55]){P(.14,.1,1.0,sd*(W/2+.02),M.r+.5,z,darkM)} P(W-.3,.14,.5,0,.38,zf-.1,chromeM);P(W-.3,.14,.4,0,.38,zt+.1,chromeM)}
- if(id==='sport'){hide.push(P(W-.5,.05,.3,0,yt+.16,zt+.18));for(const sd of[-1,1]){P(.05,.14,.2,sd*(W/2-.4),yt+.08,zt+.2,darkM);P(.03,.16,.34,sd*(W/2-.24),yt+.17,zt+.18,darkM)}P(.5,.03,.9,0,yf+(yw-yf)*(.75/(zf-zw))+.07,zf-.75,darkM,.09,true);hide.push(P(.42,.012,Math.max(.2,zr1-zr2-.1),0,yr+.04,(zr1+zr2)/2,mat('#f2f2f2')))}
+  if(!NB){for(const sd of[-1,1])for(const z of[1.6,-1.55]){P(.14,.1,1.0,sd*(W/2+.02),M.r+.5,z,darkM)} P(W-.3,.14,.5,0,.38,zf-.1,chromeM);P(W-.3,.14,.4,0,.38,zt+.1,chromeM)}}
+ if(id==='sport'){hide.push(P(W-.5,.05,.3,0,yt+.16,zt+.18));for(const sd of[-1,1]){P(.05,.14,.2,sd*(W/2-.4),yt+.08,zt+.2,darkM);P(.03,.16,.34,sd*(W/2-.24),yt+.17,zt+.18,darkM)}P(.5,.03,.9,0,yf+(yw-yf)*(.75/(zf-zw))+.07,zf-.75,darkM,.09,true);if(!NB)hide.push(P(.42,.012,Math.max(.2,zr1-zr2-.1),0,yr+.04,(zr1+zr2)/2,mat('#f2f2f2')))}
  if(id==='super'){hide.push(P(W-.12,.05,.55,0,1.04,zt-.1,cm,-.12));for(const sd of[-1,1]){P(.05,.28,.55,sd*(W/2-.06),1,zt-.1);P(.06,.34,.06,sd*.55,.88,zt+.05,darkM);P(.1,.26,.8,sd*(W/2-.02),.62,-1.05,darkM);P(.1,.14,.5,sd*(W/2),.5,.35,darkM)}
   P(.9,.05,.5,0,.42,zf-.2,darkM,-.08);P(.36,.12,.1,0,.46,zt-.04,darkM);P(.16,.14,.06,.18,.46,zt-.08,chromeM);P(.16,.14,.06,-.18,.46,zt-.08,chromeM);
-  hide.push(P(.46,.02,Math.max(.2,zr1-zr2-.08),0,yr+.04,(zr1+zr2)/2,darkM)) }
+  if(!NB)hide.push(P(.46,.02,Math.max(.2,zr1-zr2-.08),0,yr+.04,(zr1+zr2)/2,darkM)) }
  // ===== DETAIL TAMBAHAN: fender, lampu, sein, spion, gagang pintu, knalpot, plat nomor =====
  const Gm=(geo,m,x,y,z,rx,ry,rz)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(rx||ry||rz)o.rotation.set(rx||0,ry||0,rz||0);o.castShadow=false;g.add(o);return o};
  const sigL=[],sigR=[];
- if(!F.exposed)for(const sx of[-1,1])for(const wz of M.wb){Gm(archGeo(M.r+.005,M.r+.1,.34),darkM,sx*(W/2-.13),M.r,wz);Gm(archGeo(M.r+.09,M.r+.15,.26),cm,sx*(W/2-.11),M.r,wz)}   // lubang & bibir fender
- for(const sd of[-1,1]){const sm=sd>0?mSL:mSR;
+ if(!F.exposed)for(const sx of[-1,1])for(const wz of M.wb){Gm(archGeo(M.r+.005,M.r+.1,.34),darkM,sx*(W/2-.13),M.r,wz);if(!NB)Gm(archGeo(M.r+.09,M.r+.15,.26),cm,sx*(W/2-.11),M.r,wz)}   // lubang & bibir fender
+ if(!NB)for(const sd of[-1,1]){const sm=sd>0?mSL:mSR;
   P(.84,.16,.06,sd*.7,yf-.1,zf-.01,darkM);P(.6,.022,.04,sd*.7,yf-.19,zf+.045,drlM);                                       // rumah lampu + DRL
   P(.2,.08,.09,sd*(W/2-.14),yf-.28,zf+.04,sm);P(.2,.08,.09,sd*(W/2-.16),yt-.28,zt-.04,sm);P(.035,.05,.16,sd*(W/2+.012),lowTop+.11,M.wb[0]+.5,sm); // sein depan/belakang/samping
   for(const hz of[.18,-.88])P(.035,.035,.22,sd*(W/2+.016),lowTop+.1,hz,chromePh);                                         // gagang pintu
   P(.12,.035,.05,sd*(W/2+.03),yw+.05,zw-.06,darkM);P(.12,.07,.012,sd*(W/2+.08),yw+.12,zw-.237,mirM);                      // tangkai & kaca spion
   P(.14,.05,.04,sd*.34,.5,zt-.05,rvM)}                                                                                     // lampu mundur
- P(.5,.13,.025,0,(yt+.3)/2,zt-.075,plateM);P(.5,.025,.027,0,(yt+.3)/2+.035,zt-.078,darkM);
+ if(!NB){P(.5,.13,.025,0,(yt+.3)/2,zt-.075,plateM);P(.5,.025,.027,0,(yt+.3)/2+.035,zt-.078,darkM)}
  for(const sx of(F.f1?[0]:id==='sedan'?[.5]:[-.42,.42])){const e=Gm(EXG,exM,sx,.33,zt-.1);e.name='stockEx';if(id!=='sedan')e.scale.set(1.4,1.4,1)}   // knalpot
  if(id==='sedan')hide.push(P(W-.5,.035,.22,0,yt+.03,zt+.18,cm,-.08));                                                    // ducktail
  if(id==='suv')for(const sd of[-1,1])P(.14,.04,2.2,sd*(W/2+.07),.36,-.2,darkM);                                          // side step
- if(id==='sport'||id==='super'){P(W-.4,.035,.04,0,yt-.14,zt-.07,tm);const sm2=mat(id==='sport'?'#f2f2f2':'#15161a');                 // lampu belakang menyambung + livery
-  hide.push(sl(.3,[zf,yf],[zw,yw],sm2,.118,0,true));sl(.3,[zb,yb],[zt,yt],sm2,.118,0,false)}
+ if(id==='sport'||id==='super'){if(!NB)P(W-.4,.035,.04,0,yt-.14,zt-.07,tm);const sm2=mat(id==='sport'?'#f2f2f2':'#15161a');                 // lampu belakang menyambung + livery
+  if(!NB){hide.push(sl(.3,[zf,yf],[zw,yw],sm2,.118,0,true));sl(.3,[zb,yb],[zt,yt],sm2,.118,0,false)}else if(NB.stripe){const sp2=sm2.clone();sp2.polygonOffset=true;sp2.polygonOffsetFactor=-2;sp2.polygonOffsetUnits=-2;sp2.side=THREE.DoubleSide;HP(MK(NB.stripe,sp2,false))}}
  if(full){
+  if(!NB){
   for(let i=0;i<3;i++)P(W*.44,.012,.025,0,yf-.26+i*.04,zf+.095,chromePh);P(.1,.06,.03,0,yf-.14,zf+.1,chromePh);               // kisi grille + lambang
   P(W*.6,.09,.06,0,.43,zf+.045,darkM);for(const sd of[-1,1])P(.2,.07,.05,sd*(W/2-.32),.43,zf+.075,hlM);                      // intake bawah + lampu kabut
   for(const [z,y] of(F.open?[[zw,yw]]:F.bed?[[zr1,yr],[zr2,yr],[zw,yw]]:[[zr1,yr],[zr2,yr],[zw,yw],[zb,yb]])){const o=Gm(ROLLG,cm,0,y,z);o.scale.set(W-.24,.05,.05);hide.push(o)}  // sambungan atap/kaca/kap dibulatkan
+  }
   if(id==='sport'){const sa=Math.atan2(yw-yf,zf-zw),hy=z=>yf+(yw-yf)*(zf-z)/(zf-zw);for(const sd of[-1,1])hide.push(P(.42,.014,.34,sd*.42,hy(zf-.95)+.056,zf-.95,darkM,sa))}
  }
  if(KAT)KAT.body(M,{P,Gm,cm,hide,g,darkM,chromeM});

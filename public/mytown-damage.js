@@ -118,7 +118,7 @@ P3.post.push(dt=>{
  if((slow-=dt)>0)return;slow=.5;
  for(const g of live)if(cond(g)>=99.5)restore(g);
  // muat ulang game: tampilan mengikuti kondisi tersimpan
- if(me.visible&&!mu.mtd&&!mu.wrecked&&mu.hp<51){mu.mtd=blank(me);mu.mtd.s.f=mu.hp<26?30:20;live.add(me);visual(me,'f',0,0)}
+ if(me.visible&&!mu.mtd&&!mu.wrecked&&typeof mu.hp==='number'&&Number.isFinite(mu.hp)&&mu.hp<51){mu.mtd=blank(me);mu.mtd.s.f=mu.hp<26?30:20;live.add(me);visual(me,'f',0,0)}
 });
 /* ===== NPC: lepas kendali, menabrak lingkungan/mobil/bus, reaksi warga ===== */
 const crash=new Map();let nextAcc=30+Math.random()*30,react=0;
