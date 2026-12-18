@@ -1,15 +1,16 @@
 /* MyTown — profil grafis + utilitas performa bersama (Three.js r128).
-   Dimuat SEBELUM script game. Tier: 0 = Tinggi, 1 = Sedang, 2 = Rendah, 3 = Sangat Rendah (VERY LOW / mode kentang).
-   Urutan prioritas: ?gfx=vlow|low|mid|high|auto  >  tombol "Grafik" (localStorage 'myTownGfx')  >  deteksi otomatis.
+   Dimuat SEBELUM script game. Tier: 0 = Tinggi, 1 = Sedang, 2 = Rendah, 3 = Sangat Rendah (VERY LOW / mode kentang). ULTRA = tier 0 + flag P.ultra (kode game yang membaca P.tier tetap melihat HIGH; hanya cfg() yang lebih tinggi).
+   Urutan prioritas: ?gfx=vlow|low|mid|high|ultra|auto  >  tombol "Grafik" (localStorage 'myTownGfx')  >  deteksi otomatis.
    Deteksi otomatis hanya untuk perangkat non-sentuh (laptop/PC); HP tetap memakai optimasi mobile bawaan. */
 (function(){'use strict';
 if(window.MT_PERF)return;
 var cs=document.currentScript,noBtn=!!(cs&&cs.getAttribute('data-btn')==='0'); // data-btn="0": jangan buat tombol melayang (Index4 punya tombolnya sendiri)
-var MAP={high:0,mid:1,low:2,vlow:3},KEYS=['high','mid','low','vlow'],NAME=['Tinggi','Sedang','Rendah','Sangat Rendah'],pref=null;
+var MAP={ultra:0,high:0,mid:1,low:2,vlow:3},KEYS=['high','mid','low','vlow','ultra'],NAME=['Tinggi','Sedang','Rendah','Sangat Rendah','ULTRA'],pref=null;
 try{var q=new URLSearchParams(location.search).get('gfx');if(q==='auto'){localStorage.removeItem('myTownGfx')}else if(q&&MAP.hasOwnProperty(q)){localStorage.setItem('myTownGfx',q)}}catch(e){}
 try{pref=localStorage.getItem('myTownGfx')}catch(e){}
 if(!MAP.hasOwnProperty(pref))pref=null;
 var coarse=false;try{coarse=matchMedia('(pointer:coarse)').matches}catch(e){}
+if(coarse&&pref==='ultra')pref='high'; /* ULTRA hanya untuk PC/laptop */
 var info={mem:navigator.deviceMemory||8,cores:navigator.hardwareConcurrency||4,gpu:'',soft:false,dgpu:false,maxTex:4096};
 function probe(){
  try{var c=document.createElement('canvas'),g=c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return;
@@ -20,6 +21,8 @@ function probe(){
  info.soft=/SwiftShader|llvmpipe|Software|Basic Render/i.test(info.gpu);
  info.dgpu=/RTX|GTX|Quadro|Radeon (RX|Pro)|\bRX \d|Arc\b|Apple M\d (Pro|Max|Ultra)/i.test(info.gpu)}
 probe();
+/* ULTRA hanya DISARANKAN bila perangkat jelas mampu: GPU diskrit, >=8 core, RAM >=8 GB (nilai maks deviceMemory), tekstur >=8192, bukan renderer perangkat lunak, bukan layar sentuh. Tidak pernah dipilih otomatis. */
+var ultraOK=!coarse&&!info.soft&&info.dgpu&&info.cores>=8&&info.mem>=8&&info.maxTex>=8192;
 function detect(){
  if(coarse)return 0;
  var gpu=info.gpu,igpu=!info.dgpu&&/Intel|UHD|Iris|HD Graphics|Radeon\(TM\) Graphics|Radeon Graphics|Vega \d+ Graphics|Apple/i.test(gpu);
@@ -36,23 +39,27 @@ var DESK=[
  {pr:1,  min:.75, shadow:1024,soft:false,draw:.85, points:5, spots:2,tiny:16,charShadow:20,low:45,up:56,aniso:4},
  /* VERY LOW: tanpa bayangan dinamis (shadow:0 = peta bayangan tidak dibuat sama sekali), resolusi dasar 1x dengan lantai adaptif .7,
     antialias bawaan (MSAA) tetap dipertahankan karena tanpa render-target/pass tambahan, 3 PointLight + 1 SpotLight, jarak pandang x.62 */
- {pr:1,  min:.7,  shadow:0,   soft:false,draw:.62, points:3, spots:1,tiny:10,charShadow:0, low:32,up:50,aniso:1}];
+ {pr:1,  min:.7,  shadow:0,   soft:false,draw:.62, points:3, spots:1,tiny:10,charShadow:0, low:32,up:50,aniso:1},
+ /* ULTRA (indeks 4, hanya lewat cfg(4)): bayangan 4096 (3072 bila bukan GPU diskrit), supersampling 1.25x pada layar 1x, jarak pandang x1.35, lampu 18+5, detail kecil & bayangan karakter lebih jauh.
+    Resolusi adaptif tetap aktif (ambang FPS 40) sehingga perangkat yang tidak sanggup diturunkan resolusinya, bukan dipaksa. */
+ {pr:2.25,ss:1.25,min:1,shadow:4096,soft:true,draw:1.35,points:18,spots:5,tiny:70,charShadow:90,low:40,up:58,aniso:16}];
 var CACHE=[];
 var dpr=function(){return window.devicePixelRatio||1};
-var rec=detect(),tier=pref?MAP[pref]:1; // Tahap E: bawaan = MEDIUM; hasil deteksi hanya menjadi REKOMENDASI (P.rec), tidak memaksa
+var rec=detect(),tier=pref?MAP[pref]:1,ultra=pref==='ultra'; // Tahap E: bawaan = MEDIUM; hasil deteksi hanya menjadi REKOMENDASI (P.rec), tidak memaksa
 var A={acc:0,n:0,step:0,hold:0,good:0,bad:0,warm:0,ups:0},adaptOn=true;
 try{adaptOn=localStorage.getItem('myTownAdapt')!=='0'}catch(e){}
 var SCALE=[1,.9,.8,.7];
 var subs=[],buildTier=tier;
-var P=window.MT_PERF={rec:rec,tier:tier,name:NAME[tier],auto:!pref,info:info,buildTier:buildTier,adaptOn:adaptOn,
+var P=window.MT_PERF={rec:rec,tier:tier,ultra:ultra,ultraOK:ultraOK,name:ultra?'ULTRA':NAME[tier],auto:!pref,info:info,buildTier:buildTier,adaptOn:adaptOn,
  /* antialias ditetapkan saat renderer dibuat: aktif di semua profil desktop (termasuk Rendah) agar tepi tidak bergerigi */
  aa:!coarse&&!info.soft,
  cfg:function(t){ /* di-cache: dipanggil tiap frame, jadi tidak boleh membuat objek baru */
-  var i=t==null?P.tier:t;if(CACHE[i])return CACHE[i];var c=Object.assign({},DESK[i]);
-  if(i===0&&info.maxTex>=8192)c.shadow=3072; /* HIGH: bayangan 3072 bila GPU mendukung tekstur >=8192 (sebelumnya hanya GPU diskrit; HIGH & MEDIUM sama-sama 2048 di iGPU) */
+  var i=t==null?(P.ultra?4:P.tier):t;if(CACHE[i])return CACHE[i];var c=Object.assign({},DESK[i]);
+  if(i===0&&info.maxTex>=8192)c.shadow=3072;
+  if(i===4)c.shadow=info.maxTex>=8192?(info.dgpu?4096:3072):2048; /* peta bayangan dibatasi kemampuan GPU */ /* HIGH: bayangan 3072 bila GPU mendukung tekstur >=8192 (sebelumnya hanya GPU diskrit; HIGH & MEDIUM sama-sama 2048 di iGPU) */
   if(coarse&&i<3){c.pr=1.5;c.min=1;c.shadow=1024;c.soft=true;c.draw=1}
   return CACHE[i]=c},
- ratio:function(){var c=P.cfg(),base=Math.min(dpr(),c.pr),floor=Math.min(base,c.min);return Math.max(floor,base*SCALE[A.step])},
+ ratio:function(){var c=P.cfg(),base=Math.min(dpr()*(c.ss||1),c.pr),floor=Math.min(base,c.min);return Math.max(floor,base*SCALE[A.step])},
  get step(){return A.step},
  resetAdapt:function(){A.acc=A.n=A.step=A.hold=A.good=A.bad=A.warm=A.ups=0},
  scale:function(){return P.adaptOn?SCALE[A.step]:1}, /* pengali resolusi adaptif saat ini (1 = penuh) */
@@ -72,9 +79,10 @@ var P=window.MT_PERF={rec:rec,tier:tier,name:NAME[tier],auto:!pref,info:info,bui
   if(s!==A.step){var before=P.ratio();A.step=s;var r=P.ratio();if(Math.abs(r-before)>.001){R.setPixelRatio(r);if(rs)rs()}}},
  /* ganti profil langsung tanpa muat ulang. mode: 'auto'|'low'|'mid'|'high' */
  set:function(mode){
+  if(coarse&&mode==='ultra')mode='high';
   var auto=!MAP.hasOwnProperty(mode);
   try{if(auto)localStorage.removeItem('myTownGfx');else localStorage.setItem('myTownGfx',mode)}catch(e){}
-  P.auto=auto;P.tier=auto?1:MAP[mode];P.name=NAME[P.tier];P.resetAdapt();
+  P.auto=auto;P.tier=auto?1:MAP[mode];P.ultra=!auto&&mode==='ultra';P.name=P.ultra?'ULTRA':NAME[P.tier];P.resetAdapt();
   for(var i=0;i<subs.length;i++){try{subs[i](P)}catch(e){console.warn('[MyTown] gagal menerapkan profil',e)}}
   label()},
  onChange:function(fn){subs.push(fn)}
@@ -200,10 +208,13 @@ var PRE=[ /* indeks = tier */
  {k:'high',name:'HIGH',tag:'Kualitas maksimal',desc:'Bayangan paling detail, jarak pandang terjauh, lampu dinamis terbanyak. Untuk GPU diskrit atau laptop gaming.'},
  {k:'mid',name:'MEDIUM',tag:'Seimbang · bawaan',desc:'Keseimbangan kualitas dan kelancaran. Cocok untuk kebanyakan laptop.'},
  {k:'low',name:'LOW',tag:'Performa',desc:'Mengutamakan FPS stabil di laptop spesifikasi rendah. Bayangan lebih ringan dan jarak pandang lebih pendek; bentuk dunia tetap sama.'},
- {k:'vlow',name:'VERY LOW',tag:'Mode kentang · RAM ≈2 GB',desc:'Paling ringan, untuk laptop jadul RAM 2 GB / GPU terintegrasi lama: tanpa bayangan dinamis, jarak pandang pendek, vegetasi & partikel dijarangkan, lampu dinamis minimum. Semua fitur, kendaraan, NPC penting, dan mekanik tetap ada.'}];
-var SHOW=[3,2,1,0]; /* urutan tampil: VERY LOW, LOW, MEDIUM, HIGH */
+ {k:'vlow',name:'VERY LOW',tag:'Mode kentang · RAM ≈2 GB',desc:'Paling ringan, untuk laptop jadul RAM 2 GB / GPU terintegrasi lama: tanpa bayangan dinamis, jarak pandang pendek, vegetasi & partikel dijarangkan, lampu dinamis minimum. Semua fitur, kendaraan, NPC penting, dan mekanik tetap ada.'},
+{k:'ultra',name:'ULTRA',tag:'Maksimum · hanya PC kuat',desc:'Bayangan 4096, supersampling, jarak pandang & lampu dinamis terjauh, detail karakter jauh dipertahankan. Hanya untuk GPU diskrit; resolusi adaptif tetap menjaga FPS.'}];
+var SHOW=coarse?[3,2,1,0]:[3,2,1,0,4]; /* urutan tampil: VERY LOW, LOW, MEDIUM, HIGH, ULTRA (ULTRA tidak ditawarkan di layar sentuh) */
+function cur(){return P.ultra?4:P.tier}
 function facts(t){var c=P.cfg(t);return (c.shadow?'Bayangan '+c.shadow+'px'+(c.soft?' lembut':' standar'):'Tanpa bayangan dinamis')+' · resolusi maks ×'+c.pr+' · jarak pandang ×'+c.draw+' · lampu dinamis '+c.points+'+'+c.spots}
-function recText(){return 'Rekomendasi untuk perangkat ini: <b>'+PRE[P.rec].name+'</b> (hanya saran, tidak diubah otomatis)'}
+function recIdx(){return P.ultraOK?4:P.rec}
+function recText(){return 'Rekomendasi untuk perangkat ini: <b>'+PRE[recIdx()].name+'</b>'+(P.ultraOK?' (atau HIGH)':'')+' (hanya saran, tidak diubah otomatis)'}
 var pickers=[],btns=[],modal=null,mOpen=false,styled=false;
 function css(){if(styled)return;styled=true;var s=document.createElement('style');s.id='mtgCss';
  s.textContent='#mtgOv{position:fixed;inset:0;z-index:2147483100;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:14px;font-family:system-ui,sans-serif;color:#eaf2fb}'
@@ -226,12 +237,12 @@ function makePicker(){css();var el=document.createElement('div'),cards=document.
  el.appendChild(cards);el.appendChild(ad);el.appendChild(note);pickers.push({el:el,cards:cards,note:note,ad:ad});refreshUI();return el}
 function refreshUI(){
  for(var i=0;i<pickers.length;i++){var pk=pickers[i],cs2=pk.cards.children;
-  for(var ci=0;ci<cs2.length;ci++){var t=+cs2[ci].getAttribute('data-t'),on=t===P.tier;cs2[ci].className='mtgCard'+(on?' on':'');cs2[ci].setAttribute('aria-checked',on?'true':'false');cs2[ci].querySelector('.rec').style.display=(t===P.rec)?'inline-block':'none';cs2[ci].querySelector('.f').textContent=facts(t)}
+  for(var ci=0;ci<cs2.length;ci++){var t=+cs2[ci].getAttribute('data-t'),on=t===cur();cs2[ci].className='mtgCard'+(on?' on':'');cs2[ci].setAttribute('aria-checked',on?'true':'false');cs2[ci].querySelector('.rec').style.display=(t===recIdx())?'inline-block':'none';cs2[ci].querySelector('.f').textContent=facts(t)+(t===4&&!P.ultraOK?' · ⚠ perangkat ini belum memenuhi syarat ULTRA (GPU diskrit, ≥8 core, ≥8 GB); tetap bisa dipakai, resolusi adaptif menjaga FPS':'')}
   var chk=pk.ad.querySelector('input'),sc=P.scale();chk.checked=P.adaptOn;
   pk.ad.querySelector('.st').textContent=P.adaptOn?(sc<1?'Aktif · saat ini resolusi diturunkan ke ×'+sc.toFixed(2)+' karena FPS rendah (profil pilihanmu tidak berubah).':'Aktif · resolusi penuh. Hanya menurunkan resolusi bila FPS rendah terus-menerus; tidak pernah mengganti profil.'):'Mati · resolusi selalu penuh sesuai profil.';
   var stale=P.tier!==P.buildTier;pk.note.innerHTML=recText()+(P.auto?' · belum dipilih: bawaan MEDIUM':'')+'<br>Perubahan langsung diterapkan (resolusi, bayangan, jarak pandang, lampu).'+(stale?' Kepadatan dunia &amp; partikel (pohon, rumput, partikel) mengikuti profil ini setelah muat ulang.<button type="button" class="mtgReload">Muat ulang</button>':'');
   var rb=pk.note.querySelector('.mtgReload');if(rb)rb.onclick=function(e){e.stopPropagation();location.reload()}}
- for(var j=0;j<btns.length;j++)btns[j].textContent=btns[j].getAttribute('data-pre')+PRE[P.tier].name}
+ for(var j=0;j<btns.length;j++)btns[j].textContent=btns[j].getAttribute('data-pre')+PRE[cur()].name}
 function label(){refreshUI()}
 function guard(e){if(!mOpen)return;if(e.type==='keydown'&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();P.closeSettings();return}e.stopImmediatePropagation()}
 ['keydown','keyup','keypress'].forEach(function(t){addEventListener(t,guard,true)});
@@ -250,7 +261,7 @@ P.isSettingsOpen=function(){return mOpen};
 P.addButton=function(container,after){if(!container||container.querySelector('[data-mtg]'))return null;css();
  var b=document.createElement('button');b.type='button';b.setAttribute('data-mtg','1');b.setAttribute('data-pre','GRAFIK: ');b.className=container.querySelector('.menuOption')?'menuOption':'mtcBtn';
  if(b.className==='mtcBtn')b.style.cssText='display:block;width:100%;margin-top:9px;font:800 13px system-ui;letter-spacing:.08em;padding:9px 16px;border-radius:9px;border:1px solid #ffffff40;background:#ffffff0b;color:#f4f7fa;cursor:pointer';
- b.addEventListener('click',function(e){e.stopPropagation();P.openSettings()});btns.push(b);b.textContent='GRAFIK: '+PRE[P.tier].name;
+ b.addEventListener('click',function(e){e.stopPropagation();P.openSettings()});btns.push(b);b.textContent='GRAFIK: '+PRE[cur()].name;
  if(after&&after.parentNode===container)container.insertBefore(b,after.nextSibling);else container.appendChild(b);return b};
 /* tombol melayang kecil (hanya PC/laptop; Index4 menonaktifkannya dengan data-btn="0") */
 var fbtn=null;
@@ -260,13 +271,13 @@ function ui(){
  /* menu AWAY (pause) Index.html */
  var ar=document.getElementById('awayResume');if(ar&&ar.parentNode)P.addButton(ar.parentNode,document.querySelector('#awayResume ~ [data-mtc]')||ar);
  if(coarse||noBtn||document.getElementById('gfxBtn'))return;
- var b=fbtn=document.createElement('button');b.id='gfxBtn';b.type='button';b.setAttribute('data-pre','⚙ Grafik: ');b.textContent='⚙ Grafik: '+PRE[P.tier].name;btns.push(b);
- b.title='Pengaturan grafis (VERY LOW / LOW / MEDIUM / HIGH). Shift+klik: muat ulang halaman.';
+ var b=fbtn=document.createElement('button');b.id='gfxBtn';b.type='button';b.setAttribute('data-pre','⚙ Grafik: ');b.textContent='⚙ Grafik: '+PRE[cur()].name;btns.push(b);
+ b.title='Pengaturan grafis (VERY LOW / LOW / MEDIUM / HIGH / ULTRA). Shift+klik: muat ulang halaman.';
  b.style.cssText='position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:25;padding:4px 9px;font:600 11px sans-serif;color:#fff;background:#0b1118b3;border:1px solid #ffffff44;border-radius:12px;opacity:.55;cursor:pointer;pointer-events:auto;white-space:nowrap';
  b.onmouseenter=function(){b.style.opacity=1};b.onmouseleave=function(){b.style.opacity=.55};
  b.addEventListener('click',function(e){e.stopPropagation();if(e.shiftKey){location.reload();return}P.openSettings();b.blur()});
  b.addEventListener('mousedown',function(e){e.stopPropagation()});b.addEventListener('touchstart',function(e){e.stopPropagation()},{passive:true});
  (document.body||document.documentElement).appendChild(b)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ui);else ui();
-try{console.info('[MyTown] Grafik: '+P.name+(P.auto?' (otomatis)':'')+' · RAM≈'+info.mem+'GB · core '+info.cores+(info.gpu?' · GPU '+info.gpu:''))}catch(e){}
+try{console.info('[MyTown] Grafik: '+P.name+(P.ultraOK?' · perangkat mampu ULTRA':'')+(P.auto?' (otomatis)':'')+' · RAM≈'+info.mem+'GB · core '+info.cores+(info.gpu?' · GPU '+info.gpu:''))}catch(e){}
 })();

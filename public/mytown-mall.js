@@ -192,13 +192,17 @@ function shop(f,s,z0,z1,o){
   if(o.kind==='clothes')fitting(s*14.9,y,z0+1.2,s*-1);
   box('#c9a557',1.5,.012,1.5,s*16.2,y+.028,zc,{e:.6});box('#14424a',1.3,.014,1.3,s*16.2,y+.03,zc,{e:.5});
   const st={x:mx+s*16.2,y,z:CZ+zc,label:o.name,tab:o.tab,side:s,kind:o.tab};X.clothingStores.push(st);stores.push(st)}
+ else if(o.clinic){ /* Klinik Kecantikan (mytown-beauty.js): kasir + tanda lantai, terdaftar sebagai toko sehingga langkah/E di tanda membuka studio */
+  counter(bx,y,zc,.8,2.2);sign('KLINIK',1.1,.3,s*17.97,y+.72,zc,ry);
+  box('#c9a557',1.5,.012,1.5,s*16.2,y+.028,zc,{e:.6});box('#8a2f55',1.3,.014,1.3,s*16.2,y+.03,zc,{e:.5});
+  const st={x:mx+s*16.2,y,z:CZ+zc,label:o.name,tab:'beauty',side:s,kind:'beauty',clinic:1};X.clothingStores.push(st);stores.push(st)}
 }
 function interior(){
  const L=(f,i,c)=>({f,i,c});
  /* Lantai 1 */
  shop(0,-1,-2,6.8,{name:'URBAN WEAR',tab:'top',kind:'clothes',wall:'#d9e2df',floor:'#c8a981',bg:'#14424a',fg:'#f4ecdd',looks:[L(false,['top-hoodie','bot-jogger','sh-sneaker']),L(true,['top-crop','bot-skirt-pleat','sh-lowtop'])]});
  shop(0,-1,7,15.8,{name:'DENIM & CO',tab:'bottom',kind:'clothes',wall:'#d5dbe6',floor:'#b9936a',bg:'#27466e',fg:'#ffffff',looks:[L(false,['top-flanel','bot-straight','sh-boots']),L(true,['top-tee','bot-flare','sh-sneaker'])]});
- shop(0,1,7,15.8,{name:'BEAUTY & KOSMETIK',kind:'beauty',wall:'#f3dbe0',floor:'#efe3d6',bg:'#8a2f55',fg:'#fff0f4',looks:[L(true,['dr-casual','sh-flats']),L(true,['top-blouse','bot-skirt-pencil','sh-heels'])]});
+ shop(0,1,7,15.8,{name:'BEAUTY & KOSMETIK',kind:'beauty',clinic:1,wall:'#f3dbe0',floor:'#efe3d6',bg:'#8a2f55',fg:'#fff0f4',looks:[L(true,['dr-casual','sh-flats']),L(true,['top-blouse','bot-skirt-pencil','sh-heels'])]});
  /* kedai kopi */
  {const y=Y[0];box('#c8a981',7,.015,8.8,16.2,y+.012,2.4);counter(18.7,y,2.4,1,4);box('#3a2a22',.1,1.4,4.2,19.7,y+2.2,2.4);sign('KOPI MYTOWN\nespresso · latte · roti',3.6,1.3,19.6,y+2.3,2.4,-Math.PI/2,{bg:'#3a2a22',fg:'#f4ecdd'});
   for(const z of[-.4,5.2]){table(15,y,z);for(const s of[-1,1]){box('#8a5a3c',.5,.08,.5,15+s*.85,y+.48,z);box('#8a5a3c',.08,.55,.5,15+s*1.08,y+.78,z);box('#5b4634',.08,.46,.08,15+s*.85,y+.23,z);X.registerFreeSeat(mx+15+s*.85,CZ+z,y+.52,s<0?Math.PI/2:-Math.PI/2,'chair',y)}}

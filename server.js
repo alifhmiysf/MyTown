@@ -485,6 +485,8 @@ function cleanState(m, info, room, id) {
   const ch = lim(m.chs, 9000); if (ch) o.chs = ch;   // catur multiplayer
   const g = lim(m.gift, 600); if (g) o.gift = g;
   const b = lim(m.billi, 8000); if (b) o.billi = b;
+  const bgm = lim(m.bg, 3000); if (bgm) o.bg = bgm;        // billiard multiplayer: kontrol (pairing, tembakan, bidikan, heartbeat)
+  const bgs = lim(m.bgS, 9000); if (bgs) o.bgS = bgs;      // billiard multiplayer: keadaan meja/pemain (untuk sinkron & reconnect)
   const r = lim(m.rom, 4000); if (r) o.rom = r;
   return { o, notify };
 }
