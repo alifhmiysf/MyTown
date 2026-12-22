@@ -2193,21 +2193,22 @@ function updateWildlife(dt,now,px,pz){
   const a=animal.userData,dx=px-animal.position.x,dz=pz-animal.position.z,d=Math.hypot(dx,dz);
   if(d>190){animal.visible=false;continue}animal.visible=true;
   a.think-=dt;
+  const gy=a.alp?Math.max(0,window.__P3H(animal.position.x,animal.position.z)):0;
   if(!a.bird&&d<10){a.state='flee';a.speed=a.type==='bear'?3.2:5.2;a.angle=Math.atan2(-dx,-dz);a.think=Math.max(a.think,1.6)}
   else if(a.think<=0){a.state=rn()<.42?'idle':'wander';a.speed=a.state==='idle'?0:(a.type==='bear'?1.1:a.type==='deer'?2.2:1.6);a.angle+=sr(-1.6,1.6);a.think=sr(1.3,4.2)}
-  if(a.bird&&d<14){a.state='flee';a.speed=8;a.angle=Math.atan2(-dx,-dz);animal.position.y=Math.min(9,animal.position.y+dt*2)}
-  else if(a.bird&&a.state==='flee'&&a.think<=0){a.state='wander';a.speed=2.2;animal.position.y=Math.max(4,animal.position.y-dt)}
+  if(a.bird&&d<14){a.state='flee';a.speed=8;a.angle=Math.atan2(-dx,-dz);animal.position.y=Math.min(gy+9,animal.position.y+dt*2)}
+  else if(a.bird&&a.state==='flee'&&a.think<=0){a.state='wander';a.speed=2.2;animal.position.y=Math.max(gy+4,animal.position.y-dt)}
   if(a.speed>0){
    const ox=animal.position.x,oz=animal.position.z,nx=ox+Math.sin(a.angle)*a.speed*dt,nz=oz+Math.cos(a.angle)*a.speed*dt;
    const localX=nx-a.homeX,localZ=nz-a.homeZ;
-   if(Math.hypot(localX,localZ)>24||(!a.bird&&push({x:nx,z:nz},.28))){a.angle+=Math.PI*.72;a.speed=0;a.think=.45}
+   if(Math.hypot(localX,localZ)>24||(!a.bird&&push({x:nx,z:nz},.28))||(a.alp&&!a.bird&&!(window.__P3H(nx,nz)>.8))){a.angle+=Math.PI*.72;a.speed=0;a.think=.45}
    else{animal.position.x=nx;animal.position.z=nz}
   }
   const moving=a.speed>.15,phase=now*.009+a.phase;
   animal.rotation.y=a.angle;
-  if(a.bird){animal.position.y+=(3.6+Math.sin(phase)*.55-animal.position.y)*Math.min(1,dt*2);a.wingLeft.rotation.z=Math.sin(phase*2.6)*.5;a.wingRight.rotation.z=-Math.sin(phase*2.6)*.5}
+  if(a.bird){animal.position.y+=(gy+3.6+Math.sin(phase)*.55-animal.position.y)*Math.min(1,dt*2);a.wingLeft.rotation.z=Math.sin(phase*2.6)*.5;a.wingRight.rotation.z=-Math.sin(phase*2.6)*.5}
   else{
-   animal.position.y=.12+Math.sin(phase)*.018+(a.type==='rabbit'&&moving?Math.abs(Math.sin(phase*1.1))*.25:0);
+   animal.position.y=(a.alp?gy:.12)+Math.sin(phase)*.018+(a.type==='rabbit'&&moving?Math.abs(Math.sin(phase*1.1))*.25:0);
    for(let i=0;i<a.legs.length;i++){a.legs[i].rotation.x=moving?Math.sin(phase+i*Math.PI*.72)*.42:0;if(a.knees&&a.knees[i])a.knees[i].rotation.x=moving?Math.max(0,Math.sin(phase+i*Math.PI*.72+1.2))*.55:0}
    if(a.head)a.head.rotation.x=a.state==='idle'?.4+Math.sin(phase*.35)*.14:.4+Math.sin(phase)*.05;
    if(a.tail)a.tail.rotation.y=Math.sin(phase*.75)*.22
@@ -7779,7 +7780,7 @@ function gcMakeGhost(){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({
  const mo=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),k);mo.position.set(0,1.82,.33);mo.scale.set(1,2.2,.5);g.add(mo);
  g.userData.m=m;g.userData.mo=mo;g.visible=false;S.add(g);return g}
 function gcPlace(dd){const g=GCAM.cre,gx=pl.x+Math.sin(yaw)*dd,gz=pl.z+Math.cos(yaw)*dd;g.position.set(gx,pl.y,gz);g.rotation.y=Math.atan2(pl.x-gx,pl.z-gz)}
-function gcScareStart(kind){const G=GCAM;G.busy=true;G.phase='scare';G.t=0;G.kind=kind;BF.lock=999;G.hunt=null;pitch=.05;
+function gcScareStart(kind){if((window.__mtSafe&&window.__mtSafe()))return;const G=GCAM;G.busy=true;G.phase='scare';G.t=0;G.kind=kind;BF.lock=999;G.hunt=null;pitch=.05;
  if(BF.on&&BF.g){BF.on=false;BF.g.visible=false;BF.phase='idle'}BF.cd=Math.max(BF.cd,60);
  if(kind==='bf'){if(!G.bf){const b=human({shirt:'#211b18',pants:'#171513',hair:'#100d0b',skin:'#33251d',longHair:true,gender:'m'});b.scale.set(1.72,1.85,1.72);b.visible=false;S.add(b);G.bf=b;G.bfS=b.scale.clone()}G.cre=G.bf}
  else{if(!G.ghost)G.ghost=gcMakeGhost();G.cre=G.ghost;G.cre.scale.set(1,1,1)}
@@ -7905,7 +7906,7 @@ function gcSleepReset(){try{if(worldMin>=360)worldDay++;worldMin=360;lastClk='';
  if(pl.chairSeat){try{pl.chairSeat=null;resetHumanPose(pl.g)}catch(e){}}
  if(typeof HOMEF!=='undefined'&&HOMEF&&typeof spawnAtHome==='function')spawnAtHome();
  pl.g.visible=true;pl.g.position.set(pl.x,pl.y,pl.z);try{resetHumanPose(pl.g)}catch(e){}try{sendNow()}catch(e){}}catch(e){console.warn('[Horor] reset gagal',e)}}
-function hJumpStart(src){const G=GCAM;if(HJ.on||(G.busy&&G.phase!=='scare'))return false;
+function hJumpStart(src){const G=GCAM;if(src!=='debug'&&(window.__mtSafe&&window.__mtSafe()))return false;if(HJ.on||(G.busy&&G.phase!=='scare'))return false;
  try{hfxBuild();monLoad();if(!HJ.face)HJ.face=hMakeFace()}catch(e){console.warn('[Horor] build gagal',e);return false}
  Object.assign(HJ,{on:true,t:0,ph:'pop',src,len:3.6,bt:0,f:0,bk:0,w:0,sp:0,nS:0,c1:false,c2:false});
  G.busy=true;G.phase='jscare';G.t=0;G.hunt=null;BF.lock=999;pl.running=false;
@@ -13515,6 +13516,7 @@ P3.post.push(dt=>{try{
  else{const tm=performance.now()/1000;M.eyeO=.05+.05*Math.max(0,Math.sin(tm*.9));M.bob*=.85;leanStep(dt,0);head.rotation.y+=(Math.sin(tm*.45)*.32-head.rotation.y)*Math.min(1,dt*1.2);head.rotation.x+=(.12+Math.sin(tm*.31)*.06-head.rotation.x)*Math.min(1,dt*1.2);armRest();applyBody()}
  if(pz>ZB+25)M.armed=true;
  const onFoot=!pl.car&&!pl.boat&&!pl.ride&&!pl.funRide&&!balloonPassenger&&railPassenger<0&&!pl.fishing&&pl.movieSeat<0&&!pl.chairSeat&&!pl.lying;
+ if((window.__mtSafe&&window.__mtSafe()))M.cool=Math.max(M.cool,8);
  if(M.armed&&M.cool<=0&&!M.reset&&onFoot&&st==='play'&&!P3.busy&&!P3.inRoom&&px>ZONE.x0&&px<ZONE.x1&&pz<ZONE.z1&&pz>ZONE.z0&&pl.y<GH(px,pz)+6)begin()
 }catch(e){console.error('[CYCLOPS]',e);emergency()}});
 A.cyclops={CC,ZB,ZONE,LAND,state:M};
@@ -17398,8 +17400,21 @@ function ride(dt,now){
  try{C.position.x+=pl.x-x0;C.position.y+=HM.sy-y0;C.position.z+=pl.z-z0}catch(e){}
  h.x=pl.x;h.z=pl.z;h.ry=HM.hd;h.g.position.set(pl.x,HM.sy,pl.z);h.g.rotation.set(HM.sl,HM.hd,0);pl.ang=HM.hd;
  animHorse(h,HM.v,dt,now);riderPose(h,dt,now)}
+/* ---------- hewan & kuda lembah Alpen (desa danau): memakai model taman kota & kuda gunung ---------- */
+let alpDone=false;
+function alpineLife(){
+ if(alpDone||!(window.ALP&&ALP.ok)||!window.MT_VILLAGE)return;alpDone=true;
+ const used=[];
+ const spot=(r0,r1,gap)=>{for(let k=0;k<300;k++){const a=rnd(0,6.283),r=rnd(r0,r1),x=230+Math.cos(a)*r*1.3,z=-1330+Math.sin(a)*r,h=ph(x,z);
+   if(h===null||h<.8||h>22||Math.abs((ph(x+3,z)??h)-h)>1.2||Math.abs((ph(x,z+3)??h)-h)>1.2||used.some(p=>dist(p[0],p[1],x,z)<gap))continue;
+   const q={x,z};push(q,1.2);if(Math.hypot(q.x-x,q.z-z)>.1)continue;used.push([x,z]);return[x,z,h]}return null};
+ for(let i=0;i<6;i++){const p=spot(85,190,22);if(!p)continue;const col=COLS[i%3],g=mkHorse(col[1],col[2],col[3]);g.position.set(p[0],p[2],p[1]);S.add(g);
+  horses.push({g,x:p[0],z:p[1],hx:p[0],hz:p[1],tx:p[0],tz:p[1],t:rnd(1,5),name:'Kuda '+col[0],ph:rnd(0,6),sp:0,ry:rnd(0,6.28),seed:rnd(0,6),graze:true,k:0,gz:0,bob:0,alp:true})}
+ for(const[type,n]of[['deer',6],['fawn',3],['rabbit',7],['fox',2],['bird',6]])for(let i=0;i<n;i++){const p=spot(85,200,7);if(!p)continue;
+  addWildlife(type,p[0],p[1],true);const w=wildlife[wildlife.length-1];w.userData.alp=true;w.position.y=p[2]+(type==='bird'?4:0)}
+}
 function tick(dt,now){
- dt=Math.min(dt,.1);if(!built)build();
+ dt=Math.min(dt,.1);if(!built)build();alpineLife();
  carGuard(dt);
  if(HM.h){
   if(pl.car||pl.boat||pl.ride||pl.funRide||pl.lying||fps.active||P3.inRoom||balloonPassenger||railPassenger>=0||pl.chairSeat||pl.movieSeat>=0){dismount()}
@@ -17408,7 +17423,7 @@ function tick(dt,now){
  for(const h of horses){const d=dist(h.x,h.z,pl.x,pl.z);h.g.visible=d<260||h===HM.h;if(!h.g.visible)continue;
   if(h===HM.h)continue;
   if(d>160)continue;
-  h.t-=dt;if(h.t<=0){h.t=rnd(3,8);h.graze=Math.random()<.6;if(Math.random()<.5){const a=rnd(0,6.28),r=rnd(2,8);h.tx=h.hx+Math.cos(a)*r;h.tz=h.hz+Math.sin(a)*r;const hh=ph(h.tx,h.tz);if(hh===null||hh<3||hh>MTH+8){h.tx=h.x;h.tz=h.z}}else{h.tx=h.x;h.tz=h.z}}
+  h.t-=dt;if(h.t<=0){h.t=rnd(3,8);h.graze=Math.random()<.6;if(Math.random()<.5){const a=rnd(0,6.28),r=rnd(2,8);h.tx=h.hx+Math.cos(a)*r;h.tz=h.hz+Math.sin(a)*r;const hh=ph(h.tx,h.tz);if(hh===null||hh<(h.alp?.8:3)||hh>MTH+8){h.tx=h.x;h.tz=h.z}}else{h.tx=h.x;h.tz=h.z}}
   const dx=h.tx-h.x,dz=h.tz-h.z,dd=Math.hypot(dx,dz);let sp=0,mv=0;
   if(dd>.3){sp=1.3;const ta=Math.atan2(dx,dz);let da=ta-h.ry;da=Math.atan2(Math.sin(da),Math.cos(da));h.ry+=da*Math.min(1,dt*3);if(Math.abs(da)<.9){mv=sp*dt;h.x+=Math.sin(h.ry)*mv;h.z+=Math.cos(h.ry)*mv}}
   h.g.position.set(h.x,floorY(h.x,h.z),h.z);h.g.rotation.y=h.ry;animHorse(h,mv/Math.max(dt,.001),dt,now)}
@@ -20599,7 +20614,7 @@ function initCamGhosts(){
 }
 const HJ_HOR={cd:28,active:false,t:0,dur:1.3,mode:'',mesh:null};
 function triggerHorrorJumpscare(mode){
- if(!isNightNow()||HJ_HOR.active||HJ_HOR.cd>0||HJ.on||GCAM.busy)return false;
+ if((window.__mtSafe&&window.__mtSafe())||!isNightNow()||HJ_HOR.active||HJ_HOR.cd>0||HJ.on||GCAM.busy)return false;
  try{hfxBuild();monLoad()}catch(e){return false}
  HJ_HOR.active=true;HJ_HOR.t=0;HJ_HOR.mode=mode||['lens_lunger','crack_face','corridor_rush','behind_grab'][Math.floor(Math.random()*4)];
  HJ_HOR.dur=HJ_HOR.mode==='crack_face'?1.2:1.5;
@@ -22532,5 +22547,9 @@ console.log('[CASINO] modul aktif · RTP slot ≈ '+(slotRTP()*100).toFixed(1)+'
 <script src="mytown-transport.js"></script>
 <script src="mytown-furniture.js"></script>
 <script src="mytown-life.js"></script>
+<script src="mytown-water.js"></script>
+<script src="mytown-village.js"></script>
+<script src="mytown-fishing.js"></script>
+<script src="mytown-borobudur.js"></script>
 </body>
 </html> 

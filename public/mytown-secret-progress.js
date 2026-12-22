@@ -1,6 +1,6 @@
 (function(global){
 'use strict';
-const KEY='myTownSecretProgress',TOTAL=37,listeners=new Set();
+const KEY='myTownSecretProgress',TOTAL=38,listeners=new Set();
 const valid=id=>typeof id==='string'&&(
  /^egg:(?:[1-9]|1[01])$/.test(id)||
  /^poi:[a-z0-9][a-z0-9_-]*$/i.test(id)||

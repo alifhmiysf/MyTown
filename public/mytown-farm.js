@@ -335,7 +335,7 @@ const tipMenu=()=>{F.tips=F.tips||{};const a=[];
  for(const k in TIPS)if(F.tips[k])a.push(['📒 Catatan: '+TIPS[k][0]+' ('+F.tips[k].d+')',()=>view=tipView(k)]);
  return a};
 const catalog=()=>{view=null;ui.style.display='none';PL.open({crop:CROP,mat:PMAT,geo:(id,ripe)=>cropGeo(id,ripe),have,money:()=>money,buy:id=>{if(!CROP[id]||!pay(CROP[id][2]))return false;giveInventoryItem('seed_'+id,1);save();return true}})};
-const shop=cat=>()=>['Toko Tani & Ikan',cat?'':'Pilih bagian:',!cat?[['Bibit tanaman','s'],['Pupuk, obat & pakan','p'],['Teknologi IoT','i'],['Jual hasil','j'],['Traktor, rumah kaca, lampu & pekerja','k'],['💡 Konsultasi & tips (sesuai kondisi)','t']].map(([t,c])=>[t,()=>{if(c==='s'&&PL)catalog();else view=shop(c)}]):
+const shop=cat=>()=>['Toko Tani & Ikan',cat?'':'Pilih bagian:',!cat?[['Bibit tanaman','s'],['Pupuk, obat & pakan','p'],['Teknologi IoT','i'],['Jual hasil','j'],['Traktor, rumah kaca, lampu & pekerja','k'],['💡 Konsultasi & tips (sesuai kondisi)','t']].map(([t,c])=>[t,()=>{if(c==='s'&&PL)catalog();else view=shop(c)}]).concat([['🎣 Joran & akuarium',()=>{view=null;ui.style.display='none';if(window.MT_IKAN)MT_IKAN.toko()}]]):
  (cat==='t'?tipMenu():cat==='s'?Object.entries(CROP).map(([k,c])=>buy(c[1]+' '+c[0],'seed_'+k,c[2])):cat==='p'?Object.entries(SUP).map(([k,s])=>buy(s[1]+' '+s[0],k,s[2])):
  cat==='k'?more():cat==='i'?Object.entries(IOT).map(([k,v])=>[v[0]+(F.iot[k]?' ✔ terpasang':' — '+rp(v[1])),()=>{if(!F.iot[k]&&pay(v[1]))F.iot[k]=1}]):
  Object.keys(Object.assign({},CROP,FISH)).filter(k=>have('farm_'+k)).map(k=>{const d=inventoryCatalog['farm_'+k],n=have('farm_'+k);return['Jual '+n+'× '+d.name+' — '+rp(n*d.price),()=>{if(takeInventoryItem('farm_'+k,n))money+=n*d.price}]})).concat([['← Kembali',()=>view=shop()]])];
