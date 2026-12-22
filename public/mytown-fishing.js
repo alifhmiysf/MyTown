@@ -30,9 +30,9 @@ function prof(d,x){var H=SH[d.shape]||.34,u=(x+.38)/.88;if(u<0||u>1)return 0;
  if(d.shape==='e')return H/2*Math.min(1,u*2.5+.15)*Math.sqrt(Math.max(0,1-Math.pow(u,8)));
  var p=d.shape==='p'?.75:.62,b=Math.pow(Math.sin(Math.PI*Math.pow(u,d.shape==='b'?1:.85)),p);return H/2*Math.max(b,u<.4?.22*(1-u):0)}
 var CV={};
-function art(id){if(CV[id])return CV[id];var d=inventoryCatalog[id],c=document.createElement('canvas');c.width=c.height=640;var x=c.getContext('2d'),H=SH[d.shape]||.34,Y=H/2,n=id.length*97+d.name.length*31+d.name.charCodeAt(0)*7;
+function art(id){if(CV[id])return CV[id];var d=inventoryCatalog[id],c=document.createElement('canvas');c.width=c.height=512;var x=c.getContext('2d'),H=SH[d.shape]||.34,Y=H/2,n=id.length*97+d.name.length*31+d.name.charCodeAt(0)*7;
  function r(){n=(n*16807+11)%2147483647;return n/2147483647}
- x.translate(320,320);x.scale(533.33,533.33);
+ x.translate(256,256);x.scale(426.67,426.67);
  function poly(a,col,al){x.globalAlpha=al||1;x.fillStyle=col;x.beginPath();x.moveTo(a[0],a[1]);for(var i=2;i<a.length;i+=4)x.quadraticCurveTo(a[i],a[i+1],a[i+2],a[i+3]);x.fill();x.globalAlpha=1}
  function rays(px,py,a){x.strokeStyle='rgba(0,0,0,.3)';x.lineWidth=.003;for(var i=2;i<a.length;i+=2){x.beginPath();x.moveTo(px,py);x.lineTo(a[i],a[i+1]);x.stroke()}}
  var F1=d.color,t=d.shape==='m'?.22:.14,ty=d.shape==='e'?.06:Math.min(.2,Math.max(.11,Y*.9)),tail=[-.36,0,-.42,-ty*.5,-.38-t,-ty,-.34-t*.5,0,-.38-t,ty,-.42,ty*.5,-.36,0];
@@ -68,7 +68,7 @@ function art(id){if(CV[id])return CV[id];var d=inventoryCatalog[id],c=document.c
  if(/Buntal Duri/.test(d.name))for(i=0;i<50;i++){px=-.3+r()*.68;py=(r()-.5)*prof(d,px)*2;x.strokeStyle='#5a4a1a';x.lineWidth=.005;x.beginPath();x.moveTo(px,py);x.lineTo(px-.02,py-.035);x.stroke()}
  x.globalCompositeOperation='source-atop';
  g=x.createLinearGradient(0,-Y,0,Y);g.addColorStop(0,'rgba(0,10,20,.25)');g.addColorStop(.28,'rgba(255,255,255,.28)');g.addColorStop(.45,'rgba(120,230,255,.08)');g.addColorStop(.62,'rgba(255,160,220,.08)');g.addColorStop(1,'rgba(0,15,30,.35)');x.fillStyle=g;x.fillRect(-.6,-Y,1.2,H);
- for(i=0;i<1400;i++){x.fillStyle=i%2?'rgba(255,255,255,.14)':'rgba(0,0,0,.14)';x.fillRect(-.45+r()*.95,(r()-.5)*H,.004,.003)}
+ for(i=0;i<500;i++){x.fillStyle=i%2?'rgba(255,255,255,.14)':'rgba(0,0,0,.14)';x.fillRect(-.45+r()*.95,(r()-.5)*H,.004,.003)}
  return CV[id]=c}
 
 var TX={};
@@ -76,14 +76,21 @@ window.createFishModel=function(d,size){var id=F.filter(function(i){return inven
  var g=new T.Group(),tex=TX[id]||(TX[id]=new T.CanvasTexture(art(id))),mat=new T.MeshPhongMaterial({map:tex,side:T.DoubleSide,alphaTest:.3,shininess:80,specular:0x667788,emissive:0x222222,emissiveMap:tex});
  var N=26,M=16,p=[],uv=[],ix=[];for(var i=0;i<=N;i++){var x=-.38+i/N*.88,h=prof(d,x);for(var j=0;j<=M;j++){var a=j/M*6.2832,y=Math.sin(a)*h,z=Math.cos(a)*h*(d.shape==='t'?.28:d.shape==='b'?.9:.48);p.push(x,y,z);uv.push(.5+x*320/384,.5+y*320/384);if(i<N&&j<M){var q=i*(M+1)+j;ix.push(q,q+M+1,q+1,q+1,q+M+1,q+M+2)}}}
  var geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();
- g.add(new T.Mesh(geo,mat),new T.Mesh(new T.PlaneGeometry(1.2,1.2),mat));g.scale.setScalar(Math.max(.4,Math.min(1.5,size/90)));return g};
+ g.add(new T.Mesh(geo,mat),new T.Mesh(new T.PlaneGeometry(1.2,1.2,28,1),mat));g.scale.setScalar(Math.max(.4,Math.min(1.5,size/90)));return g};
 
 /* pamer hasil tangkapan: ikan digantung pada mulutnya di tangan kanan yang terulur ke samping */
-var hold=null,hp=new T.Vector3(),draw0=R.render;
-function drop(){if(!hold)return;pl.g.remove(hold.m);hold.m.traverse(function(o){if(o.geometry)o.geometry.dispose()});pl.g.userData.sR.rotation.set(0,0,0);hold=null}
-window.showCaughtFish=function(d,size){drop();var m=createFishModel(d,size);m.rotation.z=Math.PI/2;pl.g.add(m);hold={m:m,end:performance.now()+3500}};
-R.render=function(sc,cm){if(hold&&sc===S&&cm===C){if(performance.now()>hold.end||pl.car||pl.fishing)drop();else{var u=pl.g.userData,side=Math.sign(u.sR.position.x)||1;u.sR.rotation.set(-1,0,side*.85);u.eR.rotation.x=-.9;pl.g.updateMatrixWorld(true);
-  pl.g.worldToLocal(u.eR.localToWorld(hp.set(0,-.29,0)));hold.m.position.set(hp.x,hp.y-.5*hold.m.scale.x,hp.z);hold.m.updateMatrixWorld(true)}}return draw0.apply(this,arguments)};
+var hold=null,hp=new T.Vector3(),draw0=R.render,holdT=0;
+R.render=function(sc,cm){if(ui&&sc===S&&cm===C)return;return draw0.apply(this,arguments)}; // dunia 3D dijeda saat toko/akuarium terbuka
+function drop(){clearTimeout(holdT);if(!hold)return;pl.g.remove(hold.m);hold.m.traverse(function(o){if(o.geometry)o.geometry.dispose()});pl.g.userData.sR.rotation.set(0,0,0);pl.g.userData.eR.rotation.set(0,0,0);hold=null}
+function side(){return Math.sign(pl.g.userData.sR.position.x)||1}
+window.showCaughtFish=function(d,size){drop();pasang();var m=createFishModel(d,size);m.rotation.z=Math.PI/2;
+ m.position.set(side()*.65,Math.max(.6,1.35-.5*m.scale.x),.25); // langsung di samping badan, tidak pernah di kaki
+ pl.g.add(m);hold={m:m};holdT=setTimeout(drop,3500)};
+var hook=null;
+function pasang(){if(hook&&S.onBeforeRender===hook)return;var before=S.onBeforeRender;
+S.onBeforeRender=hook=function(rn,sc,cm){if(before)before.apply(this,arguments);if(!hold||cm!==C)return;if(pl.car||pl.fishing){drop();return}
+ var u=pl.g.userData;u.sR.rotation.set(-1,0,side()*.85);u.eR.rotation.set(-.9,0,0);pl.g.updateMatrixWorld(true);
+ pl.g.worldToLocal(u.eR.localToWorld(hp.set(0,-.29,0)));hold.m.position.set(hp.x,Math.max(.5*hold.m.scale.x+.05,hp.y-.5*hold.m.scale.x),hp.z);hold.m.updateMatrixWorld(true)}}
 
 /* joran & pegangan dua tangan */
 var oUpd=window.updateFishing,oStop=window.stopFishing,keep=null;
@@ -132,8 +139,8 @@ function toko(){var s=screen();s.style.background='linear-gradient(#2b1a10,#160d
   btn(S0.rod===i?'✔ Dipakai':has?'Pakai':'Beli '+rp(r.p),function(){if(!has){if(money<r.p)return toast('Uang tidak cukup');money-=r.p;S0.own.push(i);if(!inventoryCount('fishing_rod'))giveInventoryItem('fishing_rod')}S0.rod=i;hud();toko()},card);
   var h=new T.Group(),m=rodModel(i);m.position.z=-.9;h.add(m);views.push({c:cv.getContext('2d'),h:h})});
  var bar=el('div','text-align:center;margin:14px',0,s);btn('🐠 Lihat akuarium',tank,bar);btn('Tutup',close,bar);
- var on=true;kill=function(){on=false;gl.dispose();gl.forceContextLoss()};
- (function spin(now){if(!on)return;views.forEach(function(v,i){v.h.rotation.set(-.42,Math.sin(now/1400+i)*.5,0);sc.add(v.h);gl.render(sc,cam);v.c.clearRect(0,0,480,300);v.c.drawImage(gl.domElement,0,0);sc.remove(v.h)});raf=requestAnimationFrame(spin)})(performance.now())}
+ var on=true,lr=0;kill=function(){on=false;gl.dispose();gl.forceContextLoss()};
+ (function spin(now){if(!on)return;if(now-lr<50){raf=requestAnimationFrame(spin);return}lr=now;views.forEach(function(v,i){v.h.rotation.set(-.42,Math.sin(now/1400+i)*.5,0);sc.add(v.h);gl.render(sc,cam);v.c.clearRect(0,0,480,300);v.c.drawImage(gl.domElement,0,0);sc.remove(v.h)});raf=requestAnimationFrame(spin)})(performance.now())}
 
 function tank(){var s=screen(),cv=el('canvas','position:absolute;inset:0;width:100%;height:100%',0,s),x=cv.getContext('2d'),W=cv.width=innerWidth,H=cv.height=innerHeight,bar=el('div','position:relative;padding:8px',0,s),list=el('div','position:relative;padding:8px;max-height:55%;overflow:auto',0,s),food=[],sel=null;
  var sw=S0.tank.map(spawn);
@@ -143,10 +150,27 @@ function tank(){var s=screen(),cv=el('canvas','position:absolute;inset:0;width:1
  btn('Tutup',close,bar);
  cv.onclick=function(e){var hit=sw.filter(function(o){return Math.hypot(o.x-e.clientX,o.y-e.clientY)<90})[0];if(!hit)return;list.textContent='';var d=inventoryCatalog[hit.f.id];el('b','margin:6px',d.name+' · '+d.rarity+' · '+hit.f.size+' cm',list);
   btn('💵 Jual '+rp(hit.f.price),function(){var i=S0.tank.indexOf(hit.f);if(i<0)return;S0.tank.splice(i,1);sw.splice(sw.indexOf(hit),1);money+=hit.f.price;list.textContent='';hud()},list)};
- function draw(o,now){var d=inventoryCatalog[o.f.id],img=art(o.f.id),l=Math.min(360,130+o.f.size*1.5),w=l*1.2,k=img.width/24;
-  x.save();x.translate(o.x,o.y);x.scale(o.vx<0?-1:1,1);x.rotate(Math.max(-.25,Math.min(.25,o.vy*.2)));
-  for(var i=0;i<24;i++){var tail=Math.pow(1-i/23,2),dy=Math.sin(now/(d.shape==='e'?90:140)+i*(d.shape==='e'?.55:.22)+o.f.size)*tail*l*.055;x.drawImage(img,i*k,0,k,img.height,-w/2+i*w/24,-w/2+dy,w/24+1,w)}
-  x.restore();x.fillStyle=RC[d.tier];x.font='12px sans-serif';x.textAlign='center';x.fillText(d.name,o.x,o.y+l*SH[d.shape]/2+22)}
+ var gl=new T.WebGLRenderer({antialias:true,alpha:true});gl.setPixelRatio(Math.min(1.5,devicePixelRatio||1));gl.setSize(W,H);gl.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';s.insertBefore(gl.domElement,bar);
+ var sc3=new T.Scene(),dist=H/2/Math.tan(Math.PI/12),cam=new T.PerspectiveCamera(30,W/H,10,dist*3),sun=new T.DirectionalLight(0xfff4dc,.75),rim=new T.DirectionalLight(0x5fd0ff,.55);cam.position.z=dist;sun.position.set(.3,1,.7);rim.position.set(-.8,-.2,-.5);sc3.add(new T.HemisphereLight(0xcff2ff,0x123a52,.75),sun,rim);
+ kill=function(){sc3.children.slice().forEach(free3);gl.dispose();gl.forceContextLoss()};
+ function free3(m){if(!m.userData.o)return;m.traverse(function(c){if(c.geometry)c.geometry.dispose()});sc3.remove(m)}
+ /* model 3D: badan bervolume, sirip dada, mata menonjol */
+ function build3(o){var d=inventoryCatalog[o.f.id],g=createFishModel(d,o.f.size),H0=SH[d.shape],th=d.shape==='t'?.34:d.shape==='b'?.95:.62,body=g.children[0],pa=body.geometry.attributes.position,i;
+  for(i=0;i<pa.count;i++)pa.setZ(i,pa.getZ(i)*th/(d.shape==='t'?.28:d.shape==='b'?.9:.48));body.geometry.computeVertexNormals();
+  g.children.forEach(function(c){c.userData.base=Float32Array.from(c.geometry.attributes.position.array)});
+  var fm=new T.MeshPhongMaterial({color:d.color,side:T.DoubleSide,transparent:true,opacity:.75,depthWrite:false}),sh=new T.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(-.06,.03,-.15,-.02);sh.quadraticCurveTo(-.12,-.09,-.02,-.04);
+  var ex=d.name==='Hiu Martil'?.455:.39,ey=prof(d,.39)*.45,hz=prof(d,ex)*th*.9;g.userData.fins=[];
+  [-1,1].forEach(function(z){var f=new T.Mesh(new T.ShapeGeometry(sh),fm);f.position.set(.2,-H0*.12,z*prof(d,.2)*th*.95);f.userData.side=z;g.add(f);g.userData.fins.push(f);
+   var r=Math.max(.014,H0*.07),e=new T.Mesh(new T.SphereGeometry(r,12,10),new T.MeshPhongMaterial({color:0xe9d27a,shininess:120}));e.position.set(ex,ey,z*hz);g.add(e);
+   var p=new T.Mesh(new T.SphereGeometry(r*.62,10,8),new T.MeshPhongMaterial({color:0x050608,shininess:160,specular:0xffffff}));p.position.set(ex+r*.1,ey,z*(hz+r*.55));g.add(p)});
+  g.userData.o=o;g.userData.ry=o.vx<0?Math.PI:0;o.z=Math.random()*160-80;o.m=g;sc3.add(g)}
+ function draw(o,now){var d=inventoryCatalog[o.f.id],l=Math.min(360,130+o.f.size*1.5);if(!o.m)build3(o);var g=o.m,u=g.userData,eel=d.shape==='e';
+  var t=now/(eel?110:150)+o.f.size;
+  g.children.forEach(function(c){var b=c.userData.base;if(!b)return;var pa=c.geometry.attributes.position;for(var i=0;i<pa.count;i++){var px=b[i*3],k=Math.max(0,.4-px);pa.setZ(i,b[i*3+2]+Math.sin(t+px*(eel?9:5))*k*k*(eel?.2:.14))}pa.needsUpdate=true});
+  u.fins.forEach(function(f){f.rotation.y=f.userData.side*-(.55+Math.sin(now/170+o.f.size)*.3)});
+  u.ry+=((o.vx<0?Math.PI:0)-u.ry)*.07;g.scale.setScalar(l);g.position.set(o.x-W/2,H/2-o.y,o.z);
+  g.rotation.set(0,u.ry+Math.sin(now/1700+o.f.size)*.28,Math.max(-.22,Math.min(.22,-o.vy*.2)),'YXZ');
+  x.fillStyle=RC[d.tier];x.font='12px sans-serif';x.textAlign='center';x.fillText(d.name,o.x,o.y+l*SH[d.shape]/2+24)}
  var bg=document.createElement('canvas');bg.width=W;bg.height=H;(function(c){var sd=7;function r(){sd=(sd*16807)%2147483647;return sd/2147483647}
   function dot(px,py,rx,ry,col){c.fillStyle=col;c.beginPath();c.ellipse(px,py,rx,ry,0,0,7);c.fill()}
   var g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3db2d8');g.addColorStop(.5,'#146a94');g.addColorStop(1,'#04263d');c.fillStyle=g;c.fillRect(0,0,W,H);
@@ -167,7 +191,7 @@ function tank(){var s=screen(),cv=el('canvas','position:absolute;inset:0;width:1
  function weed(px,len,col,ph,now){var y=H-40,X=px;x.strokeStyle=col;x.fillStyle=col;x.lineWidth=4;for(var k=1;k<=10;k++){var nx=px+Math.sin(now/900+ph+k*.45)*k*2.4,ny=H-40-len*k/10;x.beginPath();x.moveTo(X,y);x.lineTo(nx,ny);x.stroke();x.beginPath();x.ellipse(nx+(k%2?11:-11),ny,13-k*.6,4,k%2?-.6:.6,0,7);x.fill();X=nx;y=ny}}
  (function loop(now){x.drawImage(bg,0,0);
   for(var i=0;i<6;i++){var lx=W*(i+.3)/6+Math.sin(now/2600+i)*50;x.fillStyle='rgba(210,245,255,.06)';x.beginPath();x.moveTo(lx,0);x.lineTo(lx+60,0);x.lineTo(lx-60,H);x.lineTo(lx-200,H);x.fill()}
-  for(i=0;i<W/45;i++)weed(i*47+((i*31)%23),60+(i*67)%150,['#2f8f4e','#4bab3c','#1f6f55','#8a9a2c'][i%4],i,now);
+  for(i=0;i<W/90;i++)weed(i*94+((i*31)%23),60+(i*67)%150,['#2f8f4e','#4bab3c','#1f6f55','#8a9a2c'][i%4],i,now);
   for(i=0;i<22;i++){x.strokeStyle=i%2?'#ff7fa8':'#ffa3c0';x.lineWidth=5;var ax=W*.56+i*4;x.beginPath();x.moveTo(W*.56+44+(i-11)*2,H-38);x.quadraticCurveTo(ax,H-65,ax+Math.sin(now/600+i)*9,H-82-(i%3)*7);x.stroke()}
   x.strokeStyle='rgba(230,250,255,.55)';x.lineWidth=1;for(i=0;i<34;i++){var t=(now*.05+i*83)%(H-60),bx=i<14?W*.42+Math.sin(t/20+i)*10:i*131%W;x.beginPath();x.arc(bx,H-60-t,2+i%3,0,7);x.stroke()}
   x.fillStyle='#e8a04a';food.forEach(function(p){p.y+=.7;x.fillRect(p.x,p.y,4,4)});food=food.filter(function(p){return p.y<H-38});
@@ -175,6 +199,7 @@ function tank(){var s=screen(),cv=el('canvas','position:absolute;inset:0;width:1
  sw.forEach(function(o){var t=null,best=1e9;food.forEach(function(p){var n=Math.hypot(p.x-o.x,p.y-o.y);if(n<best){best=n;t=p}});
    if(t){o.vx+=(t.x>o.x?.05:-.05);o.vy+=(t.y>o.y?.04:-.04);if(best<18){food.splice(food.indexOf(t),1);var d=inventoryCatalog[o.f.id];if(Date.now()-o.f.fed>60000&&o.f.size<d.max*1.2){o.f.fed=Date.now();o.f.size++;o.f.price=Math.round(o.f.price*1.03);save()}}}
    o.vx=Math.max(-2,Math.min(2,o.vx));o.vy=o.vy*.97+(Math.random()-.5)*.03;o.x+=o.vx;o.y+=o.vy;if(o.x<60)o.vx=Math.abs(o.vx);if(o.x>W-60)o.vx=-Math.abs(o.vx);o.y=Math.max(100,Math.min(H-80,o.y));draw(o,now)});
+  sc3.children.slice().forEach(function(m){if(m.userData.o&&sw.indexOf(m.userData.o)<0)free3(m)});gl.render(sc3,cam);
   if(ui===s)raf=requestAnimationFrame(loop)})(performance.now())}
 
 window.MT_IKAN={toko:toko,akuarium:tank,jumlah:F.length};
